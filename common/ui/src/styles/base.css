@@ -56,7 +56,8 @@ a.ln .arr.ext svg{width:.84em;transform:translateY(.15em)}
 a.ln:active .arr.ext svg{transform:translate(.16em,-.01em)}
 .x{color:var(--xt)}
 /* The frame spans the whole window, so the background (blob, vignette, hatch, noise) is never cut off at the
-   content's edges; the content keeps a 1200 px column (the design's 1440 less 120 px gutters), centred. It clips
+   content's edges; the content keeps a 1200 px column (the design's 1440 less 120 px gutters), centred. In a window
+   narrower than 1440 px the frame is scaled and its gutters narrowed (--gut, fit.ts and fit-head.js). It clips
    rather than hides its overflow: a hidden overflow is still a scroll container, and a jump to a fragment
    scrolled the frame inside the page, cutting its top off and leaving an empty band below. */
 .frame{--gut:max(120px,calc((100% - 1200px) / 2));position:relative;width:100%;min-width:1440px;min-height:100vh;margin:0;
