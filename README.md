@@ -39,8 +39,10 @@ layout's scale. Everything works without JavaScript except Turnstile.
 
 The desktop layout is drawn 1440 px wide. Up to 768 px the phone layout shows; between that and 1440 px the desktop
 frame is scaled to the window by a transform (`common/ui/src/scripts/fit-head.js`), and without JavaScript by a
-ladder of `zoom` steps (`common/ui/src/styles.ts`). The transform is the one to rely on: WebKit keeps zoomed text
-at 9 px or more while the layout around it goes on shrinking.
+ladder of `zoom` steps (`common/ui/src/fit.ts`). The gutters shrink faster than the content: 120 px on screen at
+1440, 32 px at 769, linearly, and the 1200 px column is scaled to fill the rest (`fitScale` in `fit.ts`). The
+transform is the one to rely on: WebKit keeps zoomed text at 9 px or more while the layout around it goes on
+shrinking.
 
 The background hatch is pinned per page and language in `packages/gawdigital/src/lib/hatch.ts` (gawgroup.cz: the
 `HatchPills` in its pages). Groups never sit on the centre line (the gap between two columns) one under another, as a
