@@ -138,6 +138,12 @@ h2{font-weight:800;font-size:var(--t60);line-height:1.2;text-transform:uppercase
   .cols{display:flex;flex-direction:column;gap:28px;padding:0 16px}
   .col{display:contents}
   .card{order:var(--o)}
+  /* A picture card's text no longer covers the whole picture: the picture is a square at the card's top that fades
+     into the dark, the text starts low on it and a long text makes the card grow below it rather than over it. */
+  .card:has(>img){aspect-ratio:auto;min-height:calc(950*var(--px))}
+  .card.sq:has(>img){min-height:calc(750*var(--px))}
+  .card>img{bottom:auto;height:auto;aspect-ratio:1;-webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 100%);mask-image:linear-gradient(to bottom,#000 45%,transparent 100%)}
+  .card>img+.in{padding-top:calc(540*var(--px))}
   .head{order:-1}
   .head{min-height:0;margin:8px 0 4px;gap:18px}
   .tabs{gap:8px}
