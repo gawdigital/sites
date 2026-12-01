@@ -71,7 +71,10 @@ h2{font-weight:800;font-size:var(--t60);line-height:1.2;text-transform:uppercase
 .card p{max-width:100%;text-wrap:pretty}
 .btn{color:#fff;align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;text-align:center;height:calc(70*var(--px));min-height:44px;padding:0 var(--pad);border-radius:100px;background:var(--blue);font-weight:800;font-size:var(--t18);line-height:1;text-transform:uppercase;text-decoration:none;white-space:nowrap;transition:filter .15s}
 .btn.go{background:var(--green);color:var(--ink)}
-.btn:hover{filter:brightness(1.12)}
+@media (hover:hover){.btn:hover{filter:brightness(1.12)}}
+/* a finger's press shows what a mouse's hover does, as on the other sites */
+.btn:active{filter:brightness(.95);transition-duration:.06s}
+@media (hover:none){.btn:active{filter:brightness(1.12)}}
 .steps{list-style:none;display:flex;flex-direction:column;gap:calc(30*var(--px));counter-reset:step}
 .steps li{counter-increment:step;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:calc(30*var(--px))}
 .steps li::before{content:counter(step);display:grid;place-items:center;width:calc(60*var(--px));min-width:40px;aspect-ratio:1;border:max(3px,calc(4*var(--px))) solid currentColor;border-radius:50%;font-weight:800;font-size:max(20px,calc(32*var(--px)));line-height:1}
@@ -88,9 +91,12 @@ h2{font-weight:800;font-size:var(--t60);line-height:1.2;text-transform:uppercase
 .foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;margin-top:auto;padding:calc(120*var(--px)) var(--pad) var(--pad);font-weight:800;font-size:var(--t18);line-height:1;text-transform:uppercase}
 .foot a{text-decoration:none}
 .foot>span{text-transform:none}
-.foot>div{display:flex;align-items:center;gap:calc(50*var(--px))}
-.lang{display:flex;gap:calc(35*var(--px))}
-.lang .cur{color:var(--orange)}
+/* the switches' distances are the other sites': 28 px between the languages, 36 px before the day and night switch */
+.foot>div{display:flex;flex-wrap:nowrap;align-items:center;gap:36px;white-space:nowrap}
+.lang{display:flex;flex-wrap:nowrap;flex-shrink:0;gap:28px}
+.lang a{transition:color .2s}
+@media (hover:hover){.lang a[href]:hover{color:var(--orange)}}
+.lang a[href]:active,.lang .cur{color:var(--orange)}
 /* The day and night switch, as on the other sites: a track with the sun and the moon, a knob under the current one. */
 .theme{position:relative;display:block;width:84px;height:42px;padding:0;border:0;border-radius:21px;background:var(--chipbg);color:var(--faint);cursor:pointer;-webkit-appearance:none;appearance:none}
 .theme::before{content:"";position:absolute;top:5px;left:5px;width:32px;height:32px;border-radius:50%;background:var(--orange);transform:translateX(42px);transition:transform .2s}
@@ -118,9 +124,11 @@ h2{font-weight:800;font-size:var(--t60);line-height:1.2;text-transform:uppercase
   .mmenu ul{list-style:none;margin:0;padding:32px 0 40px;display:flex;flex-direction:column;align-items:center;gap:24px}
   .mmenu li a{display:block;font-weight:800;font-size:34px;line-height:1.1765;text-transform:uppercase;text-decoration:none}
   .mmenu li a[aria-current],.mmenu .lang a.cur{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.25em}
-  .mmenu .mfoot{display:flex;flex-direction:column;align-items:center;gap:22px;flex:0 0 auto;font-weight:800;font-size:19px;line-height:1.4737;text-transform:uppercase}
-  .mmenu .lang{display:flex;gap:18px}
-  .mmenu .lang a{color:inherit}
+  .mmenu .mfoot{display:flex;align-items:center;justify-content:center;gap:28px;flex:0 0 auto;font-weight:800;font-size:19px;line-height:1.4737;text-transform:uppercase}
+  .mmenu .lang a{color:inherit;text-decoration:none}
+  /* hovered or pressed, an item turns white, not to the accent: the accent is the menu's own background */
+  @media (hover:hover){.mmenu li>a:hover,.mmenu .lang a[href]:hover{color:#fff}}
+  .mmenu li>a:active,.mmenu .lang a[href]:active{color:#fff}
   .mmenu .lang a.cur{text-decoration-thickness:2px}
   .mmenu .theme{margin:0;background:rgba(13,14,17,.15);color:var(--ink)}
   .mmenu .theme::before{background:var(--ink)}
@@ -134,9 +142,10 @@ h2{font-weight:800;font-size:var(--t60);line-height:1.2;text-transform:uppercase
   .head{min-height:0;margin:8px 0 4px;gap:18px}
   .tabs{gap:8px}
   .hatch{display:none}
-  .foot,.page.home .foot{padding:56px 16px 32px}
-  .foot>div{gap:22px}
-  .lang{gap:22px}
+  /* 60 px below the content and 30 px above the end, as on the other sites */
+  .foot,.page.home .foot{flex-direction:column;align-items:stretch;gap:20px;padding:60px 16px 30px}
+  .foot>span{text-align:center}
+  .foot>div{justify-content:space-between;gap:24px}
 }
 @media (min-width:861px){.nav .icons{display:contents}}
-@media (prefers-reduced-motion:reduce){.btn,.theme::before{transition:none}}
+@media (prefers-reduced-motion:reduce){.btn,.lang a,.theme::before{transition:none}}
