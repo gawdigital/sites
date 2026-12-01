@@ -41,8 +41,14 @@ layout's scale. Everything works without JavaScript except Turnstile.
 
 The desktop layout is drawn 1440 px wide. Up to 768 px the phone layout shows; between that and 1440 px the desktop
 frame is scaled to the window by a transform (`common/ui/src/scripts/fit-head.js`), and without JavaScript by a
-ladder of `zoom` steps (`common/ui/src/styles.ts`). The transform is the one to rely on: WebKit keeps zoomed text
-at 9 px or more while the layout around it goes on shrinking.
+ladder of `zoom` steps (`common/ui/src/fit.ts`). The gutters shrink faster than the content: 120 px on screen at
+1440, 32 px at 769, linearly, and the 1200 px column is scaled to fill the rest (`fitScale` in `fit.ts`). The
+transform is the one to rely on: WebKit keeps zoomed text at 9 px or more while the layout around it goes on
+shrinking.
+
+The background hatch is pinned per page and language in `packages/gawdigital/src/lib/hatch.ts` (gawgroup.cz: the
+`HatchPills` in its pages). Groups never sit on the centre line (the gap between two columns) one under another, as a
+column: alternate them left and right of it (`hatch.test.ts` checks the desktop pins).
 
 | Route | Page |
 |-------|------|
@@ -80,6 +86,11 @@ Permanent (301) redirects from the old paths, also under `/de` and `/cs`:
 All copy lives in `packages/gawdigital/src/lib/translations`: the shared strings in `{en,de,cs}.json`, each page's in
 its folder. English is the approved design copy. The German and Czech texts have been checked by AI; **a native speaker's review is
 still pending**, the privacy policy most of all. Company data is not translated.
+
+Copy is written in normal case: English and Czech in sentence case, German with its nouns capitalised. Uppercase
+comes only from CSS (`text-transform:uppercase` on the headings, labels, tags, pills, buttons and menus), never from
+the text itself; acronyms and names keep their own case (MIDI, RME, USB, FAQ, EQ, IČO, FireWire, TotalMix, Fireface,
+G.A.W., macOS). A string that must not be uppercased in its place gets `text-transform:none` there.
 
 ### Contact form
 
@@ -172,9 +183,9 @@ pages and copy are its own.
 - **Shared with gawdigital.cz**: the company's details and the brand list (`common/company`), the contact endpoint
   (`common/contact`), the header, footer, menus, form spec, company rows, copy buttons, dividers, brand cards and
   hatched pills (`common/ui`). The gold theme is `common/ui/src/styles/gawgroup.css`, applied over the shared base.
-- **Copy**: `packages/gawgroup/src/lib/translations`, as on gawdigital.cz. English is the
-  approved design copy. German and Czech have been checked by AI and await a native speaker's review. The Czech
-  home page claim ("HRAJ A BUDE TI HRÁNO.") is **provisional**: it is still open in issue #22.
+- **Copy**: `packages/gawgroup/src/lib/translations`, as on gawdigital.cz: normal case, the uppercase from CSS.
+  English is the approved design copy. German and Czech have been checked by AI and await a native speaker's
+  review. The Czech home page claim ("Hraj a bude ti hráno.") is **provisional**: it is still open in issue #22.
 - **Contact form**: the form asks for an address, a topic (Digital, Studio or General) and a message; the topic
   leads the mail's subject (`[gawgroup.cz] G.A.W.Studio`). The endpoint, its secrets and its bindings are the ones
   described for gawdigital.cz, set on the Worker `gawgroup` (`bunx --bun wrangler secret put <NAME>` in
