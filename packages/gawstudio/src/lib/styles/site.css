@@ -137,6 +137,8 @@ h2{font-weight:800;font-size:var(--t60);line-height:1.2;text-transform:uppercase
   html.mm-lock,html.mm-lock body{overflow:hidden}
   .cols{display:flex;flex-direction:column;gap:28px;padding:0 16px}
   .col{display:contents}
+  /* the arc as on the phone's original: lower, and wider than the window, so it runs flat on the left and falls gently to the right */
+  .shape{top:calc(327*var(--px));left:-25%;right:-60%}
   .card{order:var(--o)}
   /* A picture card's text no longer covers the whole picture: the picture is a square at the card's top that fades
      into the dark, the text starts low on it and a long text makes the card grow below it rather than over it. */
