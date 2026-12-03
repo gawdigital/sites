@@ -18,5 +18,5 @@
   "cesta_development": "Development",
   "visit": "Visit",
   "visit_name": "Visit {{name}} (opens in a new tab)",
-  "meta_description": "Open-source tools and partner websites by G.A.W.Digital: sveltekit-i18n for SvelteKit, the Curly Message Format for translation messages, and partner projects."
+  "meta_description": "Open-source tools from G.A.W.Digital: easy translations for SvelteKit and a simple format for plurals, numbers and dates. Plus websites we build with partners."
 }
