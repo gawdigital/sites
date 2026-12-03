@@ -25,7 +25,7 @@
   <div class="row"><span class="burl">{domain}</span><a class="btn" href={url} target="_blank" rel="noopener" aria-label={t('web.visit_name', { name })}>{t('web.visit')}<span class="arr ext" aria-hidden="true">{@html EXT}</span></a></div>
 {/snippet}
 
-<Shell name="web" title={t('web.page_title')}>
+<Shell name="web" description={t('web.meta_description')} title={t('web.page_title')}>
 
   <section class="shead">
     <div class="kicker">{t('common.g_a_w_digital')}</div>

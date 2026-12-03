@@ -24,7 +24,7 @@
   const art: Record<string, string> = { 'midi-control-appwin-aw-d': art_midi_control_appwin_aw_d, 'midi-control-appwin-aw-d-2': art_midi_control_appwin_aw_d_2, 'midi-control-appwin-aw-d-3': art_midi_control_appwin_aw_d_3, 'midi-control-appwin-aw-d-4': art_midi_control_appwin_aw_d_4, 'midi-control-appwin-aw-l': art_midi_control_appwin_aw_l, 'midi-control-appwin-aw-l-2': art_midi_control_appwin_aw_l_2, 'midi-control-appwin-aw-l-3': art_midi_control_appwin_aw_l_3, 'midi-control-appwin-aw-l-4': art_midi_control_appwin_aw_l_4, 'midi-control-art': art_midi_control_art, 'midi-control-art-2': art_midi_control_art_2, 'midi-control-bank': art_midi_control_bank };
 </script>
 
-<Shell name="midi-control" title={t('common.midi_control_for_fireface')}>
+<Shell name="midi-control" description={t('midi.meta_description')} title={t('common.midi_control_for_fireface')}>
   {#snippet before()}<svg class="blob b2" viewBox="0 0 1680 2207" preserveAspectRatio="none"><path style="fill:var(--blob)" d={BLOB_PATH}/></svg>{/snippet}
 
   <section class="mhead m4 m5 m5b"><div class="mt"><div class="crumb">{@html t('midi.apps_midi_control', { p: prefix })}</div><h1>{@html t('midi.midi_control_for_fireface')}</h1><p class="lead">{t('midi.control_the_fireface_800s_stand')}</p><div class="store"><a class="asb" href="#app-store" target="_blank" rel="noopener" aria-label={t('midi.download_on_the_mac_app')}><img class="asb-w" src="/badges/mac-app-store-white.svg" alt={t('midi.download_on_the_mac_app_2')}><img class="asb-b" src="/badges/mac-app-store-black.svg" alt=""></a></div></div><div class="mwin" aria-hidden="true">{@html art['midi-control-appwin-aw-d']}{@html art['midi-control-appwin-aw-l']}</div></section>

@@ -17,5 +17,6 @@
   "cesta_design": "Design",
   "cesta_development": "Entwicklung",
   "visit": "Besuchen",
-  "visit_name": "{{name}} besuchen (öffnet in einem neuen Tab)"
+  "visit_name": "{{name}} besuchen (öffnet in einem neuen Tab)",
+  "meta_description": "Open-Source-Werkzeuge und Partner-Websites von G.A.W.Digital: sveltekit-i18n für SvelteKit, das Curly Message Format für Übersetzungstexte und Partnerprojekte."
 }

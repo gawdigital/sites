@@ -17,5 +17,6 @@
   "cesta_design": "Design",
   "cesta_development": "Vývoj",
   "visit": "Navštívit",
-  "visit_name": "Navštívit {{name}} (otevře se v nové kartě)"
+  "visit_name": "Navštívit {{name}} (otevře se v nové kartě)",
+  "meta_description": "Open-source nástroje a partnerské weby od G.A.W.Digital: sveltekit-i18n pro SvelteKit, Curly Message Format pro texty překladů a partnerské projekty."
 }
