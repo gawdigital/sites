@@ -23,10 +23,11 @@
   let {
     name,
     title,
+    description,
     noindex = false,
     before,
     children,
-  }: { name: PageName; title: string; noindex?: boolean; before?: Snippet; children: Snippet } = $props();
+  }: { name: PageName; title: string; description?: string; noindex?: boolean; before?: Snippet; children: Snippet } = $props();
 
   const { t } = get();
   const meta = $derived(PAGES[name]);
@@ -64,6 +65,7 @@
   <!-- Before anything renders: an English page sends a visitor who prefers German or Czech to that locale. -->
   {#if locale === DEFAULT_LOCALE}{@html inline(LANG_HEAD)}{/if}
   <title>{title}</title>
+  {#if description}<meta name="description" content={description} />{/if}
   {@html stylesheet([], meta.css)}
   {@html inline(THEME_HEAD, FIT_HEAD)}
   {@html SPECULATION}

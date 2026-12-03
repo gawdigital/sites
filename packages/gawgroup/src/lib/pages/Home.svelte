@@ -27,7 +27,7 @@
   const topics = ['digital', 'studio', 'general'] as const;
 </script>
 
-<Shell name="home" title={t('home.page_title')}>
+<Shell name="home" description={t('home.meta_description')} title={t('home.page_title')}>
 
   <section class="ghero">
     <HatchPills id="he" bold width={80} box={[760, 1300]} pills={[[380, 190, 430], [520, 80, 540], [660, 160, 460]]} class="eq" />

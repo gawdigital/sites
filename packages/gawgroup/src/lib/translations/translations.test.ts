@@ -36,6 +36,18 @@ describe('the translation files', () => {
     });
   }
 
+  for (const ns of namespaces.filter(Boolean)) {
+    test(`${ns}: every locale has a plain meta description of search-result length`, async () => {
+      for (const locale of ['en', 'de', 'cs']) {
+        const description = (await read(join(ns, `${locale}.json`))).meta_description;
+        expect(typeof description).toBe('string');
+        expect((description as string).length).toBeGreaterThanOrEqual(100);
+        expect((description as string).length).toBeLessThanOrEqual(165);
+        expect(description).not.toMatch(/[<>@]|&\w+;/);
+      }
+    });
+  }
+
   test('no page is left without a namespace', () => {
     expect(namespaces.sort()).toEqual(['', 'contact', 'home', 'privacy']);
   });
