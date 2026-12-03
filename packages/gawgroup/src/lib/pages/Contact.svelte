@@ -45,7 +45,7 @@
 <!-- One of the phone's hatches, placed in the box it hangs from. -->
 {#snippet ph(i: number)}<HatchPills id="hc{i}" width={48} pills={phone[i].pills} class="hmc" style={phone[i].style} />{/snippet}
 
-<Shell name="contact" noindex={state !== undefined} title={t('contact.page_title')}>
+<Shell name="contact" description={t('contact.meta_description')} noindex={state !== undefined} title={t('contact.page_title')}>
   <section class="shead">
     <HatchPills id="ht" box={[500, 470]} pills={[[0, 60, 340], [160, 0, 470], [320, 180, 360]]} class="hx-top" />
     <div class="kicker">{t('common.group')}</div>

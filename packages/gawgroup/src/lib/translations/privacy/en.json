@@ -62,5 +62,6 @@
   "replying_to_the_people_who": "Replying to the people who write to us, about our brands or anything else.",
   "hosts_this_site_on_cloudflare": "Hosts this site on Cloudflare Workers, runs Turnstile and passes form messages on to our mailbox. Cloudflare, Inc., USA.",
   "hosts_our_mailbox_where": "Hosts our mailbox, where your message is stored. Blueboard.cz Webhosting s.r.o., Czech Republic.",
-  "in_our_mailbox_we": "In our mailbox we keep it <strong>until your request is resolved, then at most 12 months</strong>."
+  "in_our_mailbox_we": "In our mailbox we keep it <strong>until your request is resolved, then at most 12 months</strong>.",
+  "meta_description": "What G.A.W.Group collects when you write to us and what we do with it. No analytics, no advertising or tracking cookies, and this site stores nothing."
 }
