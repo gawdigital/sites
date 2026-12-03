@@ -63,5 +63,5 @@
   "hosts_this_site_on_cloudflare": "Hostet diese Website auf Cloudflare Workers, betreibt Turnstile und leitet Nachrichten aus dem Formular an unser Postfach weiter. Cloudflare, Inc., USA.",
   "hosts_our_mailbox_where": "Hostet unser Postfach, in dem Ihre Nachricht gespeichert wird. Blueboard.cz Webhosting s.r.o., Tschechische Republik.",
   "in_our_mailbox_we": "In unserem Postfach bleibt sie, <strong>bis Ihr Anliegen erledigt ist, und danach höchstens 12 Monate</strong>.",
-  "meta_description": "Kein Tracking. Keine Analyse. Keine Werbe-Cookies. Diese Website speichert nichts. Das Kleingedruckte, klar gesagt."
+  "meta_description": "Was passiert mit Ihren Daten? Nichts Unerwartetes: kein Tracking, keine Werbe-Cookies, nur eine Antwort auf Ihre Nachricht."
 }
