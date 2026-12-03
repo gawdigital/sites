@@ -63,5 +63,5 @@
   "hosts_this_site_on_cloudflare": "Hostuje tento web na Cloudflare Workers, provozuje Turnstile a předává zprávy z formuláře do naší schránky. Cloudflare, Inc., USA.",
   "hosts_our_mailbox_where": "Hostuje naši schránku, ve které je vaše zpráva uložena. Blueboard.cz Webhosting s.r.o., Česká republika.",
   "in_our_mailbox_we": "V naší schránce ji uchováváme <strong>do vyřízení vašeho požadavku a poté nejvýše 12 měsíců</strong>.",
-  "meta_description": "Nesledujeme vás. Žádná analytika, žádné reklamní cookies a tento web nic neukládá. Tady je přesně, co se stane, když nám napíšete."
+  "meta_description": "Žádné sledování. Žádná analytika. Žádné reklamní cookies. Tento web nic neukládá. Drobné písmo, lidsky."
 }
