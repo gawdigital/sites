@@ -63,5 +63,5 @@
   "hosts_this_site_on_cloudflare": "Hosts this site on Cloudflare Workers, runs Turnstile and passes form messages on to our mailbox. Cloudflare, Inc., USA.",
   "hosts_our_mailbox_where": "Hosts our mailbox, where your message is stored. Blueboard.cz Webhosting s.r.o., Czech Republic.",
   "in_our_mailbox_we": "In our mailbox we keep it <strong>until your request is resolved, then at most 12 months</strong>.",
-  "meta_description": "No tracking. No analytics. No ad cookies. This site stores nothing. The fine print, in plain words."
+  "meta_description": "What happens to your data? Nothing you wouldn’t expect: no tracking, no ad cookies, just a reply to your message."
 }
