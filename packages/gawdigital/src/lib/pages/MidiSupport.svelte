@@ -15,7 +15,7 @@
   const tk = t as unknown as (key: string) => string;
 </script>
 
-<Shell name="midi-support" title={t('midisupport.support_midi_control_for_fireface')}>
+<Shell name="midi-support" description={t('midisupport.meta_description')} title={t('midisupport.support_midi_control_for_fireface')}>
 
   <section class="shead">
     <div class="crumb">{@html t('midisupport.apps_midi_control_support', { p: prefix })}</div>

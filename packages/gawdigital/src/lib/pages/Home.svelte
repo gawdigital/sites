@@ -16,7 +16,7 @@
   const art: Record<string, string> = { 'home-appwin-aw-d': art_home_appwin_aw_d, 'home-appwin-aw-d-2': art_home_appwin_aw_d_2, 'home-appwin-aw-l': art_home_appwin_aw_l, 'home-appwin-aw-l-2': art_home_appwin_aw_l_2, 'home-pix': art_home_pix };
 </script>
 
-<Shell name="home" title={t('common.g_a_w_digital')}>
+<Shell name="home" description={t('home.meta_description')} title={t('common.g_a_w_digital')}>
 
   <section class="hero peek-hero">
     <div class="txt">

@@ -18,7 +18,7 @@
   const art: Record<string, string> = { 'support-pix': art_support_pix };
 </script>
 
-<Shell name="support" noindex={state !== undefined} title={t('support.support_g_a_w_digital')}>
+<Shell name="support" description={t('support.meta_description')} noindex={state !== undefined} title={t('support.support_g_a_w_digital')}>
 
   <section class="shead">
     <div class="kicker">{t('common.g_a_w_digital')}</div>

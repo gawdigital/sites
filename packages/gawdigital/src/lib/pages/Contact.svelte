@@ -30,7 +30,7 @@
   });
 </script>
 
-<Shell name="contact" noindex={state !== undefined} title={t('contact.contact_g_a_w_digital')}>
+<Shell name="contact" description={t('contact.meta_description')} noindex={state !== undefined} title={t('contact.contact_g_a_w_digital')}>
 
   <section class="shead">
     <div class="kicker">{t('common.g_a_w_digital')}</div>

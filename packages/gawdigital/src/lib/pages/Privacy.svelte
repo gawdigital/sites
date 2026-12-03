@@ -12,7 +12,7 @@
   const prefix = $derived(prefixOf(locale));
 </script>
 
-<Shell name="privacy" title={t('privacy.privacy_g_a_w_digital')}>
+<Shell name="privacy" description={t('privacy.meta_description')} title={t('privacy.privacy_g_a_w_digital')}>
 
   <section class="shead">
     <div class="kicker">{t('common.g_a_w_digital')}</div>
