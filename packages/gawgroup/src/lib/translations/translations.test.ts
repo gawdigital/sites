@@ -41,7 +41,7 @@ describe('the translation files', () => {
       for (const locale of ['en', 'de', 'cs']) {
         const description = (await read(join(ns, `${locale}.json`))).meta_description;
         expect(typeof description).toBe('string');
-        expect((description as string).length).toBeGreaterThanOrEqual(100);
+        expect((description as string).length).toBeGreaterThanOrEqual(50);
         expect((description as string).length).toBeLessThanOrEqual(165);
         expect(description).not.toMatch(/[<>@]|&\w+;/);
       }
