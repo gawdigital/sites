@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
 import { basicAuth, bookingOfResource, CalDavClient, CalDavProvider, calendarQueryBody, calendarsFrom, ICLOUD_CALDAV, propfindBody, resourceUrl } from './caldav.ts';
-import { scripted, strict } from './testing.ts';
+import { detectConflicts } from './conflicts.ts';
+import { type Reply, scripted, strict } from './testing.ts';
 import { CalendarError, type CalendarRef, type StudioEvent } from './types.ts';
+import { isOurUid, uidInCalendar } from './uid.ts';
 import { descendants, parseMultistatus, parseXml } from './xml.ts';
 
 // The fixtures' partition hosts sit under `example.com`, as iCloud's sit under `icloud.com`: trusted by name.
@@ -382,7 +384,11 @@ describe('the provider', () => {
   const personal: CalendarRef = { id: 'https://p67-caldav.example.com/1234567/calendars/home/', ours: false };
   const now = (): number => utc(2026, 11, 20, 8);
   const session: StudioEvent = { bookingId: 'b1', start: utc(2026, 11, 24, 9), end: utc(2026, 11, 24, 13), summary: 'Recording, 4 h' };
-  const RESOURCE = `${STUDIO}gawstudio-booking-b1.ics`;
+  const UID = uidInCalendar('b1', STUDIO);
+  const RESOURCE = `${STUDIO}${UID}.ics`;
+  /** The answer to "which version is there?" for an event that is: its ETag, or that it has none. */
+  const version = (etag?: string) =>
+    multistatus(`<multistatus xmlns="DAV:"><response><href>${new URL(RESOURCE).pathname}</href><propstat><prop><getetag>${etag ?? ''}</getetag></prop><status>HTTP/1.1 ${etag ? '200 OK' : '404 Not Found'}</status></propstat></response></multistatus>`);
 
   test('says what it can do', () => {
     expect(new CalDavProvider({ fetch: scripted([]).fetch, account, now }).capabilities).toEqual({ canWrite: true, hasPush: false });
@@ -419,7 +425,7 @@ describe('the provider', () => {
   test('write creates with If-None-Match: *', async () => {
     const { fetch, requests } = scripted([{ status: 201, headers: { ETag: '"v1"' } }]);
     const result = await new CalDavProvider({ fetch, account, now }).write(studio, session);
-    expect(result).toEqual({ eventId: 'gawstudio-booking-b1', created: true, etag: '"v1"' });
+    expect(result).toEqual({ eventId: UID, created: true, etag: '"v1"' });
     expect(requests).toHaveLength(1);
     const put = requests[0];
     expect([put?.method, put?.url]).toEqual(['PUT', RESOURCE]);
@@ -427,39 +433,80 @@ describe('the provider', () => {
     expect(put?.headers['if-match']).toBeUndefined();
     expect(put?.headers['content-type']).toBe('text/calendar; charset=utf-8');
     expect(put?.headers.authorization).toBe(AUTH);
-    expect(put?.body).toContain('UID:gawstudio-booking-b1\r\n');
+    expect(put?.body).toContain(`UID:${UID}\r\n`);
     expect(put?.body).toContain('DTSTAMP:20261120T080000Z\r\n');
     expect(put?.body).toContain('DTSTART:20261124T090000Z\r\nDTEND:20261124T130000Z\r\n');
     expect(put?.body).toContain('SUMMARY:Recording\\, 4 h\r\n');
   });
 
-  test('writing a booking that is already there replaces it, without a condition', async () => {
-    const { fetch, requests } = scripted([{ status: 412 }, { status: 204 }]);
+  test('writing a booking that is already there replaces the version that is there', async () => {
+    const { fetch, requests } = scripted([{ status: 412 }, version('"v1"'), { status: 204 }]);
     const result = await new CalDavProvider({ fetch, account, now }).write(studio, session);
-    expect(result).toEqual({ eventId: 'gawstudio-booking-b1', created: false });
+    expect(result).toEqual({ eventId: UID, created: false });
     expect<unknown>(requests.map((r) => [r.method, r.url, r.headers['if-none-match'], r.headers['if-match']])).toEqual([
       ['PUT', RESOURCE, '*', undefined],
-      ['PUT', RESOURCE, undefined, undefined],
+      ['PROPFIND', RESOURCE, undefined, undefined],
+      ['PUT', RESOURCE, undefined, '"v1"'],
     ]);
-    expect(requests[1]?.body).toBe(requests[0]?.body);
+    expect(requests[1]?.headers.depth).toBe('0');
+    expect(requests[2]?.body).toBe(requests[0]?.body);
   });
 
-  test('update sends If-Match: the etag, or * for "whatever version, but it must exist"', async () => {
-    const { fetch, requests } = scripted([{ status: 204, headers: { ETag: '"v2"' } }, { status: 204 }]);
+  test('an event without a usable ETag is replaced without a condition', async () => {
+    for (const etag of [undefined, 'W/"v1"']) {
+      const { fetch, requests } = scripted([{ status: 412 }, version(etag), { status: 204 }]);
+      expect(await new CalDavProvider({ fetch, account, now }).write(studio, session)).toEqual({ eventId: UID, created: false });
+      expect<unknown>([requests[2]?.method, requests[2]?.headers['if-match'], requests[2]?.headers['if-none-match']]).toEqual(['PUT', undefined, undefined]);
+    }
+  });
+
+  test('a write that is refused with nothing stored is an error, never a success', async () => {
+    const { fetch, requests } = scripted([{ status: 412 }, { status: 404 }, { status: 412 }, { status: 404 }]);
+    const error = await errorOf(new CalDavProvider({ fetch, account, now }).write(studio, session));
+    expect([error?.kind, error?.status]).toEqual(['conflict', 412]);
+    expect(requests).toHaveLength(4);
+  });
+
+  test('a write that races another change is tried once more, then a conflict', async () => {
+    const once = scripted([{ status: 412 }, version('"v1"'), { status: 412 }, { status: 412 }, version('"v2"'), { status: 204 }]);
+    expect(await new CalDavProvider({ fetch: once.fetch, account, now }).write(studio, session)).toEqual({ eventId: UID, created: false });
+    expect(once.requests[5]?.headers['if-match']).toBe('"v2"');
+    const twice = scripted([{ status: 412 }, version('"v1"'), { status: 412 }, { status: 412 }, version('"v2"'), { status: 412 }]);
+    expect((await errorOf(new CalDavProvider({ fetch: twice.fetch, account, now }).write(studio, session)))?.kind).toBe('conflict');
+  });
+
+  test('update sends If-Match with an ETag: the one given, or the one it reads first', async () => {
+    const { fetch, requests } = scripted([{ status: 204, headers: { ETag: '"v2"' } }, version('"v2"'), { status: 204 }]);
     const provider = new CalDavProvider({ fetch, account, now });
-    expect(await provider.update(studio, session, '"v1"')).toEqual({ eventId: 'gawstudio-booking-b1', created: false, etag: '"v2"' });
-    expect(await provider.update(studio, session)).toEqual({ eventId: 'gawstudio-booking-b1', created: false });
+    expect(await provider.update(studio, session, '"v1"')).toEqual({ eventId: UID, created: false, etag: '"v2"' });
+    expect(await provider.update(studio, session)).toEqual({ eventId: UID, created: false });
     expect<unknown>(requests.map((r) => [r.method, r.url, r.headers['if-match'], r.headers['if-none-match']])).toEqual([
       ['PUT', RESOURCE, '"v1"', undefined],
-      ['PUT', RESOURCE, '*', undefined],
+      ['PROPFIND', RESOURCE, undefined, undefined],
+      ['PUT', RESOURCE, '"v2"', undefined],
     ]);
   });
 
-  test('a failed precondition on update is a conflict with an etag, not-found without', async () => {
-    const { fetch } = scripted([{ status: 412 }, { status: 412 }]);
-    const provider = new CalDavProvider({ fetch, account, now });
-    expect((await errorOf(provider.update(studio, session, '"old"')))?.kind).toBe('conflict');
-    expect((await errorOf(provider.update(studio, session)))?.kind).toBe('not-found');
+  test('a failed precondition on update is a conflict while the event is there, not-found once it is gone', async () => {
+    const provider = (...replies: Reply[]) => new CalDavProvider({ fetch: scripted(replies).fetch, account, now });
+    expect((await errorOf(provider({ status: 412 }, version('"new"')).update(studio, session, '"old"')))?.kind).toBe('conflict');
+    expect((await errorOf(provider({ status: 412 }, { status: 404 }).update(studio, session, '"old"')))?.kind).toBe('not-found');
+    // Without a version of the caller's, a change in between is followed once.
+    expect(await provider(version('"v1"'), { status: 412 }, version('"v2"'), { status: 204 }).update(studio, session)).toEqual({ eventId: UID, created: false });
+    expect((await errorOf(provider(version('"v1"'), { status: 412 }, version('"v2"'), { status: 412 }).update(studio, session)))?.kind).toBe('conflict');
+    expect((await errorOf(provider(version('"v1"'), { status: 412 }, { status: 404 }).update(studio, session)))?.kind).toBe('not-found');
+  });
+
+  test('update of an event that is gone writes nothing', async () => {
+    const inner = multistatus(`<multistatus xmlns="DAV:"><response><href>${new URL(RESOURCE).pathname}</href><status>HTTP/1.1 404 Not Found</status></response></multistatus>`);
+    for (const gone of [{ status: 404 }, { status: 410 }, inner]) {
+      const { fetch, requests } = scripted([gone]);
+      expect((await errorOf(new CalDavProvider({ fetch, account, now }).update(studio, session)))?.kind).toBe('not-found');
+      expect(requests).toHaveLength(1);
+    }
+    // An answer that names nothing says neither "there" nor "gone".
+    const silent = scripted([multistatus('<multistatus xmlns="DAV:"/>')]);
+    expect((await errorOf(new CalDavProvider({ fetch: silent.fetch, account, now }).update(studio, session)))?.kind).toBe('protocol');
   });
 
   test('remove sends DELETE, with If-Match when a version is given', async () => {
@@ -490,5 +537,100 @@ describe('the provider', () => {
     const { fetch } = scripted([{ status: 507 }]);
     const error = await errorOf(new CalDavProvider({ fetch, account, now }).write(studio, session));
     expect([error?.kind, error?.status]).toEqual(['http', 507]);
+  });
+});
+
+describe('a server that behaves as iCloud is reported to', () => {
+  // One UID in the whole account (a second is refused with a bare 412), and `If-Match: *` backwards: refused for an
+  // event that is there, and creating one that is not (python-caldav, `compatibility_hints.py`).
+  const studio: CalendarRef = { id: STUDIO, ours: true };
+  const technician: CalendarRef = { id: 'https://p67-caldav.example.com/1234567/calendars/technician/', ours: true };
+  const session: StudioEvent = { bookingId: 'b1', start: utc(2026, 11, 24, 9), end: utc(2026, 11, 24, 13), summary: 'Recording' };
+
+  function icloud(): { provider: CalDavProvider; stored: Map<string, { ics: string; etag: string }> } {
+    const stored = new Map<string, { ics: string; etag: string }>();
+    let version = 0;
+    const answer = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      const body = String(init?.body ?? '');
+      const there = stored.get(url);
+      const xml = (responses: string): Response => new Response(`<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">${responses}</d:multistatus>`, { status: 207 });
+      const response = (href: string, { ics, etag }: { ics: string; etag: string }): string =>
+        `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:getetag>${etag}</d:getetag><c:calendar-data>${ics}</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+      if (init?.method === 'REPORT') return xml([...stored].filter(([href]) => href.startsWith(url)).map(([href, event]) => response(href, event)).join(''));
+      if (init?.method === 'PROPFIND') return there ? xml(response(url, there)) : new Response('', { status: 404 });
+      if (init?.method === 'DELETE') return new Response(null, { status: stored.delete(url) ? 204 : 404 });
+      const uid = /^UID:.*$/m.exec(body)?.[0] ?? '';
+      const taken = [...stored].some(([href, event]) => href !== url && event.ics.includes(uid));
+      const match = headers.get('If-Match');
+      if (taken || (there && headers.has('If-None-Match')) || (match === '*' ? there !== undefined : match !== null && match !== there?.etag)) return new Response(null, { status: 412 });
+      stored.set(url, { ics: body, etag: `"${++version}"` });
+      return new Response(null, { status: there ? 204 : 201 });
+    };
+    return { provider: new CalDavProvider({ fetch: answer as typeof fetch, account, now: () => 0 }), stored };
+  }
+
+  test('one booking is stored in the studio’s calendar and the technician’s, and writing it again changes nothing', async () => {
+    const { provider, stored } = icloud();
+    const first = [await provider.write(studio, session), await provider.write(technician, session)];
+    expect(first.map((r) => r.created)).toEqual([true, true]);
+    expect([...stored.keys()].map((url) => url.slice(0, url.lastIndexOf('/') + 1))).toEqual([studio.id, technician.id]);
+    const again = [await provider.write(studio, session), await provider.write(technician, session)];
+    expect(again.map((r) => r.created)).toEqual([false, false]);
+    expect(again.map((r) => r.eventId)).toEqual(first.map((r) => r.eventId));
+    expect(stored.size).toBe(2);
+  });
+
+  test('what was written reads back as ours in both, and update and remove find it', async () => {
+    const { provider, stored } = icloud();
+    for (const calendar of [studio, technician]) {
+      const { eventId } = await provider.write(calendar, session);
+      const later = { ...session, end: utc(2026, 11, 24, 14) };
+      expect((await provider.update(calendar, later)).eventId).toBe(eventId);
+      const { intervals } = await provider.busy(calendar, session.start, later.end);
+      expect(intervals).toEqual([{ start: session.start, end: later.end, allDay: false, eventId }]);
+      expect(isOurUid(intervals[0]?.eventId)).toBe(true);
+      expect(detectConflicts([later], intervals)).toEqual([]);
+      expect([...stored.keys()].map(bookingOfResource)).toEqual(['b1']);
+      expect(await provider.remove(calendar, 'b1')).toEqual({ removed: true });
+      expect(stored.size).toBe(0);
+    }
+  });
+
+  test('an event that was deleted is not brought back by an update', async () => {
+    const { provider, stored } = icloud();
+    await provider.write(studio, session);
+    stored.clear();
+    expect((await errorOf(provider.update(studio, session)))?.kind).toBe('not-found');
+    expect(stored.size).toBe(0);
+  });
+});
+
+describe('floating times', () => {
+  // RFC 4791 §7.3: a floating time needs a zone to be compared with the range, and a server may take UTC for it.
+  const provider = (ics: string, start: string, end: string): CalDavProvider => {
+    const answer = async (_: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const range = /<c:time-range start="(\w+)" end="(\w+)"/.exec(String(init?.body));
+      const hit = range !== null && start < (range[2] ?? '') && end > (range[1] ?? '');
+      const event = `<response><href>x.ics</href><propstat><prop><C:calendar-data>${ics}</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
+      return new Response(`<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${hit ? event : ''}</multistatus>`, { status: 207 });
+    };
+    return new CalDavProvider({ fetch: answer as typeof fetch, account, now: () => 0 });
+  };
+  const text = (...lines: string[]): string => ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:x', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const studio: CalendarRef = { id: STUDIO, ours: true };
+
+  test('an event at the edge of the range is found on a server that takes it for UTC, and one outside stays out', async () => {
+    // 12:30-16:00 in Prague is 11:30-15:00 UTC; the server believes 12:30-16:00 UTC.
+    const session = provider(text('DTSTART:20270105T123000', 'DTEND:20270105T160000'), '20270105T123000Z', '20270105T160000Z');
+    const found = await session.busy(studio, utc(2027, 1, 5, 8), utc(2027, 1, 5, 12));
+    expect(found.intervals.map((i) => i.start)).toEqual([Date.UTC(2027, 0, 5, 11, 30)]);
+    expect((await session.busy(studio, utc(2027, 1, 5, 15), utc(2027, 1, 5, 18))).intervals).toEqual([]);
+  });
+
+  test('so is an all-day entry, in the hour of its day that is another day in UTC', async () => {
+    const closed = provider(text('DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:20270106'), '20270105T000000Z', '20270106T000000Z');
+    expect((await closed.busy(studio, utc(2027, 1, 4, 23), utc(2027, 1, 5))).intervals).toHaveLength(1);
   });
 });

@@ -1,7 +1,7 @@
 // The Comgate adapter: Comgate's REST API (v2.0, JSON) behind our `PaymentProvider`.
 //
 // Built from Comgate's documentation as read on 2026-11-24:
-//   https://apidoc.comgate.cz/en/api/rest/          (endpoints, fields, result codes)
+//   https://apidoc.comgate.cz/en/api/rest/          (endpoints, fields, result codes; codes read again 2026-12-24)
 //   https://apidoc.comgate.cz/en/api/post/          (the form-encoded v1.0 twin, for comparison)
 //   https://apidoc.comgate.cz/en/push-notifikace    (the notification: fields, answer, repeats)
 //   https://apidoc.comgate.cz/en/stavy-plateb       (PENDING, AUTHORIZED, PAID, CANCELLED; the last two are final)
@@ -85,6 +85,13 @@ export const COMGATE_STATUS: Readonly<Record<string, PaymentStatus>> = {
   PAID: 'paid',
   CANCELLED: 'cancelled',
 };
+
+/**
+ * The result codes that report a fault inside Comgate, not a refusal: 1100 "unknown error", 1200 "database error",
+ * 1399 "unexpected result from database" (create only), 1500 "unexpected error". The documentation does not say
+ * whether the operation was carried out before the fault, so its outcome is unknown.
+ */
+export const COMGATE_FAULTS: readonly number[] = [1100, 1200, 1399, 1500];
 
 /** The part of `fetch` the adapter uses, so a test can hand in a fake. */
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
@@ -309,13 +316,19 @@ export class ComgateProvider implements PaymentProvider {
     return { httpStatus: response.status, data: object };
   }
 
-  /** The answer's fields when Comgate said yes (`code` 0 on a 2xx); `rejected` with its code when it said no. */
+  /**
+   * The answer's fields when Comgate said yes (`code` 0 on a 2xx); `rejected` with its code when it said no;
+   * `transport` when it broke down over the request (a 5xx, one of `COMGATE_FAULTS`), which may have been done.
+   */
   #accepted({ httpStatus, data }: Answer): Record<string, unknown> {
     const code = data && (typeof data.code === 'number' || typeof data.code === 'string') ? Number(data.code) : NaN;
     const ok = httpStatus >= 200 && httpStatus < 300;
     if (data && ok && code === 0) return data;
     // UNVERIFIED: that a 4xx answer carries `{code, message}` like a 2xx one; without it only the status is known.
     if (data && Number.isInteger(code) && code !== 0) {
+      if (httpStatus >= 500 || COMGATE_FAULTS.includes(code)) {
+        throw new PaymentError('transport', `Comgate failed (${code}): ${str(data.message)}`, { providerCode: code, httpStatus });
+      }
       throw new PaymentError('rejected', `Comgate refused (${code}): ${str(data.message)}`, { providerCode: code, httpStatus });
     }
     if (httpStatus >= 400 && httpStatus < 500) throw new PaymentError('rejected', `Comgate refused with HTTP ${httpStatus}`, { httpStatus });

@@ -21,8 +21,9 @@
 // `unsupported-recurrence` problem names the event and the rule, for the caller to report.
 //
 // A recurrence runs in the wall clock of its DTSTART (RFC 5545 §3.3.10), so a weekly rehearsal at 18:00 Prague
-// time stays at 18:00 across both DST changes. A DTSTART that does not itself match the rule's BYDAY is not
-// counted as an extra occurrence (RFC 5545 leaves that case undefined).
+// time stays at 18:00 across both DST changes. RFC 5545 leaves undefined what a DTSTART means that its own rule does
+// not produce (another weekday than BYDAY's, later than UNTIL): it is counted beside the rule's occurrences, and an
+// `unsupported-recurrence` problem says so, unless an EXDATE or an override takes it out anyway.
 
 import { type BusyInterval, type BusyProblem, type BusyReading, byStart, STUDIO_ZONE } from './types.ts';
 import { DAY, HOUR, instantToWall, MINUTE, resolveZone, SECOND, wallToInstant } from './zone.ts';
@@ -349,6 +350,12 @@ function parseRule(text: string, event: VEvent, studioZone: string): Rule | stri
   return rule;
 }
 
+/** Whether the rule yields its own DTSTART. (A monthly or yearly one is only supported where its day is DTSTART's.) */
+function producesStart(rule: Rule, startWall: number): boolean {
+  if (rule.untilWall !== undefined && startWall > rule.untilWall) return false;
+  return !rule.byDay || rule.byDay.includes(weekdayOf(dayOf(startWall)));
+}
+
 /**
  * The days (as day numbers of the wall clock) the rule falls on, from `step` periods after the start onwards,
  * without end: the caller stops at COUNT, UNTIL or the window. A period that yields no day gives `NaN`, so that
@@ -469,6 +476,10 @@ export function busyFromICalendar(
   const emit = (event: VEvent, startWall: number): void => {
     const start = wallToInstant(startWall, event.zone);
     const end = wallToInstant(startWall + (event.endWall - event.startWall), event.zone);
+    // Written with a length, but it begins in the hour the clocks skip and ends before the hour it is read as.
+    if (end <= start && event.endWall > event.startWall && end <= to && start >= from) {
+      problems.push({ kind: 'unreadable-event', ...(event.uid === '' ? {} : { eventId: event.uid }), reason: 'the change of the clocks leaves it no time' });
+    }
     if (end > start && start < to && end > from) {
       intervals.push({ start, end, allDay: event.allDay, ...(event.uid === '' ? {} : { eventId: event.uid }) });
     }
@@ -478,6 +489,11 @@ export function busyFromICalendar(
     // What is not busy needs no expanding, and its recurrence, supported or not, is nobody's problem.
     if (event.cancelled || (event.transparent && ignoreTransparent)) continue;
     const eventId = event.uid === '' ? undefined : event.uid;
+    // How long it really lasts is anybody's guess. (No length at all is allowed, and takes no time.)
+    if (event.endWall < event.startWall) {
+      problems.push({ kind: 'unreadable-event', eventId, reason: 'it ends before it starts' });
+      continue;
+    }
     const unsupported = (rule: string, reason: string): void => {
       problems.push({ kind: 'unsupported-recurrence', eventId, rule, reason });
     };
@@ -516,6 +532,10 @@ export function busyFromICalendar(
       unsupported(text, `${starts}; only the first occurrence was counted`);
       emit(event, event.startWall);
       continue;
+    }
+    if (!producesStart(rule, event.startWall) && !excluded.walls.has(event.startWall) && !excluded.days.has(dayOf(event.startWall))) {
+      unsupported(text, 'DTSTART is not an occurrence of the rule; it was counted beside those that are');
+      emit(event, event.startWall);
     }
     for (const start of starts) emit(event, start);
   }

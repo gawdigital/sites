@@ -1,6 +1,7 @@
 // A calendar provider that lives in memory, for the tests of the modules that use calendars (availability,
 // booking, the poll). It behaves like the real ones where it matters: writes only into `ours` calendars, our
-// events carry the booking's UID, a second write of the same booking changes the event instead of adding one.
+// events carry the booking's UID in that calendar, a second write of the same booking changes the event instead of
+// adding one.
 
 import {
   assertOurs,
@@ -16,7 +17,7 @@ import {
   type StudioEvent,
   type WriteResult,
 } from './types.ts';
-import { uidForBooking } from './uid.ts';
+import { uidInCalendar } from './uid.ts';
 
 interface Stored {
   event: StudioEvent;
@@ -65,7 +66,7 @@ export class FakeCalendar implements CalendarProvider {
       start: event.start,
       end: event.end,
       allDay: false,
-      eventId: uidForBooking(event.bookingId),
+      eventId: uidInCalendar(event.bookingId, calendar.id),
     }));
     const intervals = [...own, ...(this.#foreign.get(calendar.id) ?? [])]
       .filter((i) => overlaps(i.start, i.end, from, to))
@@ -82,16 +83,16 @@ export class FakeCalendar implements CalendarProvider {
     return events;
   }
 
-  #store(events: Map<string, Stored>, event: StudioEvent, created: boolean): WriteResult {
+  #store(calendar: CalendarRef, events: Map<string, Stored>, event: StudioEvent, created: boolean): WriteResult {
     const version = (events.get(event.bookingId)?.version ?? 0) + 1;
     events.set(event.bookingId, { event: { ...event }, version });
-    return { eventId: uidForBooking(event.bookingId), created, etag: `"${version}"` };
+    return { eventId: uidInCalendar(event.bookingId, calendar.id), created, etag: `"${version}"` };
   }
 
   async write(calendar: CalendarRef, event: StudioEvent): Promise<WriteResult> {
     this.calls.push(`write ${calendar.id} ${event.bookingId}`);
     const events = this.#writable(calendar);
-    return this.#store(events, event, !events.has(event.bookingId));
+    return this.#store(calendar, events, event, !events.has(event.bookingId));
   }
 
   async update(calendar: CalendarRef, event: StudioEvent, etag?: string): Promise<WriteResult> {
@@ -100,7 +101,7 @@ export class FakeCalendar implements CalendarProvider {
     const stored = events.get(event.bookingId);
     if (!stored) throw new CalendarError('not-found', 'There is no such event to update.');
     if (etag !== undefined && etag !== `"${stored.version}"`) throw new CalendarError('conflict', 'The event changed since it was read.');
-    return this.#store(events, event, false);
+    return this.#store(calendar, events, event, false);
   }
 
   async remove(calendar: CalendarRef, bookingId: string, etag?: string): Promise<{ removed: boolean }> {

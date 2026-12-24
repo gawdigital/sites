@@ -111,6 +111,23 @@ describe('each date form', () => {
     expect(problems).toEqual([{ kind: 'unreadable-event', eventId: 'z', reason: 'DTSTART: unknown time zone "Central Europe Standard Time"' }]);
   });
 
+  test('an event that ends before it starts is reported, not dropped', () => {
+    const problem = { kind: 'unreadable-event', eventId: 'b', reason: 'it ends before it starts' };
+    const late = ['UID:b', 'DTSTART;TZID=Europe/Prague:20260105T180000'];
+    expect<unknown>(busy(calendar([...late, 'DTEND;TZID=Europe/Prague:20260105T100000']))).toEqual({ intervals: [], problems: [problem] });
+    expect<unknown>(busy(calendar([...late, 'DURATION:-PT1H']))).toEqual({ intervals: [], problems: [problem] });
+    // Once for a series, and not for what is not busy anyway.
+    expect<unknown>(busy(calendar([...late, 'DURATION:-PT1H', 'RRULE:FREQ=DAILY']))).toEqual({ intervals: [], problems: [problem] });
+    expect(busy(calendar([...late, 'DURATION:-PT1H', 'STATUS:CANCELLED']))).toEqual({ intervals: [], problems: [] });
+  });
+
+  test('so is one that the change to summer time turns around', () => {
+    // 02:30 does not exist that night and is read as 03:30, after the end.
+    const { intervals, problems } = busy(calendar(['UID:g', 'DTSTART;TZID=Europe/Prague:20260329T023000', 'DTEND;TZID=Europe/Prague:20260329T031000']));
+    expect(intervals).toEqual([]);
+    expect(problems).toEqual([{ kind: 'unreadable-event', eventId: 'g', reason: 'the change of the clocks leaves it no time' }]);
+  });
+
   test('an event without a start is reported', () => {
     const { problems } = busy(calendar(['UID:nostart', 'SUMMARY:Broken']));
     expect(problems).toEqual([{ kind: 'unreadable-event', eventId: 'nostart', reason: 'no DTSTART' }]);
@@ -366,6 +383,30 @@ describe('unsupported recurrences fail loudly', () => {
     expect(problems).toEqual([{ kind: 'unsupported-recurrence', eventId: 'odd', rule, reason: `${reason}; only the first occurrence was counted` }]);
     // The first occurrence is certain, so it is still busy.
     expect(starts(intervals)).toEqual(['20261102T170000Z']);
+  });
+
+  describe('a start that its own rule leaves out', () => {
+    const reason = 'DTSTART is not an occurrence of the rule; it was counted beside those that are';
+
+    test('on another weekday: counted with the rule’s occurrences, and reported', () => {
+      // 2 November 2026 is a Monday, the rule says Thursdays.
+      const { intervals, problems } = busy(event('RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=2'));
+      expect(problems).toEqual([{ kind: 'unsupported-recurrence', eventId: 'odd', rule: 'FREQ=WEEKLY;BYDAY=TH;COUNT=2', reason }]);
+      expect(starts(intervals)).toEqual(['20261102T170000Z', '20261105T170000Z', '20261112T170000Z']);
+      expect(busy(event('RRULE:FREQ=DAILY;BYDAY=TU;COUNT=1')).problems).toHaveLength(1);
+    });
+
+    test('after UNTIL', () => {
+      const { intervals, problems } = busy(event('RRULE:FREQ=WEEKLY;UNTIL=20261031'));
+      expect(problems.map((p) => p.reason)).toEqual([reason]);
+      expect(starts(intervals)).toEqual(['20261102T170000Z']);
+    });
+
+    test('and an EXDATE or an override takes out: nothing is left to report', () => {
+      const excluded = busy(event('RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=1', 'EXDATE;TZID=Europe/Prague:20261102T180000'));
+      expect(excluded.problems).toEqual([]);
+      expect(starts(excluded.intervals)).toEqual(['20261105T170000Z']);
+    });
   });
 
   test('two rules on one event', () => {

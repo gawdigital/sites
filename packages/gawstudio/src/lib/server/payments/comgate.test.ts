@@ -407,6 +407,19 @@ describe('a refund', () => {
     expect((await failure(provider(b.fetch).refund({ paymentId: 'T', amount: { amount: 1, currency: 'CZK' } }))).providerCode).toBe(1401);
   });
 
+  test('that broke inside Comgate may have been made: a transport fault that keeps the code, not a refusal', async () => {
+    const refund = async (answer: Response) => failure(provider(fakeFetch(answer).fetch).refund({ paymentId: 'T', amount: { amount: 1, currency: 'CZK' } }));
+    // 1100 unknown error, 1200 database error, 1399 unexpected result from database, 1500 unexpected error.
+    for (const code of [1100, 1200, 1399, 1500]) {
+      for (const status of [200, 400, 500]) {
+        const error = await refund(json({ code, message: 'unexpected error' }, status));
+        expect([error.kind, error.providerCode, error.httpStatus]).toEqual(['transport', code, status]);
+      }
+    }
+    // A 5xx says nothing certain, whatever code it carries.
+    for (const code of [0, 1400, 1402]) expect((await refund(json({ code, message: 'x' }, 503))).kind).toBe('transport');
+  });
+
   test('of nothing, or of a fraction, is not sent', async () => {
     const { fetch, calls } = fakeFetch();
     for (const amount of [0, -5, 1.5]) {

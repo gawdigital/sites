@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { bookingOfGoogleEventId, bookingOfUid, googleEventId, isOurUid, uidForBooking } from './uid.ts';
+import { bookingOfGoogleEventId, bookingOfUid, googleEventId, isOurUid, uidForBooking, uidInCalendar } from './uid.ts';
 
 describe('the UID of our events', () => {
   test('is derived from the booking id, the same every time', () => {
@@ -26,6 +26,35 @@ describe('the UID of our events', () => {
     expect(() => uidForBooking('a/b')).toThrow(RangeError);
     expect(() => uidForBooking('a\r\nb')).toThrow(RangeError);
     expect(() => uidForBooking('x'.repeat(65))).toThrow(RangeError);
+  });
+});
+
+describe('the UID of a booking in one calendar', () => {
+  const STUDIO = 'https://p67-caldav.example.com/1234567/calendars/studio/';
+  const TECHNICIAN = 'https://p67-caldav.example.com/1234567/calendars/technician/';
+
+  test('is the same every time, differs per calendar, and leads back to the booking', () => {
+    for (const id of ['7', 'b-2026-0042', 'A.b_c-9', 'x'.repeat(64)]) {
+      const uid = uidInCalendar(id, STUDIO);
+      expect(uid).toBe(uidInCalendar(id, STUDIO));
+      expect(uid).not.toBe(uidInCalendar(id, TECHNICIAN));
+      expect([bookingOfUid(uid), bookingOfUid(uidInCalendar(id, TECHNICIAN))]).toEqual([id, id]);
+      // As it is in a URL and in iCalendar text, with nothing to escape.
+      expect(encodeURIComponent(uid)).toBe(uid);
+    }
+    // Kept in the calendars: the way it is made must not change.
+    expect(uidInCalendar('b1', STUDIO)).toBe('gawstudio-booking-b1~8uit3qmia7qit');
+  });
+
+  test('does not depend on the partition host or the closing slash', () => {
+    expect(uidInCalendar('b1', 'https://p12-caldav.example.com:443/1234567/calendars/studio')).toBe(uidInCalendar('b1', STUDIO));
+  });
+
+  test('works for an id that is no URL; a spoilt calendar part is not ours', () => {
+    expect(bookingOfUid(uidInCalendar('b1', 'studio'))).toBe('b1');
+    expect(isOurUid('gawstudio-booking-b1~')).toBe(false);
+    expect(isOurUid('gawstudio-booking-b1~zzz')).toBe(false);
+    expect(() => uidInCalendar('a/b', STUDIO)).toThrow(RangeError);
   });
 });
 

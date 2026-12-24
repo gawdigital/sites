@@ -22,15 +22,24 @@
 //    the report, it is repeated without; if the server ignores it and returns the series with its RRULE, the
 //    iCalendar reader expands it (see `ical.ts` for the supported forms).
 //  - UNVERIFIED: whether iCloud returns an ETag on PUT; `etag` is simply absent from the result when it does not.
+//  - UNVERIFIED by us, measured by others (python-caldav, `caldav/compatibility_hints.py`, read on 2026-12-24,
+//    https://github.com/python-caldav/caldav): iCloud refuses a UID that another calendar of the account holds, with
+//    a bare 412, whether or not the PUT carries `If-None-Match: *`; and it takes `If-Match: *` backwards (412 for an
+//    event that is there, a new event where there is none). So the UID differs per calendar (`uidInCalendar`), a 412
+//    is never read as "it is there already" without looking, and `If-Match` carries a real ETag, never `*`.
+//    `If-None-Match: *` is not reported to misbehave.
+//  - UNVERIFIED: whether iCloud answers a PROPFIND on a single event with its ETag; where a server gives none, an
+//    event that is there is replaced without a condition.
 //  - UNVERIFIED: iCloud's request limits; nothing here retries.
 //
 // Protocol: PROPFIND/REPORT bodies and the 207 answers are RFC 4918 §9.1 and RFC 4791 §7.8; a new resource is
-// PUT with `If-None-Match: *` (RFC 4791 §5.3.2), an existing one with `If-Match`.
+// PUT with `If-None-Match: *` (RFC 4791 §5.3.2), an existing one with `If-Match` and the ETag it has.
 
 import { busyFromICalendar, formatUtc, writeCalendar } from './ical.ts';
 import { assertOurs, type BusyProblem, type BusyReading, CalendarError, type CalendarProvider, type CalendarRef, type StudioEvent, type WriteResult } from './types.ts';
-import { bookingOfUid, uidForBooking } from './uid.ts';
+import { bookingOfUid, uidInCalendar } from './uid.ts';
 import { child, type DavResponse, descendants, escapeXml, isWholeMultistatus, parseMultistatus } from './xml.ts';
+import { DAY } from './zone.ts';
 
 export const ICLOUD_CALDAV = 'https://caldav.icloud.com/';
 
@@ -42,6 +51,8 @@ const CALDAV = 'xmlns:c="urn:ietf:params:xml:ns:caldav"';
 const CALENDARSERVER = 'xmlns:cs="http://calendarserver.org/ns/"';
 const XML = '<?xml version="1.0" encoding="utf-8"?>';
 const MAX_REDIRECTS = 5;
+/** How often a write is tried when the event changes under it. */
+const WRITE_ROUNDS = 2;
 
 /** One account at a CalDAV server. For iCloud the password is an app-specific password, never the account's own. */
 export interface CalDavAccount {
@@ -277,6 +288,21 @@ export class CalDavClient {
     return { objects, problems };
   }
 
+  /**
+   * The version stored at a URL, or `undefined` when nothing is there. `etag` is absent where the server gives none
+   * that `If-Match` can use.
+   */
+  async version(url: string): Promise<{ etag?: string } | undefined> {
+    const answer = await this.#multistatus('PROPFIND', url, '0', propfindBody(['d:getetag']));
+    if (answer === 404 || answer === 410) return undefined;
+    if (typeof answer === 'number') throw failure(answer, `PROPFIND ${url}`);
+    const response = answer.responses[0];
+    if (!response) throw new CalendarError('protocol', `PROPFIND ${url}: the answer names no resource`, 207);
+    if (response.status === 404 || response.status === 410) return undefined;
+    if (response.status !== undefined && (response.status < 200 || response.status > 299)) throw failure(response.status, `PROPFIND ${url}`);
+    return withEtag(response.props.getetag?.text);
+  }
+
   /** Stores an iCalendar text at a URL, under a condition; `ok: false` when the condition did not hold. */
   async put(url: string, ics: string, condition: PutCondition): Promise<PutResult> {
     const headers: Record<string, string> = { 'Content-Type': 'text/calendar; charset=utf-8' };
@@ -285,8 +311,7 @@ export class CalDavClient {
     const { response } = await this.request('PUT', url, headers, ics);
     if (response.status === 412) return { ok: false };
     if (response.status < 200 || response.status > 299) throw failure(response.status, `PUT ${url}`);
-    const etag = response.headers.get('ETag');
-    return { ok: true, ...(etag ? { etag } : {}) };
+    return { ok: true, ...withEtag(response.headers.get('ETag')) };
   }
 
   /** Deletes a resource; `false` when it was not there. With `etag`, only that version (else a `conflict`). */
@@ -297,6 +322,12 @@ export class CalDavClient {
     if (response.status < 200 || response.status > 299) throw failure(response.status, `DELETE ${url}`);
     return true;
   }
+}
+
+/** An ETag to keep, if it is one: a weak one (`W/"…"`) never satisfies `If-Match` (RFC 9110 §13.1.1). */
+function withEtag(text: string | null | undefined): { etag?: string } {
+  const etag = text?.trim() ?? '';
+  return etag === '' || etag.startsWith('W/') ? {} : { etag };
 }
 
 function failure(status: number, what: string): CalendarError {
@@ -323,45 +354,63 @@ export class CalDavProvider implements CalendarProvider {
   }
 
   async busy(calendar: CalendarRef, from: number, to: number): Promise<BusyReading> {
-    const { objects, problems } = await this.client.query(calendar.id, from, to);
+    // A floating time or an all-day entry has no zone: a server may compare it with the range in UTC, or in any
+    // other, and leave out an entry that reaches into the range in the studio's. No zone is a day away.
+    const { objects, problems } = await this.client.query(calendar.id, from - DAY, to + DAY);
     // Every entry in a calendar of ours blocks, "free" or not; in a personal one the technician's "free" is believed.
     const reading = busyFromICalendar(objects, from, to, this.#zone, { ignoreTransparent: !calendar.ours });
     return { intervals: reading.intervals, problems: [...problems, ...reading.problems] };
   }
 
-  #text(event: StudioEvent): { uid: string; ics: string } {
-    const uid = uidForBooking(event.bookingId);
+  #resource(calendar: CalendarRef, event: StudioEvent): { uid: string; url: string; ics: string } {
+    const uid = uidInCalendar(event.bookingId, calendar.id);
     const { start, end, summary, description, location } = event;
-    return { uid, ics: writeCalendar({ uid, start, end, summary, description, location, stamp: this.#now() }) };
+    return { uid, url: resourceUrl(calendar.id, uid), ics: writeCalendar({ uid, start, end, summary, description, location, stamp: this.#now() }) };
+  }
+
+  /** Replaces the version that is there now; `undefined` when there is none, `ok: false` when it changed meanwhile. */
+  async #replace(url: string, ics: string): Promise<PutResult | undefined> {
+    const current = await this.client.version(url);
+    if (!current) return undefined;
+    return this.client.put(url, ics, current.etag === undefined ? { overwrite: true } : { ifMatch: current.etag });
   }
 
   async write(calendar: CalendarRef, event: StudioEvent): Promise<WriteResult> {
     assertOurs(calendar);
-    const { uid, ics } = this.#text(event);
-    const url = resourceUrl(calendar.id, uid);
-    const created = await this.client.put(url, ics, { create: true });
-    if (created.ok) return { eventId: uid, created: true, ...(created.etag ? { etag: created.etag } : {}) };
-    // It is there already, and it is ours (the name is our UID): bring it to this content.
-    const replaced = await this.client.put(url, ics, { overwrite: true });
-    return { eventId: uid, created: false, ...(replaced.etag ? { etag: replaced.etag } : {}) };
+    const { uid, url, ics } = this.#resource(calendar, event);
+    for (let round = 0; round < WRITE_ROUNDS; round++) {
+      const created = await this.client.put(url, ics, { create: true });
+      if (created.ok) return { eventId: uid, created: true, ...withEtag(created.etag) };
+      // Refused: it is there already, and ours (the name is our UID), so it is brought to this content. Or nothing is
+      // there, and the server refuses it for a reason of its own; or it was deleted just now, which a second round tells.
+      const replaced = await this.#replace(url, ics);
+      if (replaced?.ok) return { eventId: uid, created: false, ...withEtag(replaced.etag) };
+    }
+    throw new CalendarError('conflict', 'The calendar server refused to store the event: it keeps changing, or its UID is taken elsewhere in the account.', 412);
   }
 
   async update(calendar: CalendarRef, event: StudioEvent, etag?: string): Promise<WriteResult> {
     assertOurs(calendar);
-    const { uid, ics } = this.#text(event);
-    // `If-Match: *` holds for any existing version, and fails where there is none.
-    const result = await this.client.put(resourceUrl(calendar.id, uid), ics, { ifMatch: etag ?? '*' });
-    if (!result.ok) {
-      throw etag === undefined
-        ? new CalendarError('not-found', 'There is no such event to update.', 412)
-        : new CalendarError('conflict', 'The event changed since it was read, or is gone.', 412);
+    const { uid, url, ics } = this.#resource(calendar, event);
+    const gone = (): CalendarError => new CalendarError('not-found', 'There is no such event to update.', 404);
+    const done = (result: PutResult): WriteResult => ({ eventId: uid, created: false, ...withEtag(result.etag) });
+    if (etag !== undefined) {
+      const result = await this.client.put(url, ics, { ifMatch: etag });
+      if (result.ok) return done(result);
+      if (!(await this.client.version(url))) throw gone();
+      throw new CalendarError('conflict', 'The event changed since it was read.', 412);
     }
-    return { eventId: uid, created: false, ...(result.etag ? { etag: result.etag } : {}) };
+    for (let round = 0; round < WRITE_ROUNDS; round++) {
+      const result = await this.#replace(url, ics);
+      if (!result) throw gone();
+      if (result.ok) return done(result);
+    }
+    throw new CalendarError('conflict', 'The event keeps changing while it is being updated.', 412);
   }
 
   async remove(calendar: CalendarRef, bookingId: string, etag?: string): Promise<{ removed: boolean }> {
     assertOurs(calendar);
-    return { removed: await this.client.delete(resourceUrl(calendar.id, uidForBooking(bookingId)), etag) };
+    return { removed: await this.client.delete(resourceUrl(calendar.id, uidInCalendar(bookingId, calendar.id)), etag) };
   }
 }
 

@@ -3,7 +3,7 @@
 // two services, `conflicts.ts` for the overlap report and `fake.ts` for other modules' tests.
 
 export * from './types.ts';
-export { bookingOfGoogleEventId, bookingOfUid, googleEventId, isOurUid, uidForBooking } from './uid.ts';
+export { bookingOfGoogleEventId, bookingOfUid, googleEventId, isOurUid, uidForBooking, uidInCalendar } from './uid.ts';
 export { DAY, HOUR, instantToWall, MINUTE, offsetAt, resolveZone, SECOND, wallToInstant, zoned } from './zone.ts';
 export {
   busyFromICalendar,

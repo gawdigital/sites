@@ -34,11 +34,12 @@ export interface BusyInterval {
  * since a calendar that cannot be read in full cannot vouch that a slot is free.
  */
 export type BusyProblem =
-  /** A recurrence this reader does not expand; only the event's first occurrence was counted. */
+  /** A recurrence this reader does not expand, or not with certainty; `reason` says which occurrences were counted. */
   | { kind: 'unsupported-recurrence'; eventId?: string; rule: string; reason: string }
   /**
-   * An event without a usable start (or in a time zone Intl does not know), cut off, or whose resource came without
-   * its data; it was not counted at all. `resource` is the URL it was read from, where there is one.
+   * An event without a usable start (or in a time zone Intl does not know), that ends before it starts, cut off, or
+   * whose resource came without its data; it was not counted at all. `resource` is the URL it was read from, where
+   * there is one.
    */
   | { kind: 'unreadable-event'; eventId?: string; resource?: string; reason: string }
   /**
@@ -55,7 +56,7 @@ export interface BusyReading {
 
 /** An event the booking system puts into one of the studio's own calendars: a confirmed recording session. */
 export interface StudioEvent {
-  /** Our booking's id; the event's UID is derived from it (`uidForBooking`), which makes writes idempotent. */
+  /** Our booking's id; the event's UID is derived from it and the calendar (`uid.ts`), which makes writes idempotent. */
   bookingId: string;
   start: number;
   end: number;
@@ -85,9 +86,12 @@ export interface CalendarProvider {
   readonly capabilities: Capabilities;
   /** Everything that occupies the calendar within `[from, to)`. */
   busy(calendar: CalendarRef, from: number, to: number): Promise<BusyReading>;
-  /** Puts the event into the calendar: creates it, or brings the existing one (same booking) to this content. */
+  /**
+   * Puts the event into the calendar: creates it, or brings the existing one (same booking) to this content. When
+   * it resolves, the event is stored; the same booking may be written into several calendars.
+   */
   write(calendar: CalendarRef, event: StudioEvent): Promise<WriteResult>;
-  /** Changes an event that must exist; with `etag`, only if it is still that version. */
+  /** Changes an event that must exist (else `not-found`); with `etag`, only if it is still that version. */
   update(calendar: CalendarRef, event: StudioEvent, etag?: string): Promise<WriteResult>;
   /** Removes the booking's event; `removed: false` when it was not there (so removing twice is harmless). */
   remove(calendar: CalendarRef, bookingId: string, etag?: string): Promise<{ removed: boolean }>;
@@ -98,7 +102,7 @@ export type CalendarErrorKind =
   | 'auth'
   /** The calendar or the event is not there. */
   | 'not-found'
-  /** The event changed since the given `etag`. */
+  /** The event changed since the given `etag` or while it was being written, or the server will not store it. */
   | 'conflict'
   /** A write to a calendar that is not the studio's own, or at a provider that cannot write. */
   | 'read-only'

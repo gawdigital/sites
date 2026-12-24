@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { detectConflicts } from './conflicts.ts';
 import { FakeCalendar } from './fake.ts';
 import { CalendarError, type CalendarProvider, type CalendarRef, type StudioEvent } from './types.ts';
-import { uidForBooking } from './uid.ts';
+import { uidInCalendar } from './uid.ts';
 import { zoned } from './zone.ts';
 
 const at = (day: number, hour: number): number => zoned(2026, 11, day, hour, 0, 'Europe/Prague');
@@ -28,9 +28,9 @@ describe('the in-memory calendar', () => {
 
   test('reads back what was written, under the booking’s UID', async () => {
     const fake = new FakeCalendar();
-    expect(await fake.write(studio, session)).toEqual({ eventId: uidForBooking('b1'), created: true, etag: '"1"' });
+    expect(await fake.write(studio, session)).toEqual({ eventId: uidInCalendar('b1', 'studio'), created: true, etag: '"1"' });
     const reading = await fake.busy(studio, at(24, 0), at(25, 0));
-    expect(reading).toEqual({ intervals: [{ start: session.start, end: session.end, allDay: false, eventId: uidForBooking('b1') }], problems: [] });
+    expect(reading).toEqual({ intervals: [{ start: session.start, end: session.end, allDay: false, eventId: uidInCalendar('b1', 'studio') }], problems: [] });
     expect((await fake.busy(studio, at(25, 0), at(26, 0))).intervals).toEqual([]);
   });
 
@@ -73,7 +73,7 @@ describe('the in-memory calendar', () => {
     fake.setProblems('studio', [{ kind: 'unsupported-recurrence', eventId: 'x', rule: 'FREQ=MONTHLY;BYDAY=1MO', reason: 'test' }]);
 
     const reading = await fake.busy(studio, at(24, 0), at(25, 0));
-    expect(reading.intervals.map((i) => i.eventId)).toEqual([uidForBooking('b1'), 'rehearsal']);
+    expect(reading.intervals.map((i) => i.eventId)).toEqual([uidInCalendar('b1', 'studio'), 'rehearsal']);
     expect(reading.problems).toHaveLength(1);
     expect(detectConflicts([session], reading.intervals).map((c) => c.foreign[0]?.eventId)).toEqual(['rehearsal']);
 

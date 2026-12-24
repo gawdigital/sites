@@ -24,8 +24,9 @@ export const isFinal = (status: PaymentStatus): boolean => status === 'paid' || 
  * Why a payment call failed:
  * - `invalid_request`: we asked for something the provider cannot take (caught before any request is sent);
  * - `rejected`: the provider answered and said no (`providerCode` holds its code);
- * - `transport`: no usable answer (network fault, unexpected HTTP status, unreadable body): safe to retry a query,
- *   but a create or refund may have gone through, so ask for the status first;
+ * - `transport`: no usable answer (network fault, unexpected HTTP status, unreadable body, or a fault the provider
+ *   reports in itself, whose code `providerCode` then holds): safe to retry a query, but a create or refund may have
+ *   gone through, so ask for the status first;
  * - `unauthenticated`: a notification that does not carry our credentials;
  * - `malformed`: a notification we cannot read;
  * - `wrong_mode`: a notification that is the provider's own, about a test payment where real ones are taken or a
