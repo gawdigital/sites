@@ -11,20 +11,23 @@
 // - every other step writes its marker in the save that follows it, and that save is refused when another
 //   request got there first (`Busy`): the loser stops.
 //
-// Effects are handed to the run by the save that makes them due (`commit`), and every way out of the use cases
-// returns them, an error included. A save that fails without an answer may have been stored, so its effects are
-// handed out too: an effect can come twice, under the same `id`, and is not lost.
+// Effects are stored with the save that makes them due (`Checkout.outbox`), handed to the run once that save is
+// known to be stored, and struck out by a second one (`commit`). Every way out of the use cases returns them, an
+// error included. A save that failed without an answer is looked up: stored, its effects go out; not stored, they
+// do not, since the retry decides again, perhaps otherwise. When the store cannot say either, the run hands out
+// nothing, and whoever next works on the order finds in the outbox what is owed, or nothing. An effect can come
+// twice, under the same `id`, when the striking out failed.
 //
 // What this cannot give:
-// - an e-mail effect is returned by the one call that completed its step. A request that dies between that save
-//   and the caller's queue has lost it, so the caller should queue the effects before it answers the provider;
+// - a request that dies between striking its effects out and the caller's queue has lost them, so the caller
+//   should queue the effects before it answers the provider;
 // - a single provider call that takes longer than the claim can be made again by the run that takes over, and so
 //   can one whose run died before its marker was stored. The invoice is then found by the order's reference, a
 //   paid invoice takes no second payment, and a second refund is refused; an invoice e-mail goes out twice.
 import { accountForOrder, issueMagicLink } from '../auth/index.ts';
 import { confirmLate, release } from '../booking/index.ts';
 import type { InvoiceLine, InvoicingError, Result } from '../invoicing/index.ts';
-import { pragueDate, transition } from '../orders/index.ts';
+import { isFinal, pragueDate, transition } from '../orders/index.ts';
 import type { Order, OrderState, QuoteLine } from '../orders/index.ts';
 import { applyPaymentEvent, isPaymentError, noteRefund } from '../payments/index.ts';
 import type { PaymentEvent, PaymentOutcome } from '../payments/index.ts';
@@ -42,19 +45,82 @@ export class Busy extends Error {
   override readonly name = 'Busy';
 }
 
-/** Saves the order, and hands out the effects that this save makes due (none when another request was first). */
+/** How often a save is made again on a fresh copy, after another request's, before the run gives way. */
+const SAVE_ATTEMPTS = 5;
+
+/**
+ * Saves the order, and hands out the effects that this save makes due: none when another request was first, or
+ * when the save failed and was not stored.
+ */
 export async function commit(run: Run, checkout: Checkout, effects: readonly Effect[] = []): Promise<Checkout> {
+  const id = crypto.randomUUID();
+  const next = effects.length === 0 ? checkout : { ...checkout, outbox: [...(checkout.outbox ?? []), { id, effects: effects.map(withoutLink) }] };
   let saved: Checkout | undefined;
   try {
-    saved = await run.deps.store.save(checkout);
+    saved = await run.deps.store.save(next);
   } catch (error) {
-    // Stored or not, nobody knows: a marker that did get stored would keep these from ever being made again.
-    run.effects.push(...effects);
+    // Stored or not, the failure does not say; the stored order does, as soon as it can be read.
+    const stored = effects.length === 0 ? undefined : await run.deps.store.get(checkout.order.id).catch(() => undefined);
+    if (stored) await handOut(run, stored, id, effects).catch(() => undefined);
     throw error;
   }
   if (!saved) throw new Busy(`order ${checkout.order.id} was changed by another request`);
-  run.effects.push(...effects);
-  return saved;
+  return effects.length === 0 ? saved : handOut(run, saved, id, effects);
+}
+
+/**
+ * Strikes a stored entry of the outbox out and hands its effects to the run. An entry that is gone was handed out
+ * by another run. Returns the order as it is stored then, with what other requests changed meanwhile.
+ */
+async function handOut(run: Run, checkout: Checkout, id: string, effects: readonly Effect[]): Promise<Checkout> {
+  for (let attempt = 1; checkout.outbox?.some((entry) => entry.id === id); attempt++) {
+    const { outbox, ...rest } = checkout;
+    const others = outbox!.filter((entry) => entry.id !== id);
+    let saved: Checkout | undefined;
+    try {
+      saved = await run.deps.store.save(others.length > 0 ? { ...rest, outbox: others } : rest);
+    } catch (error) {
+      // They are due all the same; should the entry still be there, they come once more under the same ids.
+      run.effects.push(...effects);
+      throw error;
+    }
+    if (saved) {
+      run.effects.push(...effects);
+      return saved;
+    }
+    const fresh = await run.deps.store.get(checkout.order.id);
+    if (!fresh) throw new Busy(`order ${checkout.order.id} is gone`);
+    checkout = fresh;
+    // Still in the outbox, so not lost: the next run on this order hands them out.
+    if (attempt === SAVE_ATTEMPTS) break;
+  }
+  return checkout;
+}
+
+type Confirmation = Extract<Effect, { template: 'order-confirmed' }>;
+
+const isConfirmation = (effect: Effect): effect is Confirmation => effect.type === 'email' && effect.template === 'order-confirmed';
+
+/** An effect as the outbox keeps it: the sign-in token is stored nowhere, and a new one is made in its place. */
+const withoutLink = (effect: Effect): Effect => (isConfirmation(effect) ? { ...effect, data: { ...effect.data, link: { token: '', expiresAt: 0 } } } : effect);
+
+/** Hands out the effects of a run that stored them and never learnt so, or died before it struck them out. */
+async function handOutOwed(run: Run, checkout: Checkout): Promise<Checkout> {
+  for (const { id, effects } of checkout.outbox ?? []) {
+    const due: Effect[] = [];
+    for (const effect of effects) due.push(isConfirmation(effect) ? { ...effect, data: { ...effect.data, link: await orderLink(run, checkout) } } : effect);
+    checkout = await handOut(run, checkout, id, due);
+  }
+  return checkout;
+}
+
+/** A new magic link that signs the customer in to the order. */
+async function orderLink(run: Run, checkout: Checkout): Promise<Confirmation['data']['link']> {
+  const { auth, settings } = run.deps;
+  const orderId = checkout.order.id;
+  const link = await issueMagicLink(auth, { email: checkout.customer.email, purpose: { kind: 'order', orderId }, now: run.now, settings: settings.auth });
+  if (!link) throw new Error(`checkout: order ${orderId} has no usable address`);
+  return { token: link.token, expiresAt: link.expiresAt };
 }
 
 /**
@@ -62,9 +128,6 @@ export async function commit(run: Run, checkout: Checkout, effects: readonly Eff
  * call, so it has to outlast one call, not the chain; a claim this old belongs to a run that died or hangs.
  */
 export const WORK_CLAIM_MS = 2 * 60_000;
-
-/** How often a save under a claim is made again on a fresh copy before the run gives way. */
-const HELD_ATTEMPTS = 5;
 
 /**
  * Takes the order's work for this run, in one save with `change`. A fresh claim of another run, or a save that
@@ -88,12 +151,16 @@ async function saveHeld(run: Run, held: Checkout, change: (checkout: Checkout) =
   for (let attempt = 1; ; attempt++) {
     const { workClaim: _, ...rest }: Checkout = { ...checkout, ...change(checkout) };
     try {
-      return await commit(run, release ? rest : { ...rest, workClaim: { id, at: run.deps.now() } }, effects);
+      const saved = await commit(run, release ? rest : { ...rest, workClaim: { id, at: run.deps.now() } }, effects);
+      // Handing the effects out may have ended on a copy another run saved: its claim is not this run's to use.
+      if (release || saved.workClaim?.id === id) return saved;
     } catch (error) {
-      if (!(error instanceof Busy) || attempt === HELD_ATTEMPTS) throw error;
+      if (!(error instanceof Busy) || attempt === SAVE_ATTEMPTS) throw error;
       checkout = await run.deps.store.get(held.order.id);
       if (checkout?.workClaim?.id !== id) throw error;
+      continue;
     }
+    throw new Busy(`order ${held.order.id} was taken over by another request`);
   }
 }
 
@@ -105,14 +172,15 @@ export const messageOf = (error: unknown): string => (error instanceof Error ? e
 
 const STUDIO: Recipient = { kind: 'studio' };
 
-export function alert(problem: AlertProblem, detail: string, orderId?: string): Effect {
-  return { type: 'email', id: `${orderId ?? 'unknown'}:studio-alert:${problem}`, to: STUDIO, template: 'studio-alert', data: { ...(orderId ? { orderId } : {}), problem, detail } };
+/** `about` is what tells this alert from another with the same problem, the payment's id in it: part of the effect's id. */
+export function alert(problem: AlertProblem, detail: string, about: string, orderId?: string): Effect {
+  return { type: 'email', id: `${orderId ?? 'unknown'}:studio-alert:${problem}:${about}`, to: STUDIO, template: 'studio-alert', data: { ...(orderId ? { orderId } : {}), problem, detail } };
 }
 
 /** Raises a studio alert unless this order already raised it: for problems an event delivered again would repeat. */
 async function alertOnce(run: Run, checkout: Checkout, problem: AlertProblem, key: string, detail: string): Promise<Checkout> {
   if (checkout.alerts.includes(key)) return checkout;
-  return commit(run, { ...checkout, alerts: [...checkout.alerts, key] }, [alert(problem, detail, checkout.order.id)]);
+  return commit(run, { ...checkout, alerts: [...checkout.alerts, key] }, [alert(problem, detail, key, checkout.order.id)]);
 }
 
 /** The order moved on; a move its flow does not allow means the stored data contradicts itself. */
@@ -131,7 +199,7 @@ export async function applyEvent(run: Run, checkout: Checkout, event: PaymentEve
   if (!checkout.payment) {
     // A payment whose creation never answered us: nobody was sent to it, so it is reported, not adopted.
     const detail = `Payment ${event.paymentId} (${event.status}) names order ${orderId}, which has no payment on record.`;
-    return { checkout: await alertOnce(run, checkout, 'payment-mismatch', `no-payment:${event.paymentId}`, detail), outcome: 'payment_mismatch' };
+    return { checkout: await alertOnce(run, checkout, 'payment-mismatch', `no-payment:${event.paymentId}:${event.status}`, detail), outcome: 'payment_mismatch' };
   }
 
   const applied = applyPaymentEvent(checkout.payment, event, run.now, { acceptTest: run.deps.settings.acceptTestPayments });
@@ -150,11 +218,11 @@ export async function applyEvent(run: Run, checkout: Checkout, event: PaymentEve
       break;
     case 'conflict': {
       const detail = `Payment ${event.paymentId} of order ${orderId} is ${checkout.payment.status} here and ${event.status} at the provider.`;
-      return { checkout: await alertOnce(run, checkout, 'payment-conflict', `conflict:${event.status}`, detail), outcome: applied.outcome };
+      return { checkout: await alertOnce(run, checkout, 'payment-conflict', `conflict:${event.paymentId}:${event.status}`, detail), outcome: applied.outcome };
     }
     default: {
       const detail = `An event for order ${orderId} does not match its payment (${applied.outcome}): payment ${event.paymentId}, ${event.status}, ${event.amount.amount} ${event.amount.currency}${event.test ? ', test' : ''}.`;
-      return { checkout: await alertOnce(run, checkout, 'payment-mismatch', `${applied.outcome}:${event.paymentId}`, detail), outcome: applied.outcome };
+      return { checkout: await alertOnce(run, checkout, 'payment-mismatch', `${applied.outcome}:${event.paymentId}:${event.status}`, detail), outcome: applied.outcome };
     }
   }
   return { checkout: await progress(run, checkout), outcome: applied.outcome };
@@ -162,16 +230,41 @@ export async function applyEvent(run: Run, checkout: Checkout, event: PaymentEve
 
 /** Works off whatever the order's stored state says is owed. Does nothing when nothing is. */
 export async function progress(run: Run, checkout: Checkout): Promise<Checkout> {
+  checkout = await handOutOwed(run, checkout);
   if (checkout.payment?.status === 'cancelled' && checkout.order.state === 'awaiting-payment') checkout = await releaseOrder(run, checkout);
-  if (checkout.payment?.status === 'paid' && checkout.settlement && !checkout.settlement.done) checkout = await settlePaid(run, checkout);
+  if (checkout.payment?.status === 'paid' && checkout.settlement && !checkout.settlement.done) checkout = closedUnpaid(checkout.order) ? await setAside(run, checkout) : await settlePaid(run, checkout);
   if (checkout.refund?.state === 'pending') checkout = await refund(run, checkout);
   return checkout;
 }
 
-/** The payment failed or was given up: the slot is free again and the order is cancelled. */
+/** Whether the order ended without ever having been paid: cancelled, or closed by a person's own refund. */
+const closedUnpaid = (order: Order): boolean => isFinal(order) && !order.history.some((entry) => entry.state === 'paid');
+
+/**
+ * Money came for an order that was closed before the payment was settled. The payment stays on record and nothing
+ * is confirmed, booked, invoiced or refunded: what becomes of the money is a person's decision, asked for once.
+ */
+async function setAside(run: Run, checkout: Checkout): Promise<Checkout> {
+  const { settlement: _, session: __, ...rest } = checkout;
+  const { order, slot } = checkout;
+  const { paymentId } = checkout.payment!;
+  // The run that was settling may have booked the slot just before the order was closed. Freed before the save,
+  // so that no failure leaves it taken: a closed order never takes it again.
+  if (slot) {
+    await run.deps.store.updateBooking((state) => ({ state: { ...release(state, order.id), sessions: state.sessions.filter((session) => session.id !== order.id) }, result: undefined }), { ids: [order.id] });
+  }
+  const { amount, currency } = totalOf(checkout);
+  const detail = `Payment ${paymentId} (${amount} ${currency}) came for order ${order.id}, which is ${order.state}. Nothing was confirmed, invoiced or refunded: decide whether to return the money or to make a new order.`;
+  return commit(run, rest, [alert('closed-order-paid', detail, paymentId, order.id)]);
+}
+
+/**
+ * The payment failed or was given up: the order is cancelled and the slot is free again. The slot only after the
+ * save is won: until then the customer may have come back and taken it again. Should the release fail, the hold
+ * runs out by itself.
+ */
 export async function releaseOrder(run: Run, checkout: Checkout): Promise<Checkout> {
   const { slot, order } = checkout;
-  if (slot) await run.deps.store.updateBooking((state) => ({ state: release(state, order.id), result: undefined }), { ids: [order.id] });
   const effects: Effect[] = [];
   // Without a payment the customer never reached the provider and was told so on the spot: nothing to write.
   if (checkout.payment) {
@@ -184,7 +277,9 @@ export async function releaseOrder(run: Run, checkout: Checkout): Promise<Checko
       data: { orderId: order.id, reason, ...(slot ? { slot: { start: slot.start, end: slot.end } } : {}) },
     });
   }
-  return commit(run, { ...checkout, order: advance(order, 'cancelled', run.now) }, effects);
+  const cancelled = await commit(run, { ...checkout, order: advance(order, 'cancelled', run.now) }, effects);
+  if (slot) await run.deps.store.updateBooking((state) => ({ state: release(state, order.id), result: undefined }), { ids: [order.id] });
+  return cancelled;
 }
 
 const UNITS: Record<QuoteLine['unit'], string | undefined> = { session: undefined, hour: 'h', track: 'track', discount: undefined };
@@ -273,7 +368,7 @@ async function invoice(run: Run, checkout: Checkout, accountId: string): Promise
       const effects: Effect[] = [];
       if (document.total.amount !== payment.amount.amount || document.total.currency !== payment.amount.currency) {
         const detail = `Invoice ${document.number} of order ${orderId} is for ${document.total.amount} ${document.total.currency}; ${payment.amount.amount} ${payment.amount.currency} was paid.`;
-        effects.push(alert('invoice-total-mismatch', detail, orderId));
+        effects.push(alert('invoice-total-mismatch', detail, payment.paymentId, orderId));
       }
       checkout = await mark({ invoiceId: document.id, invoiceUrl: document.publicUrl }, effects);
     }
@@ -347,7 +442,7 @@ async function settlePaid(run: Run, checkout: Checkout): Promise<Checkout> {
         },
         [
           { type: 'email', id: `${orderId}:slot-lost`, to: customerOf(checkout), template: 'slot-lost', data: { orderId, slot: window, amount: totalOf(checkout) } },
-          alert('slot-lost', `Order ${orderId} was paid, and its slot could not be confirmed (${secured.reason}); the payment is being refunded.`, orderId),
+          alert('slot-lost', `Order ${orderId} was paid, and its slot could not be confirmed (${secured.reason}); the payment is being refunded.`, checkout.payment!.paymentId, orderId),
         ],
       );
     }
@@ -373,8 +468,7 @@ async function settlePaid(run: Run, checkout: Checkout): Promise<Checkout> {
   if (!invoiceDone(checkout.settlement!, deps.settings.sendInvoiceEmail)) checkout = await invoice(run, checkout, accountId);
 
   if (!checkout.settlement!.confirmed) {
-    const link = await issueMagicLink(deps.auth, { email: checkout.customer.email, purpose: { kind: 'order', orderId }, now, settings: deps.settings.auth });
-    if (!link) throw new Error(`checkout: order ${orderId} has no usable address`);
+    const link = await orderLink(run, checkout);
     const { flow } = checkout.order;
     const session = checkout.session ? { session: checkout.session } : {};
     const total = totalOf(checkout);
@@ -385,7 +479,7 @@ async function settlePaid(run: Run, checkout: Checkout): Promise<Checkout> {
         id: `${orderId}:order-confirmed`,
         to: customerOf(checkout),
         template: 'order-confirmed',
-        data: { orderId, flow, lines: checkout.quote.lines, total, ...session, link: { token: link.token, expiresAt: link.expiresAt }, ...(invoiceUrl ? { invoiceUrl } : {}) },
+        data: { orderId, flow, lines: checkout.quote.lines, total, ...session, link, ...(invoiceUrl ? { invoiceUrl } : {}) },
       },
       {
         type: 'email',
@@ -429,7 +523,7 @@ async function refund(run: Run, checkout: Checkout): Promise<Checkout> {
       : 'It has to be made by hand.';
     return saveHeld(run, held, (fresh) => ({ refund: { ...fresh.refund!, state: again ? 'pending' : 'manual', lastError, ...(uncertain ? { uncertain } : {}) } }), {
       release: true,
-      effects: again ? [] : [alert('refund-failed', `The refund of order ${orderId} (${amount.amount} ${amount.currency}) did not go through: ${message}. ${todo}`, orderId)],
+      effects: again ? [] : [alert('refund-failed', `The refund of order ${orderId} (${amount.amount} ${amount.currency}) did not go through: ${message}. ${todo}`, checkout.payment!.paymentId, orderId)],
     });
   };
 
@@ -450,7 +544,8 @@ async function refund(run: Run, checkout: Checkout): Promise<Checkout> {
     (fresh) => {
       const { lastError: _, uncertain: __, ...rest } = fresh.refund!;
       return {
-        order: advance(fresh.order, 'refunded', now),
+        // Closed by a person meanwhile, it stays what they made it; the money is back either way.
+        order: isFinal(fresh.order) ? fresh.order : advance(fresh.order, 'refunded', now),
         // A provider that reports refunds may have told us of this one already: it is not counted twice.
         payment: { ...fresh.payment!, refunded: Math.max(fresh.payment!.refunded ?? 0, returned) },
         refund: { ...rest, state: 'done' },

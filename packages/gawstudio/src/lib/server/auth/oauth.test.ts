@@ -343,6 +343,19 @@ describe('the callback', () => {
     });
   });
 
+  test('the injected fetch is called without a receiver: workerd’s global throws as a method', async () => {
+    const store = new MemoryAuthStore();
+    const { state, nonce, cookieHeader } = await begun(store, google());
+    const { fetch, calls } = provider(nonce);
+    const strict = function (this: unknown, url, init) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return fetch(url, init);
+    } as Fetch;
+    // The code's exchange and the reading of the provider's keys both go through it.
+    expect(await completeSignIn(store, google(), { params: params({ state, code: 'good-code' }), cookieHeader, now: NOW, settings, fetch: strict })).toMatchObject({ ok: true });
+    expect(calls).toHaveLength(2);
+  });
+
   test('a state works once', async () => {
     const store = new MemoryAuthStore();
     const { state, nonce, cookieHeader } = await begun(store, google());

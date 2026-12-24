@@ -182,6 +182,45 @@ describe('a checkout on D1', () => {
     expect(JSON.stringify(db.sqlite.query('SELECT * FROM checkouts').all())).not.toContain('example.com');
   });
 
+  test('anonymising removes what leads to the customer from the settlement, and keeps what the accounts need', async () => {
+    const { db, store, s } = await onD1();
+    await startCheckout(s.deps, tracksCart('order-mix-1'));
+    await pay(s, store, 'order-mix-1');
+    const { settlement } = await stored(store, 'order-mix-1');
+    const { accountId, invoiceCustomerId, invoiceUrl, ...kept } = settlement!;
+    const { redirectUrl, payment, alerts } = await stored(store, 'order-mix-1');
+    for (const each of [accountId, invoiceCustomerId, invoiceUrl, redirectUrl]) expect(each).toBeString();
+
+    expect(await store.anonymise('order-mix-1')).toBe('anonymised');
+    const checkout = await stored(store, 'order-mix-1');
+    expect(checkout.settlement).toEqual(kept);
+    expect(kept.invoiceId).toBeString();
+    expect(checkout).toMatchObject({ payment: payment!, alerts });
+    const row = JSON.stringify(db.sqlite.query('SELECT * FROM checkouts').all());
+    for (const each of [accountId, invoiceUrl, redirectUrl]) expect(row).not.toContain(each!);
+    expect(row).not.toContain('invoiceCustomerId');
+  });
+
+  test('an order a person closed past the checkout: its payment is ended, it leaves the sweep’s list, and can be anonymised', async () => {
+    const { db, store, s } = await onD1();
+    const orders = new OrderRepository(db);
+    await startCheckout(s.deps, tracksCart('order-mix-1'));
+    s.payments.failNext();
+    await startCheckout(s.deps, tracksCart('order-mix-2'));
+    for (const orderId of ['order-mix-1', 'order-mix-2']) {
+      const order = (await orders.get(orderId))!;
+      const moved = transition(order.order, 'cancelled', new Date(NOW));
+      if (!moved.ok) throw new Error('not cancelled');
+      expect(await orders.update({ ...order, order: moved.order })).toBe(true);
+    }
+    // The provider ended the payment, and its notification was lost.
+    s.payments.settle('fake-1', 'cancelled');
+    expect(await sweep(s.deps)).toMatchObject({ failed: [], effects: [] });
+    expect(await store.unfinished()).toEqual([]);
+    expect(await store.anonymise('order-mix-1')).toBe('anonymised');
+    expect(await store.anonymise('order-mix-2')).toBe('anonymised');
+  });
+
   test('anonymising waits while money may still move: refused, nothing changed, and the payment goes through', async () => {
     const { db, store, s } = await onD1();
     const orders = new OrderRepository(db);

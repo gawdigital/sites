@@ -37,21 +37,23 @@ export interface CheckoutStore {
 }
 
 /**
- * Whether a checkout may still need something: its order is not in a final state, a paid order's settlement is
- * not done, or a refund is still to be made. A database keeps this as an indexed column, set on every save.
+ * Whether a checkout may still need something: its order is not in a final state, or it is open (`isOpen`), as a
+ * cancelled order is whose payment has not ended. A database keeps this as an indexed column, set on every save;
+ * an order that a person moves past the checkout keeps the old value until the sweep saves it.
  */
 export function isUnfinished(checkout: Checkout): boolean {
-  return !isFinal(checkout.order) || (checkout.settlement !== undefined && !checkout.settlement.done) || checkout.refund?.state === 'pending';
+  return !isFinal(checkout.order) || isOpen(checkout);
 }
 
 /**
- * Whether the checkout still works with the customer's details: a payment can still arrive, or a paid order's
- * settlement or its refund is still to be made. Together with an order that still awaits its payment, this is
- * when an order must not be anonymised (`OrderRepository.anonymise`); a database keeps it as a column like
- * `isUnfinished`, which is wider: it also holds for a settled order that is still being worked on.
+ * Whether the checkout still works with the customer's details: a payment can still arrive, a paid order's
+ * settlement or its refund is still to be made, or an e-mail is still to be handed out. Together with an order that
+ * still awaits its payment, this is when an order must not be anonymised (`OrderRepository.anonymise`); a database
+ * keeps it as a column like `isUnfinished`, which is wider: it also holds for a settled order that is still being
+ * worked on.
  */
-export function isOpen({ payment, settlement, refund }: Checkout): boolean {
-  return (payment !== undefined && !isFinalPayment(payment.status)) || (settlement !== undefined && !settlement.done) || refund?.state === 'pending';
+export function isOpen({ payment, settlement, refund, outbox }: Checkout): boolean {
+  return (payment !== undefined && !isFinalPayment(payment.status)) || (settlement !== undefined && !settlement.done) || refund?.state === 'pending' || outbox !== undefined;
 }
 
 export class MemoryCheckoutStore implements CheckoutStore {

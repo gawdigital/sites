@@ -122,6 +122,8 @@ export interface Checkout {
    * the payment is recorded or could not be opened; one older than `PAYMENT_CLAIM_MS` is taken over.
    */
   paymentClaim?: { at: number };
+  /** When the sweep last asked the provider about a payment that had not ended then: how long it waits to ask again. */
+  paymentAskedAt?: number;
   /** Where the customer pays: returned again when the form is sent again. */
   redirectUrl?: string;
   settlement?: Settlement;
@@ -133,6 +135,12 @@ export interface Checkout {
    * learns it lost the work.
    */
   workClaim?: { id: string; at: number };
+  /**
+   * Effects that a save made due and that no run is known to have handed out: stored by that save, struck out by
+   * the next one of the same run (`commit`). Left behind by a run that died or lost the store in between, they are
+   * handed out by the next. The confirmation is kept without its sign-in token. Left out when there are none.
+   */
+  outbox?: { id: string; effects: Effect[] }[];
   /** The studio alerts already raised, so a notification delivered again does not raise them again. */
   alerts: string[];
 }
@@ -146,6 +154,8 @@ export type AlertProblem =
   | 'payment-conflict'
   /** An event that is not about the order's payment as it was created (another id, amount, currency, a test payment). */
   | 'payment-mismatch'
+  /** A payment came for an order that was cancelled before: a person decides what becomes of the money. */
+  | 'closed-order-paid'
   /** A notification for a reference no order has. */
   | 'unknown-order'
   /** An authentic notification about a test payment where real ones are taken, or the reverse: ignored. */
@@ -158,7 +168,7 @@ export type Recipient = { kind: 'customer'; email: string; name: string; languag
 
 interface EmailOf<Template extends string, Data> {
   type: 'email';
-  /** Stable per order and template: a key to de-duplicate on, should the caller's own retries need one. */
+  /** Stable per order and template, and for a studio alert per payment and what is said of it: a key to de-duplicate on. */
   id: string;
   to: Recipient;
   template: Template;
@@ -301,7 +311,7 @@ export interface Unsettled {
 export interface SweepResult {
   /** The holds that ran out and were cleared. */
   expiredHolds: string[];
-  /** The orders cancelled because their hold ran out unpaid. */
+  /** The orders cancelled: their hold ran out unpaid, their payment ended unpaid, or none was ever opened. */
   cancelled: string[];
   /** Paid orders with work still left after this sweep, and refunds not made. */
   unsettled: Unsettled[];

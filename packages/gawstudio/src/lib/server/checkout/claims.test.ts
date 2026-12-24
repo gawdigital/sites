@@ -4,12 +4,15 @@ import { describe, expect, test } from 'bun:test';
 
 import { redeem } from '../auth/index.ts';
 import { PaymentError } from '../payments/index.ts';
+import { handlePaymentNotification } from './notify.ts';
 import { WORK_CLAIM_MS } from './settle.ts';
 import { startCheckout } from './start.ts';
 import { sweep } from './sweep.ts';
 import { MINUTE, MORNING, names, recordingCart, slot, STORES, studio, tracksCart } from './testing.ts';
 import type { Studio } from './testing.ts';
 import type { Checkout, Effect } from './types.ts';
+
+const CLOSED = 'the connection was closed';
 
 const CONFIRMED = ['order-confirmed', 'studio-new-order', 'order-paid'];
 const STEPS = ['ensureCustomer', 'createInvoice', 'recordPayment', 'sendInvoiceEmail'] as const;
@@ -320,6 +323,121 @@ for (const kind of STORES) {
       expect(result).toMatchObject({ ok: false, error: 'failed', status: 500 });
       expect(names(result.effects)).toEqual(CONFIRMED);
       expect(await s.notify('order-mix-1')).toMatchObject({ ok: true, unfinished: false, effects: [] });
+    });
+  });
+
+  describe(`effects and the save they belong to, on the ${kind} store`, () => {
+    /** Makes the save that `when` picks fail once: before it was stored, or after. */
+    function failSave(s: Studio, when: (checkout: Checkout) => boolean, stored: boolean, alsoGet = false) {
+      const [save, get] = [s.store.save.bind(s.store), s.store.get.bind(s.store)];
+      s.store.save = async (checkout: Checkout) => {
+        if (!when(checkout)) return save(checkout);
+        s.store.save = save;
+        if (stored) await save(checkout);
+        if (alsoGet) {
+          s.store.get = async () => {
+            s.store.get = get;
+            throw new Error(CLOSED);
+          };
+        }
+        throw new Error(CLOSED);
+      };
+    }
+
+    test('a loss of the slot that was not stored is not told, and the retry may decide otherwise', async () => {
+      for (const alsoGet of [false, true]) {
+        const s = studio({}, kind);
+        await lostSlot(s);
+        failSave(s, (checkout) => checkout.refund !== undefined, false, alsoGet);
+        expect(await s.notify('order-rec-1')).toMatchObject({ ok: false, error: 'failed', effects: [] });
+        s.calendar.length = 0;
+        expect(names((await s.notify('order-rec-1')).effects)).toEqual(CONFIRMED);
+        expect((await sweep(s.deps)).effects).toEqual([]);
+      }
+    });
+
+    test('a confirmation that was stored while the store went silent goes out with the next run, once, with a link that works', async () => {
+      const s = studio({}, kind);
+      await startCheckout(s.deps, tracksCart('order-mix-1'));
+      failSave(s, (checkout) => checkout.settlement?.confirmed === true, true, true);
+      expect(await s.settle('order-mix-1', 'paid')).toMatchObject({ ok: false, error: 'failed', effects: [] });
+      expect((await s.store.unfinished()).map((checkout) => checkout.order.id)).toEqual(['order-mix-1']);
+
+      const swept = await sweep(s.deps);
+      expect(names(swept.effects)).toEqual(CONFIRMED);
+      const [confirmation] = swept.effects;
+      if (confirmation?.type !== 'email' || confirmation.template !== 'order-confirmed') throw new Error('no confirmation');
+      expect(await redeem(s.auth, confirmation.data.link.token, s.clock.now)).toMatchObject({ ok: true });
+      expect('outbox' in (await s.checkout('order-mix-1'))).toBe(false);
+      expect(await s.notify('order-mix-1')).toMatchObject({ ok: true, unfinished: false, effects: [] });
+      expect((await sweep(s.deps)).effects).toEqual([]);
+    });
+
+    test('a run that dies between storing its effects and handing them out loses none, and keeps no sign-in token', async () => {
+      const s = studio({}, kind);
+      await startCheckout(s.deps, tracksCart('order-mix-1'));
+      const save = s.store.save.bind(s.store);
+      let died!: () => void;
+      const dead = new Promise<void>((resolve) => (died = resolve));
+      s.store.save = async (checkout: Checkout) => {
+        const saved = await save(checkout);
+        if (!checkout.outbox) return saved;
+        s.store.save = save;
+        died();
+        return new Promise(() => {});
+      };
+      void s.settle('order-mix-1', 'paid');
+      await dead;
+      const { outbox } = await s.checkout('order-mix-1');
+      expect(outbox?.[0]?.effects[0]).toMatchObject({ template: 'order-confirmed', data: { link: { token: '' } } });
+      expect(names((await sweep(s.deps)).effects)).toEqual(CONFIRMED);
+      expect((await sweep(s.deps)).effects).toEqual([]);
+    });
+
+    test('another request between the two saves takes no effect away and doubles none', async () => {
+      const s = studio({}, kind);
+      await startCheckout(s.deps, tracksCart('order-mix-1'));
+      const save = s.store.save.bind(s.store);
+      s.store.save = async (checkout: Checkout) => {
+        const saved = await save(checkout);
+        if (checkout.outbox) {
+          s.store.save = save;
+          await save({ ...saved!, alerts: ['news'] });
+        }
+        return saved;
+      };
+      expect(names((await s.settle('order-mix-1', 'paid')).effects)).toEqual(CONFIRMED);
+      expect(await s.checkout('order-mix-1')).toMatchObject({ alerts: ['news'], settlement: { done: true } });
+      expect((await sweep(s.deps)).effects).toEqual([]);
+    });
+
+    test('alerts about two payments, or two things said of one, have ids of their own', async () => {
+      const s = studio({}, kind);
+      const ids: string[] = [];
+      const event = async (paymentId: string, reference: string, status: 'paid' | 'cancelled') => {
+        s.payments.parseNotification = async () => ({ provider: 'fake', paymentId, reference, status, amount: { amount: 100, currency: 'EUR' }, test: false });
+        const { effects } = await handlePaymentNotification(s.deps, { contentType: null, body: '' });
+        ids.push(...effects.flatMap((effect) => (effect.type === 'email' ? [effect.id] : [])));
+      };
+      await startCheckout(s.deps, tracksCart('order-mix-1'));
+      for (const reference of ['order-none', 'order-mix-1']) {
+        await event('other-1', reference, 'paid');
+        await event('other-2', reference, 'paid');
+        await event('other-2', reference, 'cancelled');
+      }
+      for (const paymentId of ['test-1', 'test-2']) {
+        s.payments.parseNotification = async () => {
+          throw new PaymentError('wrong_mode', `payment ${paymentId} is a test payment`);
+        };
+        const { effects } = await handlePaymentNotification(s.deps, { contentType: null, body: '' });
+        ids.push(...effects.flatMap((effect) => (effect.type === 'email' ? [effect.id] : [])));
+      }
+      expect(ids).toHaveLength(8);
+      expect(new Set(ids).size).toBe(8);
+      // Said again, an alert keeps its id: that is what the caller tells a repetition by.
+      const said = ids[0]!;
+      await event('other-1', 'order-none', 'paid');
+      expect(ids.at(-1)).toBe(said);
     });
   });
 }

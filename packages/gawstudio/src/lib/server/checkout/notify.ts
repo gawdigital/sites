@@ -23,6 +23,7 @@ import type { CheckoutDeps, NotificationResult } from './types.ts';
  * - paid after the hold ran out: accepted when the slot is still free (it is taken again and confirmed);
  *   otherwise the order is marked for a refund, the provider's refund is called, and no invoice is issued.
  * - cancelled: the hold is released and the order cancelled.
+ * - paid for an order that was cancelled before: the payment is recorded and a person is told, nothing else.
  */
 export async function handlePaymentNotification(deps: CheckoutDeps, input: NotificationInput): Promise<NotificationResult> {
   const run: Run = { deps, now: deps.now(), effects: [] };
@@ -36,8 +37,9 @@ export async function handlePaymentNotification(deps: CheckoutDeps, input: Notif
     if (isPaymentError(error, 'malformed')) return { ok: false, error: 'malformed', status: 400, effects: [] };
     // The provider's own word about a payment of the other mode (test or real): nothing to act on, and nothing
     // that sending it again would change. Acknowledged, and a person is told: the gateway's mode may be wrong.
+    // The error's message is all that names the payment, so it is what tells one such alert from another.
     if (isPaymentError(error, 'wrong_mode')) {
-      return { ok: true, acknowledge, outcome: 'wrong-mode', unfinished: false, effects: [alert('payment-mode-mismatch', `A notification was ignored: ${error.message}.`)] };
+      return { ok: true, acknowledge, outcome: 'wrong-mode', unfinished: false, effects: [alert('payment-mode-mismatch', `A notification was ignored: ${error.message}.`, error.message.replace(/\s+/g, '-'))] };
     }
     // A provider that is asked for the payment's status while parsing may be unreachable: it will send again.
     if (isPaymentError(error)) return { ok: false, error: 'provider-unavailable', status: 503, effects: [] };
@@ -49,7 +51,7 @@ export async function handlePaymentNotification(deps: CheckoutDeps, input: Notif
     // An order is stored before its payment is opened, so this payment is not one of ours. Sending it again
     // would change nothing: it is acknowledged, and a person is told.
     const detail = `A notification names payment ${event.paymentId} (${event.status}, ${event.amount.amount} ${event.amount.currency}) for the unknown reference ${event.reference}.`;
-    return { ok: true, acknowledge, outcome: 'unknown-order', unfinished: false, effects: [alert('unknown-order', detail)] };
+    return { ok: true, acknowledge, outcome: 'unknown-order', unfinished: false, effects: [alert('unknown-order', detail, `${event.paymentId}:${event.status}`)] };
   }
 
   try {

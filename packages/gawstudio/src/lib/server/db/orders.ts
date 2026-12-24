@@ -354,18 +354,26 @@ export class OrderRepository {
 
   /**
    * Cuts an order loose from its customer (the `anonymise` of the accounts' `DeletionPlan`): the account, the
-   * address and the company details go, and from its checkout's row the name and the fingerprint (the request's
-   * address and name); the lifecycle, the lines and the amounts stay. Which fields the law lets go is the owner's
-   * and the accountant's decision: this removes every one that names the customer.
+   * address and the company details go, and from its checkout's row the name, the fingerprint (the request's
+   * address and name), the account, the customer's id at the invoicing provider, and the public pages of the
+   * invoice and the payment, which show the customer to whoever has the link. The lifecycle, the lines, the amounts,
+   * the payment's id and the invoice's id stay for the accounts. Which fields the law lets go is the owner's and the
+   * accountant's decision: this removes every one that leads to the customer without the providers' own access.
    *
    * `unfinished`, with nothing changed, while the order's checkout still needs the customer: the payment is
-   * awaited or can still arrive, or the invoice, the confirmation or the refund is owed (`isOpen`). Ask again
+   * awaited or can still arrive, or the invoice, an e-mail or the refund is owed (`isOpen`). Ask again
    * later. Both rows change in one batch that moves the revision, so a save from an older copy, of the order or
    * of the checkout, is refused and cannot write the customer back.
    */
   async anonymise(orderId: string): Promise<Anonymised> {
     const results = await this.#db.batch([
-      this.#db.prepare(`UPDATE checkouts SET customer_name = '', fingerprint = '' WHERE order_id = ?1 AND ${RELEASED}`).bind(orderId),
+      this.#db
+        .prepare(
+          `UPDATE checkouts SET customer_name = '', fingerprint = '',
+                  data = json_remove(data, '$.settlement.accountId', '$.settlement.invoiceCustomerId', '$.settlement.invoiceUrl', '$.redirectUrl')
+           WHERE order_id = ?1 AND ${RELEASED}`,
+        )
+        .bind(orderId),
       this.#db
         .prepare(
           `UPDATE orders SET revision = revision + 1, account_id = NULL, email = NULL,
