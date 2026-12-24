@@ -54,7 +54,9 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
      (lead time and horizon are not asked again). If it is not, no invoice is issued, the payment is refunded and
      the order goes from `awaiting-payment` straight to `refunded`; while the refund is pending or left to a
      person the order stays `awaiting-payment` and is not offered for payment again.
-   - _cancelled_: the hold is released, the order cancelled, the customer told.
+   - _cancelled_: the order is cancelled, the hold released, the customer told.
+   - _paid for an order that was closed before_ (cancelled by hand, say): the payment is recorded, and one alert
+     (`closed-order-paid`) asks the studio to decide. Nothing is confirmed, booked, invoiced or refunded.
    Each step writes its marker in a versioned save, so a notification delivered again (or twice at once) repeats
    nothing and takes up whatever an earlier delivery could not finish. The calls to the invoicing provider and
    the refund are made under a claim (`workClaim`), saved before each of them: a notification or sweep that meets
@@ -63,16 +65,23 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 3. **Sweep** (`sweep`, scheduled). Clears holds that ran out, cancels their payments at the provider (or learns
    they were paid after all), retries invoices and refunds, and reports refunds left to a person and overdue
    orders. An error in one order is reported (`failed`, for the log) and does not stop the others.
+   It also asks about payments whose notification may be lost: the one behind an order cancelled by hand is closed
+   at the provider, the one for tracks is only asked about, first after 15 minutes and then ever more rarely, up to
+   a day apart (`paymentAskedAt`). One pass asks about 20 payments at most (`ASKS_PER_RUN`). An order for tracks
+   whose payment was never opened is cancelled after a day (`UNOPENED_MS`), without a word to the customer.
 
 A refund that is refused after an attempt nobody heard back from may have been made already: its alert asks the
 person to look the payment up before returning the money by hand.
 
 The caller sends the effects (e-mails as template and data; the studio's address is the caller's `MAIL_TO`), and
 should queue them before answering the provider. **Every result carries them, a refused one included** (`busy`,
-`failed`): the step they belong to is stored and will not ask for them again. An effect can come twice, when the
-database failed without saying whether it had stored the step; its `id` is then the same. They are not kept in the
-database, since the confirmation carries the order's sign-in token, which is stored nowhere: a request that is
-killed between its save and the caller's queue still loses them.
+`failed`): the step they belong to is stored and will not ask for them again. A step stores its effects in the same
+save (`outbox`), hands them out once that save is known to be stored, and strikes them out with a second one. So a
+step that was not stored hands out nothing, and what a run stored and did not hand out, because it died or lost the
+database, comes with the next notification or sweep. The order's sign-in token is not in the outbox: a confirmation
+handed out later gets a new one. An effect can come twice, when the striking out failed; its `id` is then the same.
+An alert's `id` names the payment it is about. A request that is killed between striking its effects out and the
+caller's queue still loses them.
 
 `CheckoutStore` has two implementations, and the checkout's behaviour tests run on both: `MemoryCheckoutStore`
 and `D1CheckoutStore`. On D1 the order and quote live in the `orders` tables, the checkout's version is the
@@ -80,7 +89,9 @@ order's `revision`, the booking state goes through `BookingRepository`, and the 
 
 `OrderRepository.anonymise` (and `D1CheckoutStore.anonymise`, the same) clears the order's row and the checkout's
 in one batch and answers `anonymised`, `not-found`, or `unfinished`: refused, with nothing changed, while the
-payment is awaited or can still arrive, or the invoice, the confirmation or the refund is owed.
+payment is awaited or can still arrive, or the invoice, an e-mail or the refund is owed. From the checkout go the
+name, the fingerprint, the account, the customer's id at the invoicing provider, and the links to the public invoice
+and to the payment page; the amounts, the payment's id and the invoice's id stay.
 
 ## Not wired yet
 
@@ -92,6 +103,9 @@ payment is awaited or can still arrive, or the invoice, the confirmation or the 
   does must treat a reading with `problems` as incomplete, not as free.
 - The studio's shared calendar must stay on iCloud (CalDAV). Every entry in it blocks the studio, also one marked
   "free"; Google's free/busy leaves those out, so `GoogleCalendar.busy` cannot vouch for a calendar of ours.
+- Over CalDAV a booking's event has one UID per calendar (`uidInCalendar`), made from the booking id and the
+  path of the calendar's URL. Store that URL and keep it: under another path the events already written are no
+  longer found by `update` and `remove`, and a second `write` adds a second event.
 - Catalogue, booking, order and checkout settings are constants; there is no admin and no table for them.
 - The `payments` and `invoices` tables and their repositories are not used by `D1CheckoutStore`, which keeps the
   payment's record and the invoice's id inside the checkout row. Mirror them if they are wanted as rows.
@@ -114,6 +128,8 @@ payment is awaited or can still arrive, or the invoice, the confirmation or the 
 - **Late acceptance** ignores the lead time and the horizon, and refuses a slot that has begun. Confirm.
 - **A paid order that lost its slot** is never `paid`: it stays `awaiting-payment` until refunded and then is
   `refunded`. It shows as overdue in the sweep's report while a refund waits for a person.
+- **Money for an order that was cancelled before it came** is neither refunded nor accepted by the code: a person
+  decides, on the alert. There is no use case for either yet, and the order can be anonymised meanwhile.
 - **Order deadlines** per state (`EXAMPLE_SETTINGS`) are placeholders; file retention is the specification's 30
   days.
 - **Auth.** Lifetimes of links and sessions, above all the order link's (`auth/settings.ts`).
@@ -121,6 +137,7 @@ payment is awaited or can still arrive, or the invoice, the confirmation or the 
   e-mails the invoice itself (`DEFAULT_CHECKOUT_SETTINGS`).
 - **Anonymisation.** Which fields of an order and an invoice may be removed when an account is deleted is the
   owner's and the accountant's call; the code removes everything that names the customer.
+  The invoice at Fakturoid and the payment at Comgate are not touched, and stay reachable by the ids that are kept.
 - **Apple sign-in** needs the developer membership; leave it off the page until there is a key.
 
 ## UNVERIFIED
@@ -131,8 +148,9 @@ Each is marked in the code where it matters, with what the code does instead.
   answer; whether several partial refunds may follow each other; whether notifications can arrive out of order;
   whether a Worker's outgoing addresses can go on the allowed-IP list; whether `method` in a status answer
   becomes the method the payer chose (the sample shows `ALL`, which is not reported); the default expiry when
-  none is sent. Documented, not unverified: Comgate reports no refund state at all, so a refund is recorded only
-  when our own refund call succeeds (`noteRefund`).
+  none is sent; whether a request that ended in HTTP 5xx or a fault code (1100, 1200, 1399, 1500) was carried
+  out, so its outcome counts as unknown (`transport`). Documented, not unverified: Comgate reports no refund
+  state at all, so a refund is recorded only when our own refund call succeeds (`noteRefund`).
 - **Fakturoid** (`invoicing/fakturoid.ts`, `token.ts`): the sign of a correction's lines; whether
   `exchange_rate` is defaulted; whether `custom_id` is unique and matched exactly; whether a negative
   `unit_price` is accepted; the status for wrong client credentials; and that its rounding matches ours (the
@@ -143,7 +161,9 @@ Each is marked in the code where it matters, with what the code does instead.
 - **D1** (`db/d1.ts`): the values `bind()` takes; `ON CONFLICT` and partial indexes (core SQLite, not named in
   D1's pages). `wrangler d1 migrations apply --local` settles the second.
 - **iCloud CalDAV** (`calendars/caldav.ts`): how the partition host is reached; whether `<C:expand>` is honoured;
-  an ETag on PUT; request limits.
+  an ETag on PUT, and on a PROPFIND of a single event; request limits. Reported by python-caldav's compatibility
+  list, not tried by us: a UID is refused (bare 412) while another calendar of the account holds it, and
+  `If-Match: *` works backwards. The code relies on neither: one UID per calendar, a real ETag in `If-Match`.
 - **Google Calendar** (`calendars/google.ts`): 409 on inserting an existing or deleted id; 410 or 404 on delete;
   the format of `X-Goog-Channel-Expiration`; the longest channel lifetime and free/busy window.
 
