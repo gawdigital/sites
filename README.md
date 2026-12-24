@@ -7,7 +7,7 @@ SvelteKit and deployed to its own Cloudflare Worker, and **gawstudio.cz**, which
 |------|------------|
 | `packages/gawdigital` | The gawdigital.cz site (SvelteKit 3, Svelte 5, `@sveltejs/adapter-cloudflare`) |
 | `packages/gawgroup` | The gawgroup.cz site, the same stack and conventions |
-| `packages/gawstudio` | The gawstudio.cz site: the same stack, its own design; pages only so far, not deployed |
+| `packages/gawstudio` | The gawstudio.cz site: the same stack, its own design; the pages, and server modules no route uses yet; not deployed |
 | `common/company` | What every site says about the company: its registered details and the list of brands, as data |
 | `common/contact` | The contact form's server side: reading and validating a post, Turnstile, the rate limit, SMTP delivery; a site adds its own fields and message |
 | `common/ui` | Shared components (header, footer, mobile menu, language switch, hatch), the themes (the default one and the group's gold one, `styles/gawgroup.css`) and their inline scripts, and the form spec: the fields, pills, verification box and form cards with their styles and scripts, in each site's colours |

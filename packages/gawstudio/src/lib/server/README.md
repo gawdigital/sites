@@ -66,7 +66,7 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
    they were paid after all), retries invoices and refunds, and reports refunds left to a person and overdue
    orders. An error in one order is reported (`failed`, for the log) and does not stop the others.
    It also asks about payments whose notification may be lost: the one behind an order cancelled by hand is closed
-   at the provider, the one for tracks is only asked about, first after 15 minutes and then ever more rarely, up to
+   at the provider (when its next question is due, which can be up to a day after the cancelling), the one for tracks is only asked about, first after 15 minutes and then ever more rarely, up to
    a day apart (`paymentAskedAt`). One pass asks about 20 payments at most (`ASKS_PER_RUN`). An order for tracks
    whose payment was never opened is cancelled after a day (`UNOPENED_MS`), without a word to the customer.
 
@@ -81,7 +81,7 @@ step that was not stored hands out nothing, and what a run stored and did not ha
 database, comes with the next notification or sweep. The order's sign-in token is not in the outbox: a confirmation
 handed out later gets a new one. An effect can come twice, when the striking out failed; its `id` is then the same.
 An alert's `id` names the payment it is about. A request that is killed between striking its effects out and the
-caller's queue still loses them.
+caller's queue still loses them; for a sweep that is the whole pass, since it returns its effects at the end.
 
 `CheckoutStore` has two implementations, and the checkout's behaviour tests run on both: `MemoryCheckoutStore`
 and `D1CheckoutStore`. On D1 the order and quote live in the `orders` tables, the checkout's version is the
@@ -163,7 +163,8 @@ Each is marked in the code where it matters, with what the code does instead.
 - **iCloud CalDAV** (`calendars/caldav.ts`): how the partition host is reached; whether `<C:expand>` is honoured;
   an ETag on PUT, and on a PROPFIND of a single event; request limits. Reported by python-caldav's compatibility
   list, not tried by us: a UID is refused (bare 412) while another calendar of the account holds it, and
-  `If-Match: *` works backwards. The code relies on neither: one UID per calendar, a real ETag in `If-Match`.
+  `If-Match: *` works backwards. The code relies on neither: one UID per calendar, a real ETag in `If-Match` (a server that sends
+  no strong ETag gets an unconditional PUT).
 - **Google Calendar** (`calendars/google.ts`): 409 on inserting an existing or deleted id; 410 or 404 on delete;
   the format of `X-Goog-Channel-Expiration`; the longest channel lifetime and free/busy window.
 
