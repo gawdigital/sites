@@ -148,13 +148,15 @@ describe('all-day events', () => {
 });
 
 describe('what is not busy', () => {
-  test('a cancelled event and a transparent one', () => {
+  test('a cancelled event; a transparent one only where the caller says so', () => {
     const text = calendar(
       ['UID:c', 'DTSTART:20261124T170000Z', 'DTEND:20261124T200000Z', 'STATUS:CANCELLED'],
       ['UID:t', 'DTSTART:20261124T170000Z', 'DTEND:20261124T200000Z', 'TRANSP:TRANSPARENT'],
       ['UID:o', 'DTSTART:20261124T170000Z', 'DTEND:20261124T200000Z', 'STATUS:TENTATIVE', 'TRANSP:OPAQUE'],
     );
-    expect(busy(text).intervals.map((i) => i.eventId)).toEqual(['o']);
+    // Every entry of the studio's calendar blocks it, "free" or not; a personal calendar's "free" means free.
+    expect(busy(text).intervals.map((i) => i.eventId)).toEqual(['t', 'o']);
+    expect(busyFromICalendar(text, ...YEAR_2026, undefined, { ignoreTransparent: true }).intervals.map((i) => i.eventId)).toEqual(['o']);
   });
 
   test('an event outside the window, or only touching it', () => {
@@ -188,6 +190,30 @@ describe('what is not busy', () => {
     const parsed = parseCalendar(text);
     expect(parsed.events).toHaveLength(1);
     expect(busy(text)).toEqual({ intervals: [{ start: utc(2026, 11, 24, 17), end: utc(2026, 11, 24, 20), allDay: false, eventId: 'alarmed' }], problems: [] });
+  });
+});
+
+describe('a text that ends early or is no calendar', () => {
+  const EVENT = ['BEGIN:VEVENT', 'UID:cut', 'DTSTART:20261124T100000Z', 'DTEND:20261124T120000Z'];
+  const WHOLE = ['BEGIN:VEVENT', 'UID:whole', 'DTSTART:20261125T100000Z', 'DTEND:20261125T120000Z', 'END:VEVENT'];
+  const cut = { kind: 'unreadable-event', eventId: 'cut', reason: 'cut off: no END:VEVENT' };
+  const read = (...lines: string[]) => {
+    const { intervals, problems } = busy(lines.join('\r\n'));
+    return { events: intervals.map((i) => i.eventId), problems };
+  };
+
+  test('an unclosed event is a problem, wherever the text goes on', () => {
+    expect<unknown>(read('BEGIN:VCALENDAR', ...WHOLE, ...EVENT)).toEqual({ events: ['whole'], problems: [cut] });
+    expect<unknown>(read('BEGIN:VCALENDAR', ...EVENT, 'END:VCALENDAR')).toEqual({ events: [], problems: [cut] });
+    expect<unknown>(read('BEGIN:VCALENDAR', ...EVENT, ...WHOLE, 'END:VCALENDAR')).toEqual({ events: ['whole'], problems: [cut] });
+    expect<unknown>(read('BEGIN:VCALENDAR', ...EVENT, 'BEGIN:VALARM', 'TRIGGER:-PT15M')).toEqual({ events: [], problems: [cut] });
+  });
+
+  test('a calendar that does not close may have lost events: a problem beside what was read', () => {
+    const open = { kind: 'unreadable-event', reason: 'not a whole calendar: no END:VCALENDAR' };
+    expect<unknown>(read('BEGIN:VCALENDAR', ...WHOLE)).toEqual({ events: ['whole'], problems: [open] });
+    expect<unknown>(read('<html>oops</html>')).toEqual({ events: [], problems: [open] });
+    expect<unknown>(read('BEGIN:VCALENDAR', 'END:VCALENDAR')).toEqual({ events: [], problems: [] });
   });
 });
 
@@ -374,7 +400,8 @@ describe('unsupported recurrences fail loudly', () => {
   });
 
   test('what is not busy anyway is nobody’s problem', () => {
-    expect(busy(event('RRULE:FREQ=MONTHLY;BYDAY=1MO', 'TRANSP:TRANSPARENT'))).toEqual({ intervals: [], problems: [] });
+    const transparent = event('RRULE:FREQ=MONTHLY;BYDAY=1MO', 'TRANSP:TRANSPARENT');
+    expect(busyFromICalendar(transparent, ...YEAR_2026, undefined, { ignoreTransparent: true })).toEqual({ intervals: [], problems: [] });
     expect(busy(event('RRULE:FREQ=MONTHLY;BYDAY=1MO', 'STATUS:CANCELLED'))).toEqual({ intervals: [], problems: [] });
   });
 });

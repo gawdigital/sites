@@ -289,10 +289,12 @@ export class ComgateProvider implements PaymentProvider {
   async #call(method: string, path: string, body?: Record<string, unknown>): Promise<Answer> {
     const headers: Record<string, string> = { authorization: basicAuth(this.#config.merchant, this.#config.secret), accept: 'application/json' };
     if (body) headers['content-type'] = 'application/json';
+    // Called without a receiver: workerd's global `fetch` throws "Illegal invocation" as a method.
+    const { fetch } = this.#config;
     let response: Response;
     let text: string;
     try {
-      response = await this.#config.fetch(this.#base + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+      response = await fetch(this.#base + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
       text = await response.text();
     } catch (cause) {
       throw new PaymentError('transport', 'Comgate could not be reached', { cause });

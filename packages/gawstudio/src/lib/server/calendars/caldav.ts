@@ -28,9 +28,9 @@
 // PUT with `If-None-Match: *` (RFC 4791 §5.3.2), an existing one with `If-Match`.
 
 import { busyFromICalendar, formatUtc, writeCalendar } from './ical.ts';
-import { assertOurs, type BusyReading, CalendarError, type CalendarProvider, type CalendarRef, type StudioEvent, type WriteResult } from './types.ts';
+import { assertOurs, type BusyProblem, type BusyReading, CalendarError, type CalendarProvider, type CalendarRef, type StudioEvent, type WriteResult } from './types.ts';
 import { bookingOfUid, uidForBooking } from './uid.ts';
-import { child, type DavResponse, descendants, escapeXml, parseMultistatus } from './xml.ts';
+import { child, type DavResponse, descendants, escapeXml, isWholeMultistatus, parseMultistatus } from './xml.ts';
 
 export const ICLOUD_CALDAV = 'https://caldav.icloud.com/';
 
@@ -79,6 +79,12 @@ export interface CalDavObject {
   etag?: string;
   /** The iCalendar text. */
   data: string;
+}
+
+/** What a calendar-query gave: the events' texts, and whatever the server named but did not deliver. */
+export interface CalDavReading {
+  objects: CalDavObject[];
+  problems: BusyProblem[];
 }
 
 export type PutCondition = { create: true } | { ifMatch: string } | { overwrite: true };
@@ -173,10 +179,12 @@ export class CalDavClient {
 
   /** One authenticated request, following redirects by hand; resolves to the answer and the URL that gave it. */
   async request(method: string, url: string, headers: Record<string, string> = {}, body?: string): Promise<{ response: Response; url: string }> {
+    // Called without a receiver: workerd's global `fetch` throws "Illegal invocation" as a method.
+    const fetch = this.#fetch;
     let target = url;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       if (!this.trusts(target)) throw new CalendarError('protocol', `Refusing to send the calendar credentials to ${target}`);
-      const response = await this.#fetch(target, {
+      const response = await fetch(target, {
         method,
         redirect: 'manual',
         headers: { Authorization: basicAuth(this.#account.username, this.#account.password), ...headers },
@@ -196,7 +204,10 @@ export class CalDavClient {
   async #multistatus(method: 'PROPFIND' | 'REPORT', url: string, depth: '0' | '1', body: string): Promise<{ responses: DavResponse[]; url: string } | number> {
     const answer = await this.request(method, url, { Depth: depth, 'Content-Type': 'application/xml; charset=utf-8' }, body);
     if (answer.response.status !== 207) return answer.response.status;
-    return { responses: parseMultistatus(await answer.response.text()), url: answer.url };
+    const text = await answer.response.text();
+    // Anything else, or half of one, would read as "nothing there".
+    if (!isWholeMultistatus(text)) throw new CalendarError('protocol', `${method} ${url}: the answer is not a whole multistatus`, 207);
+    return { responses: parseMultistatus(text), url: answer.url };
   }
 
   async #propfind(url: string, depth: '0' | '1', props: readonly string[]): Promise<{ responses: DavResponse[]; url: string }> {
@@ -230,8 +241,11 @@ export class CalDavClient {
     return calendarsFrom(responses, url);
   }
 
-  /** The events that touch `[from, to)`, as iCalendar texts. */
-  async query(calendarUrl: string, from: number, to: number, options: { expand?: boolean } = {}): Promise<CalDavObject[]> {
+  /**
+   * The events that touch `[from, to)`, as iCalendar texts. What the server names without delivering it (an error
+   * status, no data, a 507 for the calendar when it cut the list short) is a problem.
+   */
+  async query(calendarUrl: string, from: number, to: number, options: { expand?: boolean } = {}): Promise<CalDavReading> {
     const expand = options.expand ?? true;
     let answer = await this.#multistatus('REPORT', calendarUrl, '1', calendarQueryBody(from, to, expand));
     // A server that will not expand may refuse the whole report; the unexpanded data serves as well.
@@ -239,15 +253,28 @@ export class CalDavClient {
       answer = await this.#multistatus('REPORT', calendarUrl, '1', calendarQueryBody(from, to, false));
     }
     if (typeof answer === 'number') throw failure(answer, `REPORT ${calendarUrl}`);
-    const base = answer.url;
+    const base = new URL(answer.url).href;
+    const collection = base.endsWith('/') ? base : `${base}/`;
     const objects: CalDavObject[] = [];
-    for (const { href, props } of answer.responses) {
-      const data = props['calendar-data']?.text;
-      if (data === undefined || data.trim() === '') continue;
+    const problems: BusyProblem[] = [];
+    for (const { href, status, props, refused } of answer.responses) {
+      const url = new URL(href, base).href;
+      const inside = url.startsWith(collection) && url !== collection;
+      const failed = status !== undefined && (status < 200 || status > 299);
+      // Deleted between the server's listing and its reading: an event that is gone occupies nothing, and the next
+      // poll would not see it either. Only for a resource in the calendar; the calendar itself gone is no "free".
+      if (status === 404 && inside) continue;
+      const data = props['calendar-data']?.text ?? '';
+      if (failed || data.trim() === '') {
+        const code = refused['calendar-data'];
+        const reason = failed ? `the server answered ${status} for it` : code === undefined ? 'no calendar-data in the answer' : `the server answered ${code} for its calendar-data`;
+        problems.push({ kind: inside ? 'unreadable-event' : 'unavailable', resource: url, reason });
+        continue;
+      }
       const etag = props.getetag?.text.trim();
-      objects.push({ url: new URL(href, base).href, data, ...(etag ? { etag } : {}) });
+      objects.push({ url, data, ...(etag ? { etag } : {}) });
     }
-    return objects;
+    return { objects, problems };
   }
 
   /** Stores an iCalendar text at a URL, under a condition; `ok: false` when the condition did not hold. */
@@ -296,13 +323,10 @@ export class CalDavProvider implements CalendarProvider {
   }
 
   async busy(calendar: CalendarRef, from: number, to: number): Promise<BusyReading> {
-    const objects = await this.client.query(calendar.id, from, to);
-    return busyFromICalendar(
-      objects.map((o) => o.data),
-      from,
-      to,
-      this.#zone,
-    );
+    const { objects, problems } = await this.client.query(calendar.id, from, to);
+    // Every entry in a calendar of ours blocks, "free" or not; in a personal one the technician's "free" is believed.
+    const reading = busyFromICalendar(objects, from, to, this.#zone, { ignoreTransparent: !calendar.ours });
+    return { intervals: reading.intervals, problems: [...problems, ...reading.problems] };
   }
 
   #text(event: StudioEvent): { uid: string; ics: string } {

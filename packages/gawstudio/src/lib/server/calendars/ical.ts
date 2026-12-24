@@ -3,8 +3,9 @@
 //
 // Read: VEVENT with DTSTART and DTEND or DURATION, in each date form: UTC (`…Z`), floating (read in the studio's
 // zone), `TZID=` (an IANA id, resolved by Intl; the VTIMEZONE definitions are ignored) and all-day `VALUE=DATE`
-// (studio midnight to midnight). Folded lines, quoted parameters, escaped text. `STATUS:CANCELLED` and
-// `TRANSP:TRANSPARENT` events are not busy.
+// (studio midnight to midnight). Folded lines, quoted parameters, escaped text. `STATUS:CANCELLED` events are not
+// busy. `TRANSP:TRANSPARENT` ones are (every entry in the studio's calendar blocks it), unless the caller asks to
+// leave them out, as for a technician's personal calendar. A text that ends early is a problem, never just shorter.
 //
 // Recurrence, expanded within the queried window:
 //   SUPPORTED    FREQ=DAILY and FREQ=WEEKLY with INTERVAL, BYDAY (plain weekdays), WKST, COUNT and UNTIL;
@@ -241,27 +242,45 @@ export function parseCalendar(text: string, studioZone: string = STUDIO_ZONE): P
   const problems: BusyProblem[] = [];
   const open: string[] = [];
   let current: ContentLine[] | undefined;
+  let whole = false;
+  const cutOff = (lines: ContentLine[]): void => {
+    const uid = lines.find((l) => l.name === 'UID')?.value.trim();
+    problems.push({ kind: 'unreadable-event', ...(uid ? { eventId: uid } : {}), reason: 'cut off: no END:VEVENT' });
+  };
   for (const raw of unfold(text)) {
     const line = parseLine(raw);
     if (!line) continue;
     if (line.name === 'BEGIN') {
       const component = line.value.trim().toUpperCase();
-      if (component === 'VEVENT' && current === undefined) current = [];
+      if (component === 'VEVENT') {
+        // Events do not nest: another one begins, so the one before it never ended.
+        if (current !== undefined) {
+          cutOff(current);
+          open.length = open.indexOf('VEVENT');
+        }
+        current = [];
+      }
       open.push(component);
     } else if (line.name === 'END') {
       const component = line.value.trim().toUpperCase();
-      if (component === 'VEVENT' && current !== undefined && open.filter((c) => c === 'VEVENT').length === 1) {
+      const at = open.lastIndexOf(component);
+      if (component === 'VEVENT' && current !== undefined) {
         const event = readEvent(current, studioZone);
         if ('kind' in event) problems.push(event);
         else events.push(event);
         current = undefined;
+      } else if (current !== undefined && at >= 0 && at < open.indexOf('VEVENT')) {
+        cutOff(current);
+        current = undefined;
       }
-      const at = open.lastIndexOf(component);
       if (at >= 0) open.length = at;
+      if (at >= 0 && component === 'VCALENDAR') whole = true;
     } else if (current !== undefined && open[open.length - 1] === 'VEVENT') {
       current.push(line);
     }
   }
+  if (current !== undefined) cutOff(current);
+  else if (!whole || open.length > 0) problems.push({ kind: 'unreadable-event', reason: 'not a whole calendar: no END:VCALENDAR' });
   return { events, problems };
 }
 
@@ -410,19 +429,36 @@ function occurrences(event: VEvent, rule: Rule, excluded: Excluded, from: number
 
 // Busy time
 
+/** A calendar text and the resource it came from, which the problems found in it then name. */
+export interface CalendarSource {
+  url: string;
+  data: string;
+}
+
+export interface BusyOptions {
+  /** Leaves `TRANSP:TRANSPARENT` events out: for a technician's personal calendar, never for one of ours. */
+  ignoreTransparent?: boolean;
+}
+
 /**
  * The busy time within `[from, to)` that one or more calendar texts hold (a CalDAV REPORT returns one text per
  * event). Events of the same UID are read together, so an override replaces its occurrence of the series
  * wherever the two were written.
  */
-export function busyFromICalendar(sources: string | readonly string[], from: number, to: number, studioZone: string = STUDIO_ZONE): BusyReading {
+export function busyFromICalendar(
+  sources: string | readonly (string | CalendarSource)[],
+  from: number,
+  to: number,
+  studioZone: string = STUDIO_ZONE,
+  { ignoreTransparent = false }: BusyOptions = {},
+): BusyReading {
   const intervals: BusyInterval[] = [];
   const problems: BusyProblem[] = [];
   const events: VEvent[] = [];
-  for (const text of typeof sources === 'string' ? [sources] : sources) {
-    const parsed = parseCalendar(text, studioZone);
+  for (const source of typeof sources === 'string' ? [sources] : sources) {
+    const parsed = parseCalendar(typeof source === 'string' ? source : source.data, studioZone);
     events.push(...parsed.events);
-    problems.push(...parsed.problems);
+    problems.push(...parsed.problems.map((problem) => (typeof source === 'string' ? problem : { ...problem, resource: source.url })));
   }
 
   const overrides = new Map<string, VEvent[]>();
@@ -440,7 +476,7 @@ export function busyFromICalendar(sources: string | readonly string[], from: num
 
   for (const event of events) {
     // What is not busy needs no expanding, and its recurrence, supported or not, is nobody's problem.
-    if (event.cancelled || event.transparent) continue;
+    if (event.cancelled || (event.transparent && ignoreTransparent)) continue;
     const eventId = event.uid === '' ? undefined : event.uid;
     const unsupported = (rule: string, reason: string): void => {
       problems.push({ kind: 'unsupported-recurrence', eventId, rule, reason });

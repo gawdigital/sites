@@ -40,6 +40,10 @@
 // Free/busy tells when, never what: its intervals carry no event id and no all-day flag. That is all a
 // technician's personal calendar is read for. It also means our own events cannot be told apart in a Google
 // calendar read this way; the studio's shared calendar, where that matters, is the iCloud one.
+//
+// LIMITATION: free/busy leaves out events marked "free" (`transparency: "transparent"`). That is right for a
+// personal calendar, but wrong for the studio's shared one, in which every entry blocks: it must stay on CalDAV.
+// Moving it here would need a reading through `events.list` first.
 
 import { assertOurs, type BusyInterval, type BusyReading, byStart, CalendarError, type CalendarProvider, type CalendarRef, type StudioEvent, type WriteResult } from './types.ts';
 import { googleEventId } from './uid.ts';
@@ -259,7 +263,9 @@ export class GoogleCalendar implements CalendarProvider {
   }
 
   async #send(request: ApiRequest): Promise<Response> {
-    const response = await this.#fetch(request.url, {
+    // Called without a receiver: workerd's global `fetch` throws "Illegal invocation" as a method.
+    const fetch = this.#fetch;
+    const response = await fetch(request.url, {
       method: request.method,
       headers: {
         Authorization: `Bearer ${await this.#accessToken()}`,

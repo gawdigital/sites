@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { basicAuth, bookingOfResource, CalDavClient, CalDavProvider, calendarQueryBody, calendarsFrom, ICLOUD_CALDAV, propfindBody, resourceUrl } from './caldav.ts';
-import { scripted } from './testing.ts';
+import { scripted, strict } from './testing.ts';
 import { CalendarError, type CalendarRef, type StudioEvent } from './types.ts';
 import { descendants, parseMultistatus, parseXml } from './xml.ts';
 
@@ -265,6 +265,12 @@ describe('discovery', () => {
     expect(client.trusts('https://evilicloud.com/')).toBe(false);
   });
 
+  test('the injected fetch is called without a receiver, as workerd demands', async () => {
+    const { fetch, requests } = scripted([multistatus(PRINCIPAL), multistatus(HOME), multistatus(CALENDARS)]);
+    await new CalDavClient({ fetch: strict(fetch), account }).discover();
+    expect(requests).toHaveLength(3);
+  });
+
   test('a redirect loop ends', async () => {
     const { fetch, requests } = scripted(Array.from({ length: 10 }, () => ({ status: 302, headers: { Location: 'https://caldav.example.com/' } })));
     expect((await errorOf(new CalDavClient({ fetch, account }).discover()))?.kind).toBe('protocol');
@@ -292,7 +298,7 @@ describe('discovery', () => {
 describe('the calendar-query REPORT', () => {
   test('returns each event’s text and etag, whether in CDATA or escaped', async () => {
     const { fetch, requests } = scripted([multistatus(REPORT)]);
-    const objects = await new CalDavClient({ fetch, account }).query(STUDIO, utc(2026, 11, 23), utc(2026, 11, 30));
+    const { objects } = await new CalDavClient({ fetch, account }).query(STUDIO, utc(2026, 11, 23), utc(2026, 11, 30));
     expect(objects).toEqual([
       { url: `${STUDIO}rehearsal-1.ics`, etag: '"mk5z3x0a"', data: REHEARSAL },
       { url: `${STUDIO}gawstudio-booking-b1.ics`, etag: '"mk5z3x0b"', data: SESSION },
@@ -306,16 +312,59 @@ describe('the calendar-query REPORT', () => {
 
   test('other prefixes, a relative href, fully escaped data', async () => {
     const { fetch } = scripted([multistatus(REPORT_ESCAPED)]);
-    const objects = await new CalDavClient({ fetch, account }).query(STUDIO, 0, 1);
+    const { objects } = await new CalDavClient({ fetch, account }).query(STUDIO, 0, 1);
     expect(objects).toEqual([{ url: `${STUDIO}rehearsal-1.ics`, etag: '"e1"', data: REHEARSAL }]);
   });
 
   test('a server that refuses to expand is asked again without', async () => {
     const { fetch, requests } = scripted([{ status: 403 }, multistatus(REPORT)]);
-    const objects = await new CalDavClient({ fetch, account }).query(STUDIO, 0, 1);
+    const { objects } = await new CalDavClient({ fetch, account }).query(STUDIO, 0, 1);
     expect(objects).toHaveLength(2);
     expect(requests[0]?.body).toContain('expand');
     expect(requests[1]?.body).not.toContain('expand');
+  });
+
+  const answer = (...responses: string[]) => multistatus(`<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${responses.join('')}</multistatus>`);
+  const query = (reply: ReturnType<typeof multistatus>) => new CalDavClient({ fetch: scripted([reply]).fetch, account }).query(STUDIO, 0, 1);
+  const PATH = '/1234567/calendars/studio/';
+  const whole = `<response><href>${PATH}s.ics</href><propstat><prop><C:calendar-data>${SESSION}</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
+
+  test('a 207 that is not a multistatus, or is cut off, is an error, never an empty calendar', async () => {
+    for (const body of ['<html>oops</html>', '', 'Service busy', `<multistatus xmlns="DAV:">${whole}`, `<multistatus xmlns="DAV:">${whole}<respo`]) {
+      expect((await errorOf(query(multistatus(body))))?.kind).toBe('protocol');
+    }
+    expect(await query(multistatus('<multistatus xmlns="DAV:"/>'))).toEqual({ objects: [], problems: [] });
+  });
+
+  test('a resource that came without its data is a problem that names it, beside what was read', async () => {
+    const reading = await query(
+      answer(
+        whole,
+        `<response><href>${PATH}status.ics</href><status>HTTP/1.1 403 Forbidden</status></response>`,
+        `<response><href>${PATH}propstat.ics</href><propstat><prop><getetag>"1"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat><propstat><prop><C:calendar-data/></prop><status>HTTP/1.1 500 Internal Server Error</status></propstat></response>`,
+        `<response><href>${PATH}missing.ics</href><propstat><prop><getetag>"1"</getetag></prop><status>HTTP/1.1 200 OK</status></propstat></response>`,
+        `<response><href>${PATH}empty.ics</href><propstat><prop><C:calendar-data> </C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>`,
+      ),
+    );
+    expect(reading.objects.map((o) => o.url)).toEqual([`${STUDIO}s.ics`]);
+    expect(reading.problems).toEqual([
+      { kind: 'unreadable-event', resource: `${STUDIO}status.ics`, reason: 'the server answered 403 for it' },
+      { kind: 'unreadable-event', resource: `${STUDIO}propstat.ics`, reason: 'the server answered 500 for its calendar-data' },
+      { kind: 'unreadable-event', resource: `${STUDIO}missing.ics`, reason: 'no calendar-data in the answer' },
+      { kind: 'unreadable-event', resource: `${STUDIO}empty.ics`, reason: 'no calendar-data in the answer' },
+    ]);
+  });
+
+  test('a truncated answer (507 for the calendar itself) is a problem beside what was read', async () => {
+    const reading = await query(answer(whole, `<response><href>${PATH}</href><status>HTTP/1.1 507 Insufficient Storage</status></response>`));
+    expect(reading.objects).toHaveLength(1);
+    expect(reading.problems).toEqual([{ kind: 'unavailable', resource: STUDIO, reason: 'the server answered 507 for it' }]);
+  });
+
+  test('a resource deleted since it was listed (404 for the whole of it) is free; the calendar itself is not', async () => {
+    const gone = (path: string): string => `<response><href>${path}</href><status>HTTP/1.1 404 Not Found</status></response>`;
+    expect(await query(answer(gone(`${PATH}gone.ics`)))).toEqual({ objects: [], problems: [] });
+    expect((await query(answer(gone(PATH)))).problems).toEqual([{ kind: 'unavailable', resource: STUDIO, reason: 'the server answered 404 for it' }]);
   });
 
   test('a calendar that is gone is not found', async () => {
@@ -347,7 +396,23 @@ describe('the provider', () => {
         { start: utc(2026, 11, 24, 9), end: utc(2026, 11, 24, 13), allDay: false, eventId: 'gawstudio-booking-b1' },
         { start: utc(2026, 11, 24, 17), end: utc(2026, 11, 24, 20), allDay: false, eventId: 'rehearsal-1' },
       ],
-      problems: [],
+      problems: [{ kind: 'unreadable-event', resource: `${STUDIO}broken.ics`, reason: 'the server answered 404 for its calendar-data' }],
+    });
+  });
+
+  test('a "free" (transparent) entry blocks a calendar of ours, and not a personal one', async () => {
+    const free = multistatus(REPORT_ESCAPED.replace('RRULE:', 'TRANSP:TRANSPARENT\r\nRRULE:'));
+    const { fetch } = scripted([free, free]);
+    const provider = new CalDavProvider({ fetch, account, now });
+    expect((await provider.busy(studio, utc(2026, 11, 23), utc(2026, 11, 30))).intervals.map((i) => i.eventId)).toEqual(['rehearsal-1']);
+    expect(await provider.busy(personal, utc(2026, 11, 23), utc(2026, 11, 30))).toEqual({ intervals: [], problems: [] });
+  });
+
+  test('an event cut off inside its resource is a problem that names both', async () => {
+    const { fetch } = scripted([multistatus(REPORT_ESCAPED.replace(/END:VEVENT\s+END:VCALENDAR\s+/, ''))]);
+    expect(await new CalDavProvider({ fetch, account, now }).busy(studio, utc(2026, 11, 23), utc(2026, 11, 30))).toEqual({
+      intervals: [],
+      problems: [{ kind: 'unreadable-event', eventId: 'rehearsal-1', resource: `${STUDIO}rehearsal-1.ics`, reason: 'cut off: no END:VEVENT' }],
     });
   });
 

@@ -10,6 +10,17 @@ export interface Recorded {
 
 export type Reply = { status?: number; headers?: Record<string, string>; body?: string; json?: unknown };
 
+/**
+ * The same `fetch`, as strict as the one in workerd: called as a method (`this.#fetch(…)`, `config.fetch(…)`) the
+ * global throws there, while Bun's does not mind.
+ */
+export function strict(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
+  return function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+    return fetch(input, init);
+  } as typeof globalThis.fetch;
+}
+
 export function scripted(replies: Reply[]): { fetch: typeof fetch; requests: Recorded[] } {
   const requests: Recorded[] = [];
   const queue = [...replies];

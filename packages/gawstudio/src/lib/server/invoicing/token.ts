@@ -55,6 +55,8 @@ export interface TokenSource {
 }
 
 export function createTokenSource(config: TokenConfig): TokenSource {
+  // Called without a receiver: workerd's global `fetch` throws "Illegal invocation" as a method.
+  const { fetch } = config;
   const key = config.cacheKey ?? TOKEN_CACHE_KEY;
   // Requests that find no token at the same moment share one token request instead of each making their own.
   let pending: Promise<Result<string>> | undefined;
@@ -62,7 +64,7 @@ export function createTokenSource(config: TokenConfig): TokenSource {
   async function request(): Promise<Result<string>> {
     let response: Response;
     try {
-      response = await config.fetch(`${config.baseUrl ?? FAKTUROID_API}/oauth/token`, {
+      response = await fetch(`${config.baseUrl ?? FAKTUROID_API}/oauth/token`, {
         method: 'POST',
         headers: {
           'User-Agent': config.userAgent,

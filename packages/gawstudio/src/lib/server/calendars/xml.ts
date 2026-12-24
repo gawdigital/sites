@@ -10,6 +10,8 @@ export interface XmlNode {
   children: XmlNode[];
   /** The element's own text (its children's text is theirs), entities decoded. */
   text: string;
+  /** Set when the document ended, or the element around it did, before this one was closed: it may lack a part. */
+  unclosed?: true;
 }
 
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
@@ -65,6 +67,7 @@ export function parseXml(text: string): XmlNode {
       // Close up to the matching element; a stray closing tag closes nothing.
       for (let depth = stack.length - 1; depth > 0; depth--) {
         if (stack[depth]?.name === name) {
+          for (const node of stack.slice(depth + 1)) node.unclosed = true;
           stack.length = depth;
           break;
         }
@@ -88,6 +91,7 @@ export function parseXml(text: string): XmlNode {
       i = tag.lastIndex;
     }
   }
+  for (const node of stack.slice(1)) node.unclosed = true;
   return root;
 }
 
@@ -106,12 +110,14 @@ export function descendants(node: XmlNode, name: string): XmlNode[] {
   return found;
 }
 
-/** One `<response>` of a multistatus: the resource, and its properties that were found (a 2xx `propstat`). */
+/** One `<response>` of a multistatus: the resource, its properties that were found (a 2xx `propstat`), and the others. */
 export interface DavResponse {
   href: string;
   /** The status of the response as a whole, where the server gives one instead of `propstat`s. */
   status?: number;
   props: Record<string, XmlNode>;
+  /** The status of each property that was not found or not given. */
+  refused: Record<string, number>;
 }
 
 const statusOf = (node: XmlNode | undefined): number | undefined => {
@@ -119,15 +125,24 @@ const statusOf = (node: XmlNode | undefined): number | undefined => {
   return code === undefined ? undefined : Number(code);
 };
 
-/** The responses of a `207 Multi-Status` body; empty when the text holds none. */
+/** Whether a body is a multistatus to its end: neither another document (an error page) nor one that was cut off. */
+export function isWholeMultistatus(text: string): boolean {
+  const document = child(parseXml(text), 'multistatus');
+  return document !== undefined && !document.unclosed;
+}
+
+/** The responses of a `207 Multi-Status` body; empty when the text holds none (see `isWholeMultistatus`). */
 export function parseMultistatus(text: string): DavResponse[] {
   return descendants(parseXml(text), 'response').map((response) => {
     const props: Record<string, XmlNode> = {};
+    const refused: Record<string, number> = {};
     for (const propstat of response.children.filter((c) => c.name === 'propstat')) {
       const status = statusOf(child(propstat, 'status'));
-      if (status !== undefined && (status < 200 || status > 299)) continue;
-      for (const prop of child(propstat, 'prop')?.children ?? []) props[prop.name] = prop;
+      for (const prop of child(propstat, 'prop')?.children ?? []) {
+        if (status !== undefined && (status < 200 || status > 299)) refused[prop.name] = status;
+        else props[prop.name] = prop;
+      }
     }
-    return { href: child(response, 'href')?.text.trim() ?? '', status: statusOf(child(response, 'status')), props };
+    return { href: child(response, 'href')?.text.trim() ?? '', status: statusOf(child(response, 'status')), props, refused };
   });
 }

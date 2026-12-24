@@ -36,10 +36,16 @@ export interface BusyInterval {
 export type BusyProblem =
   /** A recurrence this reader does not expand; only the event's first occurrence was counted. */
   | { kind: 'unsupported-recurrence'; eventId?: string; rule: string; reason: string }
-  /** An event without a usable start (or in a time zone Intl does not know); it was not counted at all. */
-  | { kind: 'unreadable-event'; eventId?: string; reason: string }
-  /** The provider could not answer for this calendar (Google's per-calendar `errors`). */
-  | { kind: 'unavailable'; reason: string };
+  /**
+   * An event without a usable start (or in a time zone Intl does not know), cut off, or whose resource came without
+   * its data; it was not counted at all. `resource` is the URL it was read from, where there is one.
+   */
+  | { kind: 'unreadable-event'; eventId?: string; resource?: string; reason: string }
+  /**
+   * The provider could not answer for this calendar, or not in full (Google's per-calendar `errors`, a truncated
+   * CalDAV answer, whose `resource` is the calendar's URL).
+   */
+  | { kind: 'unavailable'; resource?: string; reason: string };
 
 export interface BusyReading {
   /** Sorted by start. Not merged: each entry keeps its identity. */

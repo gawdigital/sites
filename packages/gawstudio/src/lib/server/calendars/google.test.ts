@@ -15,7 +15,7 @@ import {
   stopRequest,
   watchRequest,
 } from './google.ts';
-import { scripted } from './testing.ts';
+import { scripted, strict } from './testing.ts';
 import { CalendarError, type CalendarRef, type StudioEvent } from './types.ts';
 import { googleEventId } from './uid.ts';
 import { DAY, HOUR } from './zone.ts';
@@ -126,6 +126,12 @@ describe('free/busy', () => {
     const reading = await new GoogleCalendar({ fetch, accessToken }).busy({ id: 'name@example.com', ours: false }, FROM, TO);
     expect(reading).toEqual({ intervals: [{ start: utc(2026, 11, 24, 9), end: utc(2026, 11, 24, 10), allDay: false }], problems: [] });
     expect(JSON.parse(requests[0]?.body ?? '{}').items).toEqual([{ id: 'name@example.com' }]);
+  });
+
+  test('the injected fetch is called without a receiver, as workerd demands', async () => {
+    const { fetch, requests } = scripted([{ json: { calendars: { a: { busy: [] } } } }]);
+    await new GoogleCalendar({ fetch: strict(fetch), accessToken }).busyMany(['a'], FROM, TO);
+    expect(requests).toHaveLength(1);
   });
 
   test('a refused token is an auth error, anything else an HTTP one', async () => {

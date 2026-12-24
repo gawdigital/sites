@@ -7,7 +7,9 @@ export { bookingOfGoogleEventId, bookingOfUid, googleEventId, isOurUid, uidForBo
 export { DAY, HOUR, instantToWall, MINUTE, offsetAt, resolveZone, SECOND, wallToInstant, zoned } from './zone.ts';
 export {
   busyFromICalendar,
+  type BusyOptions,
   type CalendarEventText,
+  type CalendarSource,
   type ContentLine,
   escapeText,
   fold,
@@ -23,7 +25,7 @@ export {
   type When,
   writeCalendar,
 } from './ical.ts';
-export { child, type DavResponse, decodeEntities, descendants, escapeXml, parseMultistatus, parseXml, type XmlNode } from './xml.ts';
+export { child, type DavResponse, decodeEntities, descendants, escapeXml, isWholeMultistatus, parseMultistatus, parseXml, type XmlNode } from './xml.ts';
 export {
   basicAuth,
   bookingOfResource,
@@ -33,6 +35,7 @@ export {
   type CalDavDiscovery,
   type CalDavObject,
   CalDavProvider,
+  type CalDavReading,
   calendarQueryBody,
   calendarsFrom,
   ICLOUD_CALDAV,

@@ -93,6 +93,8 @@ interface Answer {
 }
 
 export function createFakturoid(config: FakturoidConfig): InvoicingProvider {
+  // Called without a receiver: workerd's global `fetch` throws "Illegal invocation" as a method.
+  const { fetch } = config;
   const tokens = config.tokens ?? createTokenSource(config);
   const root = `${config.baseUrl ?? FAKTUROID_API}/accounts/${encodeURIComponent(config.slug)}`;
   const accountCurrency = config.accountCurrency ?? 'CZK';
@@ -107,7 +109,7 @@ export function createFakturoid(config: FakturoidConfig): InvoicingProvider {
     };
     if (call.body) headers['Content-Type'] = 'application/json';
     try {
-      return await config.fetch(url.toString(), { method: call.method, headers, body: call.body ? JSON.stringify(call.body) : undefined });
+      return await fetch(url.toString(), { method: call.method, headers, body: call.body ? JSON.stringify(call.body) : undefined });
     } catch {
       return undefined;
     }

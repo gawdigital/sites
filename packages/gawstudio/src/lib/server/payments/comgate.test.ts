@@ -130,6 +130,16 @@ describe('creating a payment', () => {
     );
   });
 
+  test('the injected fetch is called without a receiver: workerd’s global throws as a method', async () => {
+    const { fetch, calls } = fakeFetch(json({ code: 0, message: 'OK', transId: 'AB12-CD34-EF56', redirect: 'https://pay1.comgate.cz/init?id=AB12-CD34-EF56' }, 201));
+    const strict = function (this: unknown, url, init) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return fetch(url, init);
+    } as Fetch;
+    await provider(strict).createPayment(request);
+    expect(calls).toHaveLength(1);
+  });
+
   test('the secret travels in the header only', async () => {
     const { fetch, calls } = fakeFetch(json({ code: 0, message: 'OK', transId: 'T', redirect: 'https://pay1.comgate.cz/x' }, 201));
     await provider(fetch).createPayment(request);

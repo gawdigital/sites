@@ -266,8 +266,10 @@ export async function exchangeCode(
     client_secret: await client.clientSecret(grant.now),
   });
   if (grant.codeVerifier !== null) body.set('code_verifier', grant.codeVerifier);
+  // Called without a receiver: workerd's global `fetch` throws "Illegal invocation" as a method.
+  const { fetch } = grant;
   try {
-    const response = await grant.fetch(client.provider.tokenEndpoint, {
+    const response = await fetch(client.provider.tokenEndpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: body.toString(),

@@ -194,6 +194,19 @@ describe('the access token', () => {
 });
 
 describe('an API call', () => {
+  test('and the token request call the injected fetch without a receiver: workerd’s global throws as a method', async () => {
+    const { config, sent } = setup(on('GET', '/subjects.json', () => json([])), on('POST', '/subjects.json', () => json({ id: 41, custom_id: 'cust-7' }, 201)));
+    const strict = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return config.fetch(input, init);
+    } as typeof fetch;
+    // Each on its own: a token request that fails would hide the call that follows it.
+    expect(await createTokenSource({ ...config, fetch: strict }).token()).toEqual({ ok: true, value: 'token-1' });
+    const tokens = { token: async () => ({ ok: true as const, value: 'token-1' }) };
+    expect((await createFakturoid({ ...config, fetch: strict, tokens }).ensureCustomer(consumer)).ok).toBe(true);
+    expect(sent).toHaveLength(3);
+  });
+
   test('carries the bearer token, the User-Agent and the account in its path', async () => {
     const { provider, to } = setup(on('GET', '/invoices/529.json', () => json(wireInvoice())));
     await provider.getInvoice('529');
