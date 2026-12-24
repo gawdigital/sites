@@ -40,7 +40,7 @@
 // credentials; the server-side calls go through the `FileStore` interface below, so a binding-backed
 // implementation can replace `s3Store` (it would have to answer `listParts` from part numbers and ETags the
 // browser reports, kept by the caller).
-import { contentDisposition } from './names.ts';
+import { contentDisposition, storedName } from './names.ts';
 import { encodePath, presign, signHeaders, type SignableRequest, type SigningContext } from './sigv4.ts';
 
 /** Where the files live and who we are there. All of it comes from Cloudflare secrets and config. */
@@ -80,7 +80,10 @@ export interface StoredObject {
 
 export interface CreateOptions {
   contentType?: string;
-  /** Stored as the object's `Content-Disposition` and, percent-encoded, as the metadata `original-name`. */
+  /**
+   * Stored as the object's `Content-Disposition` and, percent-encoded, as the metadata `original-name`; together
+   * at most about 5 KB of R2's 8,192 bytes. A name `validateUpload` refuses throws.
+   */
   originalName?: string;
 }
 
@@ -111,6 +114,11 @@ export class R2Error extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+/** Whether R2 says that the upload or the object is not there. Any other 404, such as `NoSuchBucket`, is a failure. */
+function alreadyGone(error: R2Error): boolean {
+  return error.code === 'NoSuchUpload' || error.code === 'NoSuchKey';
 }
 
 export function r2Host(config: R2Config): string {
@@ -252,8 +260,9 @@ export function s3Store(config: R2Config, fetch: Fetch, now: () => Date): FileSt
       const headers: Record<string, string> = {};
       if (options.contentType) headers['content-type'] = options.contentType;
       if (options.originalName) {
-        headers['content-disposition'] = contentDisposition(options.originalName);
-        headers['x-amz-meta-original-name'] = encodeURIComponent(options.originalName);
+        const name = storedName(options.originalName);
+        headers['content-disposition'] = contentDisposition(name);
+        headers['x-amz-meta-original-name'] = encodeURIComponent(name);
       }
       const response = await call({ ...objectRequest(config, 'POST', key), query: [['uploads', '']], headers });
       if (!response.ok) throw await failure(response);
@@ -295,7 +304,7 @@ export function s3Store(config: R2Config, fetch: Fetch, now: () => Date): FileSt
       const response = await call({ ...objectRequest(config, 'DELETE', key), query: [['uploadId', uploadId]] });
       if (response.ok) return;
       const error = await failure(response);
-      if (error.status !== 404) throw error;
+      if (!alreadyGone(error)) throw error;
     },
 
     async headObject(key) {
@@ -319,7 +328,9 @@ export function s3Store(config: R2Config, fetch: Fetch, now: () => Date): FileSt
 
     async deleteObject(key) {
       const response = await call(objectRequest(config, 'DELETE', key));
-      if (!response.ok && response.status !== 404) throw await failure(response);
+      if (response.ok) return;
+      const error = await failure(response);
+      if (!alreadyGone(error)) throw error;
     },
   };
 }

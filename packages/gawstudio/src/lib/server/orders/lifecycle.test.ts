@@ -12,6 +12,7 @@ import {
   overdue,
   overdueOrders,
   retentionEnds,
+  retentionStart,
   transition,
 } from './lifecycle.ts';
 import type { Flow, Order, OrderState } from './lifecycle.ts';
@@ -70,8 +71,11 @@ const ALLOWED: Record<Flow, string[]> = {
     'awaiting-payment > draft',
     'awaiting-payment > cancelled',
     'awaiting-payment > refunded',
+    'paid > delivered',
     'paid > closed',
     'paid > refunded',
+    'delivered > closed',
+    'delivered > refunded',
   ],
 };
 
@@ -149,7 +153,14 @@ describe('transitions', () => {
     expect(canTransition(converted, 'review')).toBe(false);
   });
 
-  test('a recording order closes once paid', () => {
+  test('a recording order is delivered and then closed', () => {
+    const delivered = walk(createOrder('o4', 'recording', T0), 'awaiting-payment', 'paid', 'delivered');
+    expect(delivered.deliveredAt).toBe(hours(3).toISOString());
+    expect(walk(delivered, 'closed').state).toBe('closed');
+    expect(walk(delivered, 'refunded').state).toBe('refunded');
+  });
+
+  test('a recording order with nothing to deliver closes once paid', () => {
     expect(walk(createOrder('o4', 'recording', T0), 'awaiting-payment', 'paid', 'closed').state).toBe('closed');
   });
 });
@@ -160,6 +171,10 @@ describe('deadlines', () => {
     expect(deadline(o, EXAMPLE_SETTINGS)).toEqual(hours(72));
     expect(overdue(o, EXAMPLE_SETTINGS, hours(72))).toBe(false);
     expect(overdue(o, EXAMPLE_SETTINGS, new Date(hours(72).getTime() + 1))).toBe(true);
+  });
+
+  test('a delivered recording is due to be closed like the other flows', () => {
+    for (const flow of FLOWS) expect(deadline(order(flow, 'delivered'), EXAMPLE_SETTINGS)).toEqual(hours(336));
   });
 
   test('the hours are the flow\'s own', () => {
@@ -215,17 +230,40 @@ describe('deadlines', () => {
 
 describe('file retention', () => {
   test('files are kept 30 whole Prague days after the day of delivery', () => {
-    const delivered = { deliveredAt: '2026-11-24T10:00:00.000Z' };
+    const delivered = order('classic', 'delivered', { deliveredAt: '2026-11-24T10:00:00.000Z' });
     expect(retentionEnds(delivered, EXAMPLE_SETTINGS)!.toISOString()).toBe('2026-12-24T23:00:00.000Z');
   });
 
   test('the day of delivery is Prague\'s, and the clock change in between does not shift the end', () => {
     // 23:30 UTC on the 9th is already the 10th in Prague.
-    expect(retentionEnds({ deliveredAt: '2026-03-09T23:30:00.000Z' }, EXAMPLE_SETTINGS)!.toISOString()).toBe('2026-04-09T22:00:00.000Z');
+    expect(retentionEnds(order('classic', 'delivered', { deliveredAt: '2026-03-09T23:30:00.000Z' }), EXAMPLE_SETTINGS)!.toISOString()).toBe('2026-04-09T22:00:00.000Z');
   });
 
   test('the days are a setting', () => {
-    expect(retentionEnds({ deliveredAt: '2026-11-24T10:00:00.000Z' }, { retentionDays: 7 })!.toISOString()).toBe('2026-12-01T23:00:00.000Z');
+    expect(retentionEnds(order('classic', 'delivered', { deliveredAt: '2026-11-24T10:00:00.000Z' }), { retentionDays: 7 })!.toISOString()).toBe('2026-12-01T23:00:00.000Z');
+  });
+
+  test('an order that ended without a delivery keeps its files from that moment', () => {
+    const ended = [
+      walk(createOrder('o1', 'ai', T0), 'cancelled'),
+      walk(createOrder('o2', 'classic', T0), 'awaiting-payment', 'paid', 'awaiting-files', 'in-queue', 'refunded'),
+      walk(createOrder('o3', 'recording', T0), 'awaiting-payment', 'refunded'),
+      walk(createOrder('o4', 'recording', T0), 'awaiting-payment', 'paid', 'closed'),
+    ];
+    for (const o of ended) {
+      expect(retentionStart(o)).toEqual(new Date(o.stateSince));
+      expect(retentionEnds(o, EXAMPLE_SETTINGS)!.toISOString()).toBe('2026-12-24T23:00:00.000Z');
+    }
+  });
+
+  test('a later close or refund does not move the start from the delivery', () => {
+    for (const flow of FLOWS) {
+      const delivered = walk(order(flow, flow === 'classic' ? 'in-progress' : flow === 'ai' ? 'review' : 'paid'), 'delivered');
+      for (const end of ['closed', 'refunded'] as const) {
+        const result = transition(delivered, end, hours(200));
+        expect(result.ok && retentionStart(result.order)).toEqual(hours(1));
+      }
+    }
   });
 
   test('nothing is kept on a clock before delivery', () => {

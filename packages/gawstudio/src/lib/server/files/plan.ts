@@ -1,6 +1,6 @@
 // Planning an upload, as pure functions: where a file goes in the bucket, whether it may be uploaded at all, how it
 // is cut into parts, which parts a resumed upload still owes, and the record of an upload the caller persists.
-import { extensionOf, cleanOriginalName, sanitiseFileName } from './names.ts';
+import { extensionOf, cleanOriginalName, isStorableName, sanitiseFileName, storedName } from './names.ts';
 import { MAX_PARTS, type UploadedPart } from './r2.ts';
 import { GiB, MiB, TiB, type FileSettings } from './settings.ts';
 
@@ -70,13 +70,15 @@ function typeAllowed(type: string, allowed: readonly string[]): boolean {
 
 /**
  * Whether a file may be uploaded to an order that already holds `orderBytes` (completed and running uploads,
- * sources and results together). The first failing rule is the reason.
+ * sources and results together). The name is judged as it will be stored, not as it came, and `name` also covers
+ * one that is too long. The first failing rule is the reason.
  */
 export function validateUpload(file: Candidate, settings: FileSettings, orderBytes = 0): Validation {
   const no = (reason: Rejection): Validation => ({ ok: false, reason });
-  if (!cleanOriginalName(file.name)) return no('name');
+  const name = cleanOriginalName(file.name);
+  if (!isStorableName(name)) return no('name');
   if (!Number.isSafeInteger(file.size) || file.size <= 0) return no('empty');
-  if (!settings.allowedExtensions.includes(extensionOf(file.name))) return no('extension');
+  if (!settings.allowedExtensions.includes(extensionOf(name))) return no('extension');
   if (!typeAllowed(file.type ?? '', settings.allowedMimeTypes)) return no('type');
   if (file.size > Math.min(settings.maxFileBytes, MAX_OBJECT_BYTES)) return no('file-too-large');
   if (orderBytes + file.size > settings.maxOrderBytes) return no('order-too-large');
@@ -151,7 +153,8 @@ export function missingParts(plan: PartPlan, listed: readonly UploadedPart[]): n
 
 /**
  * An upload's life: `initiated` once R2 gave an upload id, `uploading` once a part is known to be there, then
- * `completed` (the object exists) or `aborted` (the parts are gone). The last two are final.
+ * `completed` (the object exists) or `aborted` (the parts are gone). The last two are final. Only `completed` says
+ * anything about the object: R2 may have assembled it and the save that should have recorded so failed.
  */
 export type UploadState = 'initiated' | 'uploading' | 'completed' | 'aborted';
 
@@ -169,7 +172,7 @@ export interface UploadRecord extends FileRef, PartPlan {
   etag?: string;
 }
 
-/** The record of an upload R2 has just started. */
+/** The record of an upload R2 has just started, for a file `validateUpload` accepted. */
 export function initiate(ref: FileRef, file: Candidate, uploadId: string, settings: FileSettings, now: Date): UploadRecord {
   const at = now.toISOString();
   return {
@@ -180,7 +183,7 @@ export function initiate(ref: FileRef, file: Candidate, uploadId: string, settin
     ...planParts(file.size, settings.partBytes),
     key: objectKey(ref, file.name),
     uploadId,
-    originalName: cleanOriginalName(file.name),
+    originalName: storedName(file.name),
     contentType: (file.type ?? '').trim() || 'application/octet-stream',
     state: 'initiated',
     createdAt: at,

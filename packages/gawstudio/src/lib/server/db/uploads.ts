@@ -105,7 +105,7 @@ export class UploadRepository {
     return changesOf(result) === 1;
   }
 
-  /** The uploads still running that nothing has touched since `before`: the ones to abort at R2. */
+  /** The uploads still running that nothing has touched since `before`: abort them at R2, then delete their keys (see `deletionPlan`). */
   async stale(before: number, limit = 50): Promise<UploadRecord[]> {
     const result = await this.#db
       .prepare(`SELECT * FROM uploads WHERE state IN ('initiated', 'uploading') AND updated_at < ? ORDER BY updated_at LIMIT ?`)

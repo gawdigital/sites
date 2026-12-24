@@ -1,7 +1,7 @@
 // File names: the customer's own name is kept for display and for the download, and a tame form of it goes into
 // the object key, where it has to survive URLs, rclone and a technician's file system.
 
-/** The longest original name we accept and store. */
+/** The longest original name we accept and store, in UTF-16 units: percent-encoded at most 9 bytes each. */
 export const MAX_ORIGINAL_NAME = 255;
 /** The longest sanitised name in a key; the extension is kept when the stem is cut. */
 export const MAX_KEY_NAME = 120;
@@ -39,13 +39,28 @@ export function sanitiseFileName(name: string): string {
   return `${stem || 'file'}${suffix}`;
 }
 
-/** The original name as we store it: control characters and path separators out, trimmed, capped. */
+/**
+ * The original name as we store it: control characters and path separators out, trimmed, half a surrogate pair
+ * (which cannot be percent-encoded) replaced by U+FFFD. Never cut: a cut could turn `x.exe.wav` into `x.exe`.
+ */
 export function cleanOriginalName(name: string): string {
   const base = name.split(/[/\\]/).pop() ?? '';
   return base
     .replace(/[\u0000-\u001F\u007F-\u009F‎‏‪-‮⁦-⁩]/g, '')
     .trim()
-    .slice(0, MAX_ORIGINAL_NAME);
+    .toWellFormed();
+}
+
+/** Whether a name `cleanOriginalName` returned may be stored: not empty, and not over `MAX_ORIGINAL_NAME`. */
+export function isStorableName(clean: string): boolean {
+  return clean.length > 0 && clean.length <= MAX_ORIGINAL_NAME;
+}
+
+/** The original name to store. One that `validateUpload` refuses is a programming error here and throws. */
+export function storedName(name: string): string {
+  const clean = cleanOriginalName(name);
+  if (!isStorableName(clean)) throw new RangeError(`A file name has 1 to ${MAX_ORIGINAL_NAME} characters`);
+  return clean;
 }
 
 /**

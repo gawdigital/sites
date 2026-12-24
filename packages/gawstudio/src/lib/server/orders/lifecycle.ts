@@ -7,7 +7,8 @@
 // - `ai`       draft (files uploaded) → awaiting-payment → paid → ai-draft → review → delivered → closed, where
 //              the technician's review may also re-run the draft (→ ai-draft), adjust it by hand (→ adjusting →
 //              delivered) or convert the order to the classic service (→ in-queue, the flow becoming `classic`)
-// - `recording` draft → awaiting-payment → paid → closed: a session is booked, nothing queues
+// - `recording` draft → awaiting-payment → paid → delivered → closed: a session is booked, nothing queues, and its
+//              recordings are delivered; a session with nothing to deliver goes from paid straight to closed
 // An unpaid order can be cancelled; a paid, undelivered or delivered one can be refunded; `closed`, `cancelled`
 // and `refunded` are final. An order still awaiting its payment can also go straight to `refunded`: the payment
 // arrived and could not be honoured (a recording slot lost while the customer paid), so the order is cancelled
@@ -60,7 +61,8 @@ export const TRANSITIONS: Record<Flow, Partial<Record<OrderState, readonly Order
   },
   recording: {
     ...UNPAID,
-    paid: ['closed', 'refunded'],
+    paid: ['delivered', 'closed', 'refunded'],
+    delivered: ['closed', 'refunded'],
   },
 };
 
@@ -81,7 +83,7 @@ export interface Order {
 export interface OrderSettings {
   /** Hours an order may stay in a state before it is overdue, per flow. A state left out has no such limit. */
   deadlineHours: Record<Flow, Partial<Record<OrderState, number>>>;
-  /** Days the files are kept after delivery. */
+  /** Days the files are kept after delivery, or after the end of an order never delivered. */
   retentionDays: number;
 }
 
@@ -93,7 +95,7 @@ export const EXAMPLE_SETTINGS: OrderSettings = {
   deadlineHours: {
     classic: { 'awaiting-payment': 72, paid: 24, 'awaiting-files': 168, delivered: 336 },
     ai: { 'awaiting-payment': 72, paid: 1, 'ai-draft': 2, review: 48, delivered: 336 },
-    recording: { 'awaiting-payment': 72 },
+    recording: { 'awaiting-payment': 72, delivered: 336 },
   },
   retentionDays: 30,
 };
@@ -170,12 +172,26 @@ export function overdueOrders(orders: readonly Order[], settings: OrderSettings,
     .sort((a, b) => deadline(a, settings)!.getTime() - deadline(b, settings)!.getTime());
 }
 
+/** The states an order ends in, delivered or not. */
+const ENDED: readonly OrderState[] = ['closed', 'cancelled', 'refunded'];
+
+/**
+ * When the retention of the order's files starts: at the delivery, or, for an order that ended without one, when
+ * it entered its last state. `undefined` while the order is still under way.
+ */
+export function retentionStart(order: Pick<Order, 'state' | 'stateSince' | 'deliveredAt'>): Date | undefined {
+  if (order.deliveredAt) return new Date(order.deliveredAt);
+  return ENDED.includes(order.state) ? new Date(order.stateSince) : undefined;
+}
+
 /**
  * When the order's files may be deleted: they are kept for `retentionDays` whole Prague calendar days after the
- * day of delivery, so this is the Prague midnight that ends the last of them. `undefined` before delivery.
+ * day of `retentionStart`, so this is the Prague midnight that ends the last of them. `undefined` before that.
  */
-export function retentionEnds(order: Pick<Order, 'deliveredAt'>, settings: Pick<OrderSettings, 'retentionDays'>): Date | undefined {
-  if (!order.deliveredAt) return undefined;
-  const delivered = pragueDate(new Date(order.deliveredAt));
-  return startOfPragueDay(addDays(delivered, settings.retentionDays + 1));
+export function retentionEnds(
+  order: Pick<Order, 'state' | 'stateSince' | 'deliveredAt'>,
+  settings: Pick<OrderSettings, 'retentionDays'>,
+): Date | undefined {
+  const start = retentionStart(order);
+  return start && startOfPragueDay(addDays(pragueDate(start), settings.retentionDays + 1));
 }

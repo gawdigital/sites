@@ -211,6 +211,21 @@ describe('the server-side calls', () => {
     await expectSigned(call!);
   });
 
+  test('the longest name stays within R2’s 8,192 bytes of metadata; a longer or broken one is not sent as it is', async () => {
+    const started = () => xml('<InitiateMultipartUploadResult><UploadId>u</UploadId></InitiateMultipartUploadResult>');
+    const { fetch, calls } = fake(started(), started());
+    // Three bytes of UTF-8 a character, nine once percent-encoded: the most a character can take.
+    await store(fetch).createMultipartUpload(key, { originalName: `${'音'.repeat(251)}.wav` });
+    const { 'content-disposition': disposition = '', 'x-amz-meta-original-name': name = '' } = calls[0]!.headers;
+    expect(decodeURIComponent(name)).toBe(`${'音'.repeat(251)}.wav`);
+    expect(disposition.length + name.length + 'content-disposition'.length + 'x-amz-meta-original-name'.length).toBeLessThan(8192);
+
+    await expect(store(fetch).createMultipartUpload(key, { originalName: `${'a'.repeat(252)}.wav` })).rejects.toBeInstanceOf(RangeError);
+    expect(calls).toHaveLength(1);
+    await store(fetch).createMultipartUpload(key, { originalName: 'a\uD83C.wav' });
+    expect(calls[1]?.headers['x-amz-meta-original-name']).toBe('a%EF%BF%BD.wav');
+  });
+
   test('CreateMultipartUpload without an upload id in the answer fails', async () => {
     const { fetch } = fake(xml('<InitiateMultipartUploadResult/>'));
     await expect(store(fetch).createMultipartUpload(key)).rejects.toMatchObject({ code: 'NoUploadId' });
@@ -288,6 +303,16 @@ describe('the server-side calls', () => {
     await expectSigned(calls[0]!);
     const failed = fake(xml('<Error><Code>InternalError</Code><Message>Try again.</Message></Error>', 500));
     await expect(store(failed.fetch).deleteObject(key)).rejects.toBeInstanceOf(R2Error);
+  });
+
+  test('only a missing upload or object counts as already gone: a wrong bucket is an error', async () => {
+    const missing = (code: string) => fake(xml(`<Error><Code>${code}</Code><Message>None.</Message></Error>`, 404)).fetch;
+    await store(missing('NoSuchKey')).deleteObject(key);
+    await store(missing('NoSuchUpload')).abortMultipartUpload(key, 'u');
+    await expect(store(missing('NoSuchBucket')).deleteObject(key)).rejects.toMatchObject({ status: 404, code: 'NoSuchBucket' });
+    await expect(store(missing('NoSuchBucket')).abortMultipartUpload(key, 'u')).rejects.toMatchObject({ status: 404, code: 'NoSuchBucket' });
+    // A 404 that does not say what is missing proves nothing either.
+    await expect(store(fake(new Response(null, { status: 404 })).fetch).deleteObject(key)).rejects.toMatchObject({ code: 'Unknown' });
   });
 
   test('each request is signed at the time it is made', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { UploadRecord } from './plan.ts';
+import { s3Store, type Fetch } from './r2.ts';
 import { deletionPlan, expiresAt, isExpired, lastDay, reminderAt } from './retention.ts';
 import { DEFAULT_FILE_SETTINGS } from './settings.ts';
 
@@ -88,7 +89,7 @@ describe('what to delete', () => {
     uploadId: `up-${fileId}`,
   });
 
-  test('completed objects are deleted, unfinished uploads aborted, the rest left alone', () => {
+  test('every object is deleted, unfinished uploads aborted too, other orders left alone', () => {
     const records = [
       record('o1', 'f1', 'completed'),
       record('o1', 'f2', 'completed', 'results'),
@@ -101,12 +102,37 @@ describe('what to delete', () => {
     ];
     expect(deletionPlan('o1', records)).toEqual({
       prefixes: ['orders/o1/sources/', 'orders/o1/results/'],
-      objects: ['orders/o1/sources/t1/f1/a.wav', 'orders/o1/results/t1/f2/a.wav'],
       uploads: [
         { key: 'orders/o1/sources/t1/f3/a.wav', uploadId: 'up-f3' },
         { key: 'orders/o1/results/t1/f4/a.wav', uploadId: 'up-f4' },
       ],
+      objects: [
+        'orders/o1/sources/t1/f1/a.wav',
+        'orders/o1/results/t1/f2/a.wav',
+        'orders/o1/sources/t1/f3/a.wav',
+        'orders/o1/results/t1/f4/a.wav',
+        'orders/o1/sources/t1/f5/a.wav',
+      ],
     });
+  });
+
+  test('an object R2 completed while its record still says otherwise is deleted', async () => {
+    for (const state of ['initiated', 'uploading', 'aborted'] as const) {
+      const stale = record('o1', 'f1', state);
+      // R2 assembled the object and forgot the upload; the save of `completed` was lost.
+      const bucket = new Set([`/b/${stale.key}`]);
+      const fetch: Fetch = async (link) => {
+        const url = new URL(link);
+        if (url.searchParams.has('uploadId')) return new Response('<Error><Code>NoSuchUpload</Code><Message/></Error>', { status: 404 });
+        bucket.delete(url.pathname);
+        return new Response(null, { status: 204 });
+      };
+      const store = s3Store({ accountId: 'a', bucket: 'b', accessKeyId: 'k', secretAccessKey: 's' }, fetch, () => at('2026-12-25T00:00:00Z'));
+      const plan = deletionPlan('o1', [stale]);
+      for (const { key, uploadId } of plan.uploads) await store.abortMultipartUpload(key, uploadId);
+      for (const key of plan.objects) await store.deleteObject(key);
+      expect([state, ...bucket]).toEqual([state]);
+    }
   });
 
   test('an order without files', () => {

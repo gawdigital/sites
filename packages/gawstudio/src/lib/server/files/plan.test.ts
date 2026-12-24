@@ -72,7 +72,14 @@ describe('file names', () => {
 
   test('the original name keeps its letters and loses control characters and paths', () => {
     expect(cleanOriginalName('  dir/Píseň\u0000 č. 1.wav\r\n')).toBe('Píseň č. 1.wav');
-    expect(cleanOriginalName('x'.repeat(400))).toHaveLength(255);
+    // Never cut: a long name is refused by `validateUpload`, not turned into another one.
+    expect(cleanOriginalName('x'.repeat(400))).toHaveLength(400);
+  });
+
+  test('half a surrogate pair, as a cut leaves it, does not break the disposition', () => {
+    expect(cleanOriginalName('a\uD83C.wav')).toBe('a\uFFFD.wav');
+    expect(contentDisposition('a\uD83C.wav')).toBe(`attachment; filename="a.wav"; filename*=UTF-8''a%EF%BF%BD.wav`);
+    expect(contentDisposition(`${'a'.repeat(254)}🎵.wav`)).toEndWith('a%F0%9F%8E%B5.wav');
   });
 
   test('the download disposition cannot be broken out of', () => {
@@ -121,6 +128,21 @@ describe('validation', () => {
     for (const name of ['virus.exe', 'noext', 'kick.wav.exe', '.wav']) expect(validateUpload({ ...file, name }, settings)).toEqual({ ok: false, reason: 'extension' });
     expect(validateUpload({ ...file, type: 'text/html' }, settings)).toEqual({ ok: false, reason: 'type' });
     expect(validateUpload({ ...file, type: 'audiobook/x' }, settings)).toEqual({ ok: false, reason: 'type' });
+  });
+
+  test('the name that is checked is the name that is stored: an over-long one is refused, never cut', () => {
+    // Cut to 255 characters, this one would be stored and downloaded as `Invoice … .exe`.
+    const disguised = { ...file, name: `Invoice${' '.repeat(244)}.exe.wav` };
+    expect(validateUpload(disguised, settings)).toEqual({ ok: false, reason: 'name' });
+    expect(() => initiate(ref, disguised, 'u', settings, new Date(0))).toThrow(RangeError);
+
+    const longest = { ...file, name: `${'a'.repeat(251)}.wav` };
+    expect(validateUpload(longest, settings)).toEqual({ ok: true });
+    expect(initiate(ref, longest, 'u', settings, new Date(0)).originalName).toBe(longest.name);
+    expect(validateUpload({ ...file, name: `a${longest.name}` }, settings)).toEqual({ ok: false, reason: 'name' });
+    // The length and the extension are those of the cleaned name: a path and invisible characters do not count.
+    expect(validateUpload({ ...file, name: `${'d'.repeat(300)}/kick.wav\u200E ` }, settings)).toEqual({ ok: true });
+    expect(validateUpload({ ...file, name: 'kick.exe\u0000' }, settings)).toEqual({ ok: false, reason: 'extension' });
   });
 
   test('the caps: per file, and per order with what it already holds', () => {
