@@ -92,7 +92,13 @@ export interface Refund {
   detail: Refusal;
   amount: Amount;
   state: 'pending' | 'done' | 'manual';
+  /** Counted before the provider is asked, so an attempt that died counts too. */
   attempts: number;
+  /**
+   * An attempt ended without the provider's answer (it could not be reached, or the request making it died): the
+   * money may be back already. A refusal after that says nothing, so a person must look before paying it back.
+   */
+  uncertain?: boolean;
   lastError?: string;
 }
 
@@ -120,6 +126,13 @@ export interface Checkout {
   redirectUrl?: string;
   settlement?: Settlement;
   refund?: Refund;
+  /**
+   * A run is working at the providers for this order (the invoice chain, or the refund), since `at`: stored
+   * before each call and let go when the work stops, so that another notification or sweep leaves it alone. One
+   * older than `WORK_CLAIM_MS` belongs to a run that died or hangs and is taken over; `id` is how that run then
+   * learns it lost the work.
+   */
+  workClaim?: { id: string; at: number };
   /** The studio alerts already raised, so a notification delivered again does not raise them again. */
   alerts: string[];
 }
@@ -220,7 +233,7 @@ export interface CheckoutDeps {
   auth: AuthStore;
   catalogue: Catalogue;
   settings: CheckoutSettings;
-  /** Epoch milliseconds. Read once per call. */
+  /** Epoch milliseconds. Read once per call, and again for every claim (`Checkout.workClaim`): those measure how long a call takes. */
   now: () => number;
   /** The booking settings, the shared calendar and the technicians, read fresh (see `BookingContext`). */
   booking: () => Promise<BookingContext>;
@@ -271,8 +284,10 @@ export type NotificationResult =
       unfinished: boolean;
       effects: Effect[];
     }
-  /** Do not acknowledge: answer with `status`, and the provider sends the notification again. */
-  | { ok: false; error: 'unauthenticated' | 'malformed' | 'provider-unavailable' | 'busy'; status: number; effects: Effect[] };
+  /** Do not acknowledge: answer with `status`, and the provider sends the notification again. The effects are to be sent all the same. */
+  | { ok: false; error: 'unauthenticated' | 'malformed' | 'provider-unavailable' | 'busy'; status: number; effects: Effect[] }
+  /** Something broke on the way (`detail`, for the log). The effects of the steps before it come only this once. */
+  | { ok: false; error: 'failed'; status: number; detail: string; effects: Effect[] };
 
 export interface Unsettled {
   orderId: string;
@@ -294,5 +309,7 @@ export interface SweepResult {
   overdue: Order[];
   /** Orders left alone because another request was working on them. */
   skipped: string[];
+  /** Orders whose work broke off with an error, for the log: the next sweep tries them again. */
+  failed: { orderId: string; error: string }[];
   effects: Effect[];
 }

@@ -29,6 +29,9 @@ export interface StoredOrder {
   revision: number;
 }
 
+/** What came of `anonymise`: done, refused because the checkout still needs the customer, or no such order. */
+export type Anonymised = 'anonymised' | 'unfinished' | 'not-found';
+
 interface OrderRow {
   id: string;
   revision: number;
@@ -87,6 +90,14 @@ const LINE_UNITS: readonly QuoteLine['unit'][] = ['session', 'hour', 'track', 'd
 
 /** Applies only while the order (`?1`) is at the revision (`?2`) the caller read. */
 const UNCHANGED = 'EXISTS (SELECT 1 FROM orders WHERE id = ?1 AND revision = ?2)';
+
+/**
+ * Applies only while no checkout needs the customer of the order (`?1`) any more; an order without a checkout
+ * never does. The order's state is read here and not kept in the checkout's row, since `update` moves it too.
+ */
+const RELEASED = `NOT EXISTS (
+  SELECT 1 FROM checkouts JOIN orders AS o ON o.id = checkouts.order_id
+  WHERE checkouts.order_id = ?1 AND (checkouts.open = 1 OR o.state IN ('draft', 'awaiting-payment')))`;
 
 function line(row: LineRow): QuoteLine {
   return {
@@ -343,18 +354,28 @@ export class OrderRepository {
 
   /**
    * Cuts an order loose from its customer (the `anonymise` of the accounts' `DeletionPlan`): the account, the
-   * address and the company details go; the lifecycle, the lines and the amounts stay. Which fields the law lets
-   * go is the owner's and the accountant's decision: this removes every one that names the customer.
+   * address and the company details go, and from its checkout's row the name and the fingerprint (the request's
+   * address and name); the lifecycle, the lines and the amounts stay. Which fields the law lets go is the owner's
+   * and the accountant's decision: this removes every one that names the customer.
+   *
+   * `unfinished`, with nothing changed, while the order's checkout still needs the customer: the payment is
+   * awaited or can still arrive, or the invoice, the confirmation or the refund is owed (`isOpen`). Ask again
+   * later. Both rows change in one batch that moves the revision, so a save from an older copy, of the order or
+   * of the checkout, is refused and cannot write the customer back.
    */
-  async anonymise(orderId: string): Promise<boolean> {
-    const result = await this.#db
-      .prepare(
-        `UPDATE orders SET revision = revision + 1, account_id = NULL, email = NULL,
-                company_name = NULL, company_id = NULL, company_vat_id = NULL
-         WHERE id = ?`,
-      )
-      .bind(orderId)
-      .run();
-    return changesOf(result) === 1;
+  async anonymise(orderId: string): Promise<Anonymised> {
+    const results = await this.#db.batch([
+      this.#db.prepare(`UPDATE checkouts SET customer_name = '', fingerprint = '' WHERE order_id = ?1 AND ${RELEASED}`).bind(orderId),
+      this.#db
+        .prepare(
+          `UPDATE orders SET revision = revision + 1, account_id = NULL, email = NULL,
+                  company_name = NULL, company_id = NULL, company_vat_id = NULL
+           WHERE id = ?1 AND ${RELEASED}`,
+        )
+        .bind(orderId),
+      this.#db.prepare('SELECT 1 AS found FROM orders WHERE id = ?').bind(orderId),
+    ]);
+    if (changesOf(results[1]) === 1) return 'anonymised';
+    return rowsOf(results[2]).length > 0 ? 'unfinished' : 'not-found';
   }
 }

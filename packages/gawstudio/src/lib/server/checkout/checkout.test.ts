@@ -668,7 +668,7 @@ for (const kind of STORES) {
       test('with nothing to do reports nothing', async () => {
         const s = studio({}, kind);
         started(await startCheckout(s.deps, recordingCart('order-rec-1')));
-        expect(await sweep(s.deps)).toEqual({ expiredHolds: [], cancelled: [], unsettled: [], overdue: [], skipped: [], effects: [] });
+        expect(await sweep(s.deps)).toEqual({ expiredHolds: [], cancelled: [], unsettled: [], overdue: [], skipped: [], failed: [], effects: [] });
         expect((await s.booking()).holds).toHaveLength(1);
       });
 
@@ -685,7 +685,7 @@ for (const kind of STORES) {
         expect((await s.booking())).toEqual({ holds: [], sessions: [] });
 
         // Again, and with the provider's own notification of the cancellation: nothing more.
-        expect(await sweep(s.deps)).toEqual({ expiredHolds: [], cancelled: [], unsettled: [], overdue: [], skipped: [], effects: [] });
+        expect(await sweep(s.deps)).toEqual({ expiredHolds: [], cancelled: [], unsettled: [], overdue: [], skipped: [], failed: [], effects: [] });
         expect(handled(await s.notify('order-rec-1'))).toMatchObject({ outcome: 'duplicate', state: 'cancelled', effects: [] });
       });
 

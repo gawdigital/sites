@@ -12,13 +12,13 @@
 // - the booking state: `BookingRepository`, whose revision makes `updateBooking` the serialised point. The
 //   change is run again on the fresh state when another request got in between, so it must be pure, as the
 //   interface asks;
-// - everything else (slot, session, payment record and claim, settlement, refund, alerts): JSON in `checkouts.data`.
+// - everything else (slot, session, payment record and claim, settlement, refund, work claim, alerts): JSON in `checkouts.data`.
 //
 // Not used from here: the `payments` and `invoices` tables. The checkout keeps its payment's record and its
 // invoice's id inside the checkout, under the order's version; `PaymentRepository` and `InvoiceRepository` stay
 // for a caller that wants those as rows (reports, an admin list). Whether to mirror them is the wiring's choice.
 import type { BookingState } from '../booking/index.ts';
-import { isUnfinished } from '../checkout/store.ts';
+import { isOpen, isUnfinished } from '../checkout/store.ts';
 import type { CheckoutStore } from '../checkout/store.ts';
 import { LANGUAGES } from '../checkout/types.ts';
 import type { Checkout } from '../checkout/types.ts';
@@ -26,7 +26,7 @@ import { BookingRepository } from './booking.ts';
 import { changesOf, oneOf, rowsOf } from './d1.ts';
 import type { D1Like, D1ResultLike } from './d1.ts';
 import { OrderRepository } from './orders.ts';
-import type { StoredOrder } from './orders.ts';
+import type { Anonymised, StoredOrder } from './orders.ts';
 
 interface CheckoutRow {
   order_id: string;
@@ -34,15 +34,16 @@ interface CheckoutRow {
   customer_name: string;
   language: string;
   unfinished: number;
+  open: number;
   data: string;
 }
 
 /** The part of a checkout kept as JSON. */
-type Data = Pick<Checkout, 'slot' | 'session' | 'payment' | 'paymentClaim' | 'redirectUrl' | 'settlement' | 'refund' | 'alerts'>;
+type Data = Pick<Checkout, 'slot' | 'session' | 'payment' | 'paymentClaim' | 'redirectUrl' | 'settlement' | 'refund' | 'workClaim' | 'alerts'>;
 
-const dataOf = ({ slot, session, payment, paymentClaim, redirectUrl, settlement, refund, alerts }: Checkout): string =>
+const dataOf = ({ slot, session, payment, paymentClaim, redirectUrl, settlement, refund, workClaim, alerts }: Checkout): string =>
   // `undefined` members are left out by JSON, so an absent part comes back absent.
-  JSON.stringify({ slot, session, payment, paymentClaim, redirectUrl, settlement, refund, alerts } satisfies Data);
+  JSON.stringify({ slot, session, payment, paymentClaim, redirectUrl, settlement, refund, workClaim, alerts } satisfies Data);
 
 function checkoutOf(stored: StoredOrder, row: CheckoutRow): Checkout {
   const data = JSON.parse(row.data) as Data;
@@ -110,8 +111,8 @@ export class D1CheckoutStore implements CheckoutStore {
       await this.#db.batch([
         ...this.#orders.insertStatements(stored),
         this.#db
-          .prepare('INSERT INTO checkouts (order_id, fingerprint, customer_name, language, unfinished, data) VALUES (?, ?, ?, ?, ?, ?)')
-          .bind(order.id, checkout.fingerprint, customer.name, customer.language, isUnfinished(checkout) ? 1 : 0, dataOf(checkout)),
+          .prepare('INSERT INTO checkouts (order_id, fingerprint, customer_name, language, unfinished, open, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .bind(order.id, checkout.fingerprint, customer.name, customer.language, isUnfinished(checkout) ? 1 : 0, isOpen(checkout) ? 1 : 0, dataOf(checkout)),
       ]);
     } catch (error) {
       // The id is taken (the batch rolled back whole): that is the answer `false`. Anything else is an error.
@@ -131,10 +132,10 @@ export class D1CheckoutStore implements CheckoutStore {
       ...statements,
       this.#db
         .prepare(
-          `UPDATE checkouts SET fingerprint = ?3, customer_name = ?4, language = ?5, unfinished = ?6, data = ?7
+          `UPDATE checkouts SET fingerprint = ?3, customer_name = ?4, language = ?5, unfinished = ?6, open = ?7, data = ?8
            WHERE order_id = ?1 AND EXISTS (SELECT 1 FROM orders WHERE id = ?1 AND revision = ?2)`,
         )
-        .bind(order.id, revision, checkout.fingerprint, customer.name, customer.language, isUnfinished(checkout) ? 1 : 0, dataOf(checkout)),
+        .bind(order.id, revision, checkout.fingerprint, customer.name, customer.language, isUnfinished(checkout) ? 1 : 0, isOpen(checkout) ? 1 : 0, dataOf(checkout)),
       moveRevision,
     ]);
     return changesOf(results.at(-1)) === 1 ? { ...checkout, version: checkout.version + 1 } : undefined;
@@ -149,14 +150,9 @@ export class D1CheckoutStore implements CheckoutStore {
     return (await this.#db.prepare('SELECT COUNT(*) AS n FROM checkouts').first<{ n: number }>())?.n ?? 0;
   }
 
-  /**
-   * Removes what names the customer from the checkout's own row, for an order that is being anonymised
-   * (`OrderRepository.anonymise` removes the address and the company): the name, and the fingerprint, which
-   * holds the request's address and name. `false` when the order has no checkout.
-   */
-  async anonymise(orderId: string): Promise<boolean> {
-    const result = await this.#db.prepare(`UPDATE checkouts SET customer_name = '', fingerprint = '' WHERE order_id = ?`).bind(orderId).run();
-    return changesOf(result) === 1;
+  /** `OrderRepository.anonymise`, which does the checkout's row and the order's in one step. */
+  anonymise(orderId: string): Promise<Anonymised> {
+    return this.#orders.anonymise(orderId);
   }
 
   /** Whole checkouts in one batch: the orders matching `orders`, and their rows matching `rows`, read together. */

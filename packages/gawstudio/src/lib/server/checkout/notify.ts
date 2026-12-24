@@ -3,12 +3,13 @@
 // The answer to the provider: the acknowledgement is due as soon as the payment's status is stored. Work that
 // then fails (an invoice the provider's API refuses today, a refund that does not go through) does not withhold
 // it: it stays noted on the order (`unfinished`) and is taken up by the next delivery of the notification or by
-// the sweep. Only a notification that cannot be trusted or read, or an order another request is busy with, is
-// answered with an error, which makes the provider send it again. An authentic one about a payment of the other
+// the sweep. Only a notification that cannot be trusted or read, an order another request is busy with, or an
+// error on the way (a store that fails) is answered with an error, which makes the provider send it again. The
+// steps saved before that are not made again, so their effects come with the refusal and are to be sent. An authentic one about a payment of the other
 // mode (a test payment in production, or the reverse) is acknowledged and ignored, with a studio alert.
 import { isPaymentError } from '../payments/index.ts';
 import type { NotificationInput, PaymentEvent } from '../payments/index.ts';
-import { alert, applyEvent, Busy } from './settle.ts';
+import { alert, applyEvent, Busy, messageOf } from './settle.ts';
 import type { Run } from './settle.ts';
 import { isUnfinished } from './store.ts';
 import type { CheckoutDeps, NotificationResult } from './types.ts';
@@ -58,6 +59,7 @@ export async function handlePaymentNotification(deps: CheckoutDeps, input: Notif
   } catch (error) {
     // The effects of the steps that were saved before the other request got in are still the caller's to send.
     if (error instanceof Busy) return { ok: false, error: 'busy', status: 503, effects: run.effects };
-    throw error;
+    // So are those before any other error: thrown on, it would take a confirmation with it that is never made again.
+    return { ok: false, error: 'failed', status: 500, detail: messageOf(error), effects: run.effects };
   }
 }

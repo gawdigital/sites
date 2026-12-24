@@ -6,11 +6,14 @@
 // provider cannot cancel), its status is read and applied like a notification, so a payment that did arrive goes
 // the "paid after the hold ran out" way. Orders without a hold (tracks) are not cancelled here: they are reported
 // as overdue once they have waited for their payment longer than the order settings allow.
+//
+// Orders do not depend on each other here: an error in one is reported (`failed`) and the pass goes on, so the
+// effects gathered from the others always reach the caller.
 import { expire } from '../booking/index.ts';
 import { overdueOrders } from '../orders/index.ts';
 import { isPaymentError } from '../payments/index.ts';
 import type { PaymentEvent } from '../payments/index.ts';
-import { applyEvent, Busy, progress, releaseOrder } from './settle.ts';
+import { applyEvent, Busy, messageOf, progress, releaseOrder } from './settle.ts';
 import type { Run } from './settle.ts';
 import type { Checkout, CheckoutDeps, SweepResult, Unsettled } from './types.ts';
 
@@ -56,7 +59,7 @@ function unsettledOf(checkout: Checkout): Unsettled[] {
 export async function sweep(deps: CheckoutDeps): Promise<SweepResult> {
   const now = deps.now();
   const run: Run = { deps, now, effects: [] };
-  const result: SweepResult = { expiredHolds: [], cancelled: [], unsettled: [], overdue: [], skipped: [], effects: run.effects };
+  const result: SweepResult = { expiredHolds: [], cancelled: [], unsettled: [], overdue: [], skipped: [], failed: [], effects: run.effects };
 
   result.expiredHolds = await deps.store.updateBooking((state) => ({
     state: expire(state, now),
@@ -73,8 +76,8 @@ export async function sweep(deps: CheckoutDeps): Promise<SweepResult> {
       else checkout = await progress(run, checkout);
       if (waiting && checkout.order.state === 'cancelled') result.cancelled.push(checkout.order.id);
     } catch (error) {
-      if (!(error instanceof Busy)) throw error;
-      result.skipped.push(stored.order.id);
+      if (error instanceof Busy) result.skipped.push(stored.order.id);
+      else result.failed.push({ orderId: stored.order.id, error: messageOf(error) });
       continue;
     }
     result.unsettled.push(...unsettledOf(checkout));

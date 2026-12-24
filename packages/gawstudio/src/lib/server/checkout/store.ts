@@ -3,6 +3,7 @@
 import { EMPTY_STATE } from '../booking/index.ts';
 import type { BookingState } from '../booking/index.ts';
 import { isFinal } from '../orders/index.ts';
+import { isFinal as isFinalPayment } from '../payments/index.ts';
 import type { Checkout } from './types.ts';
 
 export interface CheckoutStore {
@@ -41,6 +42,16 @@ export interface CheckoutStore {
  */
 export function isUnfinished(checkout: Checkout): boolean {
   return !isFinal(checkout.order) || (checkout.settlement !== undefined && !checkout.settlement.done) || checkout.refund?.state === 'pending';
+}
+
+/**
+ * Whether the checkout still works with the customer's details: a payment can still arrive, or a paid order's
+ * settlement or its refund is still to be made. Together with an order that still awaits its payment, this is
+ * when an order must not be anonymised (`OrderRepository.anonymise`); a database keeps it as a column like
+ * `isUnfinished`, which is wider: it also holds for a settled order that is still being worked on.
+ */
+export function isOpen({ payment, settlement, refund }: Checkout): boolean {
+  return (payment !== undefined && !isFinalPayment(payment.status)) || (settlement !== undefined && !settlement.done) || refund?.state === 'pending';
 }
 
 export class MemoryCheckoutStore implements CheckoutStore {

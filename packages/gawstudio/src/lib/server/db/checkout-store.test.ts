@@ -3,9 +3,11 @@
 import { describe, expect, test } from 'bun:test';
 
 import { confirm, confirmLate, hold } from '../booking/index.ts';
-import { handlePaymentNotification, isUnfinished, startCheckout } from '../checkout/index.ts';
+import { handlePaymentNotification, isUnfinished, startCheckout, sweep } from '../checkout/index.ts';
 import type { Checkout } from '../checkout/index.ts';
 import { MINUTE, MORNING, NOW, recordingCart, studio, tracksCart } from '../checkout/testing.ts';
+import { transition } from '../orders/index.ts';
+import { PaymentError } from '../payments/index.ts';
 import { BookingRepository } from './booking.ts';
 import { D1CheckoutStore } from './checkout-store.ts';
 import { OrderRepository } from './orders.ts';
@@ -172,12 +174,77 @@ describe('a checkout on D1', () => {
     await startCheckout(s.deps, { ...tracksCart('order-mix-1'), company: { name: 'Example Ltd' } });
     await pay(s, store, 'order-mix-1');
 
-    expect(await new OrderRepository(db).anonymise('order-mix-1')).toBe(true);
-    expect(await store.anonymise('order-mix-1')).toBe(true);
-    expect(await store.anonymise('order-none-1')).toBe(false);
+    expect(await store.anonymise('order-mix-1')).toBe('anonymised');
+    expect(await store.anonymise('order-none-1')).toBe('not-found');
     const checkout = await stored(store, 'order-mix-1');
     expect(checkout).toMatchObject({ fingerprint: '', customer: { email: '', name: '', language: 'en' }, order: { state: 'awaiting-files' }, payment: { status: 'paid' } });
     expect(checkout.quote.total).toBe(48_400);
     expect(JSON.stringify(db.sqlite.query('SELECT * FROM checkouts').all())).not.toContain('example.com');
+  });
+
+  test('anonymising waits while money may still move: refused, nothing changed, and the payment goes through', async () => {
+    const { db, store, s } = await onD1();
+    const orders = new OrderRepository(db);
+    await startCheckout(s.deps, tracksCart('order-mix-1'));
+    const before = await stored(store, 'order-mix-1');
+    expect(await store.anonymise('order-mix-1')).toBe('unfinished');
+    expect(await orders.anonymise('order-mix-1')).toBe('unfinished');
+    expect(await stored(store, 'order-mix-1')).toEqual(before);
+
+    // Paid, and its invoice still owed: the customer is still needed.
+    s.invoicing.failNext('createInvoice', { kind: 'unavailable', message: 'down' });
+    expect(await pay(s, store, 'order-mix-1')).toMatchObject({ ok: true, unfinished: true });
+    expect(await store.anonymise('order-mix-1')).toBe('unfinished');
+    await sweep(s.deps);
+    expect(await store.anonymise('order-mix-1')).toBe('anonymised');
+    expect((await sweep(s.deps)).failed).toEqual([]);
+  });
+
+  test('anonymising waits for a refund, also one left to a person, and for a payment behind a closed order', async () => {
+    const { db, store, s } = await onD1();
+    const orders = new OrderRepository(db);
+    await startCheckout(s.deps, recordingCart('order-rec-1'));
+    s.calendar.push({ start: MORNING.start, end: MORNING.end, kind: 'calendar' });
+    s.payments.failNext();
+    await pay(s, store, 'order-rec-1');
+    expect((await stored(store, 'order-rec-1')).refund?.state).toBe('pending');
+    expect(await store.anonymise('order-rec-1')).toBe('unfinished');
+    s.payments.failNext(new PaymentError('rejected', 'refunds are switched off'));
+    await sweep(s.deps);
+    expect((await stored(store, 'order-rec-1')).refund?.state).toBe('manual');
+    expect(await store.anonymise('order-rec-1')).toBe('unfinished');
+
+    // The person made it and moved the order on, past the checkout: the order's state is read as it is now.
+    const close = async (orderId: string, to: 'refunded' | 'cancelled') => {
+      const order = (await orders.get(orderId))!;
+      const moved = transition(order.order, to, new Date(NOW));
+      if (!moved.ok) throw new Error(`not ${to}`);
+      expect(await orders.update({ ...order, order: moved.order })).toBe(true);
+    };
+    await close('order-rec-1', 'refunded');
+    expect(await store.anonymise('order-rec-1')).toBe('anonymised');
+
+    // Cancelled by hand while its payment can still be made at the provider.
+    await startCheckout(s.deps, tracksCart('order-mix-1'));
+    await close('order-mix-1', 'cancelled');
+    expect(await store.anonymise('order-mix-1')).toBe('unfinished');
+  });
+
+  test('a save from before the anonymising cannot write the name back, whichever repository was asked', async () => {
+    const { db, store, s } = await onD1();
+    const orders = new OrderRepository(db);
+    for (const [orderId, anonymise] of [
+      ['order-mix-1', () => orders.anonymise('order-mix-1')],
+      ['order-mix-2', () => store.anonymise('order-mix-2')],
+    ] as const) {
+      await startCheckout(s.deps, tracksCart(orderId));
+      await pay(s, store, orderId);
+      const stale = await stored(store, orderId);
+      expect(await anonymise()).toBe('anonymised');
+      expect(await store.save({ ...stale, alerts: ['stale'] })).toBeUndefined();
+      // Both rows went in one step: no copy read now has the name either.
+      expect(await stored(store, orderId)).toMatchObject({ fingerprint: '', customer: { email: '', name: '' } });
+    }
+    expect(JSON.stringify(db.sqlite.query('SELECT customer_name, fingerprint FROM checkouts').all())).not.toMatch(/Jane|example/);
   });
 });

@@ -9,7 +9,7 @@ export type { D1Like, D1ResultLike, D1Row, D1StatementLike, D1Value } from './d1
 export { D1AuthStore } from './auth-store.ts';
 export type { Purged } from './auth-store.ts';
 export { OrderRepository } from './orders.ts';
-export type { StoredOrder } from './orders.ts';
+export type { Anonymised, StoredOrder } from './orders.ts';
 export { PaymentRepository } from './payments.ts';
 export type { OwedEffect } from './payments.ts';
 export { InvoiceRepository } from './invoices.ts';

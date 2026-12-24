@@ -182,8 +182,8 @@ describe('orders', () => {
     expect((await orders.get('ord-2'))?.accountId).toBe('acc-2');
 
     const stale = (await orders.get('ord-1'))!;
-    expect(await orders.anonymise('ord-1')).toBe(true);
-    expect(await orders.anonymise('ord-9')).toBe(false);
+    expect(await orders.anonymise('ord-1')).toBe('anonymised');
+    expect(await orders.anonymise('ord-9')).toBe('not-found');
     const after = (await orders.get('ord-1'))!;
     expect(after).toMatchObject({ accountId: null, email: null, order: stale.order });
     expect(after.quote).toEqual({ ...MIXES, company: undefined } as Quote);
