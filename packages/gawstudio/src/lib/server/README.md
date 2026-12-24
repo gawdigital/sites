@@ -56,17 +56,31 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
      person the order stays `awaiting-payment` and is not offered for payment again.
    - _cancelled_: the hold is released, the order cancelled, the customer told.
    Each step writes its marker in a versioned save, so a notification delivered again (or twice at once) repeats
-   nothing and takes up whatever an earlier delivery could not finish.
+   nothing and takes up whatever an earlier delivery could not finish. The calls to the invoicing provider and
+   the refund are made under a claim (`workClaim`), saved before each of them: a notification or sweep that meets
+   a fresh one answers `busy` (or lists the order as `skipped`), one older than `WORK_CLAIM_MS` (2 minutes) is
+   taken over, and the run that lost it stops at its next step.
 3. **Sweep** (`sweep`, scheduled). Clears holds that ran out, cancels their payments at the provider (or learns
    they were paid after all), retries invoices and refunds, and reports refunds left to a person and overdue
-   orders.
+   orders. An error in one order is reported (`failed`, for the log) and does not stop the others.
+
+A refund that is refused after an attempt nobody heard back from may have been made already: its alert asks the
+person to look the payment up before returning the money by hand.
 
 The caller sends the effects (e-mails as template and data; the studio's address is the caller's `MAIL_TO`), and
-should queue them before answering the provider.
+should queue them before answering the provider. **Every result carries them, a refused one included** (`busy`,
+`failed`): the step they belong to is stored and will not ask for them again. An effect can come twice, when the
+database failed without saying whether it had stored the step; its `id` is then the same. They are not kept in the
+database, since the confirmation carries the order's sign-in token, which is stored nowhere: a request that is
+killed between its save and the caller's queue still loses them.
 
 `CheckoutStore` has two implementations, and the checkout's behaviour tests run on both: `MemoryCheckoutStore`
 and `D1CheckoutStore`. On D1 the order and quote live in the `orders` tables, the checkout's version is the
 order's `revision`, the booking state goes through `BookingRepository`, and the rest is one row in `checkouts`.
+
+`OrderRepository.anonymise` (and `D1CheckoutStore.anonymise`, the same) clears the order's row and the checkout's
+in one batch and answers `anonymised`, `not-found`, or `unfinished`: refused, with nothing changed, while the
+payment is awaited or can still arrive, or the invoice, the confirmation or the refund is owed.
 
 ## Not wired yet
 
@@ -74,12 +88,15 @@ order's `revision`, the booking state goes through `BookingRepository`, and the 
 - No D1, R2 or cron binding in `wrangler.jsonc`; no secrets set; no mail sender for the effects; no translations
   for the e-mail templates.
 - `deps.booking()` (settings, calendar busy time, technicians) has no implementation: nothing reads the
-  calendars into a `BookingContext` yet, and `order-paid` does not write the session to a calendar.
+  calendars into a `BookingContext` yet, and `order-paid` does not write the session to a calendar. Whatever
+  does must treat a reading with `problems` as incomplete, not as free.
+- The studio's shared calendar must stay on iCloud (CalDAV). Every entry in it blocks the studio, also one marked
+  "free"; Google's free/busy leaves those out, so `GoogleCalendar.busy` cannot vouch for a calendar of ours.
 - Catalogue, booking, order and checkout settings are constants; there is no admin and no table for them.
 - The `payments` and `invoices` tables and their repositories are not used by `D1CheckoutStore`, which keeps the
   payment's record and the invoice's id inside the checkout row. Mirror them if they are wanted as rows.
-- Account deletion: `deleteAccount` returns a plan; nothing carries it out (`OrderRepository.anonymise` and
-  `D1CheckoutStore.anonymise` exist for it).
+- Account deletion: `deleteAccount` returns a plan; nothing carries it out (`OrderRepository.anonymise` exists for
+  it). An order it answers `unfinished` for has to be remembered and tried again, or the deletion refused.
 - File retention: `deletionPlan` exists; no job runs it. Uploads are not tied to the order's lifecycle yet.
 - Refunds happen only for a lost slot. A refund asked for by the customer or the studio, and the corrective
   document for an invoiced order (`issueCorrection`), have no use case.
@@ -152,11 +169,11 @@ credentials never go into the repository.
 4. **Comgate portal.** Set the result URL to the notification route, enable the card method (Apple Pay and
    Google Pay follow), and settle the allowed-IP question above before relying on API calls from a Worker.
 5. **Routes.** A checkout endpoint (`startCheckout`), the provider's notification endpoint
-   (`handlePaymentNotification`; answer with `acknowledge`, or with `status` when `ok` is false), sign-in
-   callbacks, and upload endpoints. Build `CheckoutDeps` once per request from the bindings, with
+   (`handlePaymentNotification`; queue the effects either way, then answer with `acknowledge`, or with `status`
+   when `ok` is false, and log the `detail` of a `failed` one), sign-in callbacks, and upload endpoints. Build `CheckoutDeps` once per request from the bindings, with
    `new D1CheckoutStore(env.DB)` and `new D1AuthStore(env.DB)`.
 6. **Scheduled sweep.** Add a cron trigger (every few minutes) whose handler calls `sweep`, sends its effects,
-   purges expired auth rows and, later, runs the files' deletion plan. Check how the installed SvelteKit
+   logs what `failed`, purges expired auth rows and, later, runs the files' deletion plan. Check how the installed SvelteKit
    Cloudflare adapter exposes a `scheduled` handler (UNVERIFIED here); failing that, a small wrapper around the
    generated Worker or a second Worker bound to the same database does it.
 7. **Before opening.** Run `checkoutReport` against the live settings and resolve every problem; read its
