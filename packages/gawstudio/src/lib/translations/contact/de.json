@@ -4,5 +4,17 @@
   "billing": "Rechnungs­daten",
   "vat": "USt-IdNr.: {{dic}}",
   "write": "Schreiben Sie uns",
-  "write_text": "Erzählen Sie uns, woran Sie arbeiten. Nachrichten an das Studio laufen vorerst über das Kontaktformular der G.A.W.Group."
+  "write_text": "Erzählen Sie uns, woran Sie arbeiten. Ihre Nachricht geht direkt an das Studio.",
+  "topic": "Thema",
+  "other": "Anderes",
+  "message": "Nachricht",
+  "check": "Sicherheitsprüfung",
+  "send": "Senden",
+  "privacy_note": "Wir verwenden Ihre E-Mail-Adresse und Ihre Nachricht nur, um Ihnen zu antworten. Auf dieser Website wird nichts gespeichert.",
+  "thank_you": "Danke.",
+  "reply": "Wir antworten Ihnen per E-Mail.",
+  "invalid": "Bitte prüfen Sie Ihre Angaben: Wir brauchen eine gültige E-Mail-Adresse und eine Nachricht.",
+  "verification": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+  "rate": "Zu viele Nachrichten in kurzer Zeit. Bitte warten Sie eine Minute und versuchen Sie es dann erneut.",
+  "failed": "Ihre Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
 }

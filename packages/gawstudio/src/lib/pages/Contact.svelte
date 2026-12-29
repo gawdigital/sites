@@ -1,18 +1,26 @@
 <script lang="ts">
-  import { GROUP } from '@gaw/company/brands.ts';
   import { COMPANY } from '@gaw/company/company.ts';
+  import type { FormState } from '@gaw/contact/states.ts';
+  import { localeOf } from '@gaw/i18n/locale.ts';
+  import { page } from '$app/state';
 
   import sale from '#lib/art/sale.webp';
   import Card from '#lib/Card.svelte';
+  import ContactForm from '#lib/ContactForm.svelte';
   import MapCard from '#lib/MapCard.svelte';
   import Shell from '#lib/Shell.svelte';
+  import { FORM_STYLES } from '#lib/site.ts';
   import { get } from '#lib/translations/index.ts';
 
+  /** The form's outcome, on the page the endpoint sends a visitor without JavaScript to. */
+  let { state }: { state?: FormState } = $props();
+
   const { t } = get();
-  const external = $derived(t('common.opens_in_a_new_tab'));
 </script>
 
-<Shell name="contact" title={t('contact.page_title')} claim={t('contact.claim')}>
+<svelte:head>{@html FORM_STYLES}</svelte:head>
+
+<Shell name="contact" noindex={state !== undefined} title={t('contact.page_title')} claim={t('contact.claim')}>
   {#snippet left()}
     <MapCard order={1} />
     <Card image={sale} square order={3}>
@@ -22,11 +30,6 @@
     </Card>
   {/snippet}
   {#snippet right()}
-    <!-- The studio's own form comes later (issue #29); the group's form has a topic for the studio. -->
-    <Card order={2}>
-      <h2>{t('contact.write')}</h2>
-      <p>{t('contact.write_text')}</p>
-      <a class="btn" href="{GROUP.url}/contact?topic=studio" target="_blank" rel="noopener">{t('common.lets_start')}<span class="sr"> {external}</span></a>
-    </Card>
+    <div class="place" style="--o:2"><ContactForm locale={localeOf(page.url.pathname)} {state} /></div>
   {/snippet}
 </Shell>

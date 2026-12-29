@@ -26,6 +26,7 @@
     title,
     claim,
     tabs,
+    noindex = false,
     left,
     right,
   }: {
@@ -35,6 +36,8 @@
     claim: string;
     /** A service's two pages under its claim: Info, and the way to book or order it. */
     tabs?: { info: PageName; action: PageName; label: string };
+    /** A form's result page: never for a search engine. */
+    noindex?: boolean;
     left: Snippet;
     right: Snippet;
   } = $props();
@@ -72,7 +75,7 @@
   <!-- After the styles, before the page: the desktop design scaled to the window. -->
   {@html inline(FIT_HEAD)}
   {@html SPECULATION}
-  {#if LAUNCHED && name !== 'error' && !admin}<Alternates origin={ORIGIN} route={meta.route} {locale} />{:else}<meta name="robots" content="noindex" />{/if}
+  {#if LAUNCHED && name !== 'error' && !admin && !noindex}<Alternates origin={ORIGIN} route={meta.route} {locale} />{:else}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
 <div class="frame">
