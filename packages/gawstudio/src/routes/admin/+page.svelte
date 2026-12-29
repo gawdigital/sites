@@ -24,6 +24,8 @@
   const errors = $derived(typed?.errors ?? {});
   const money = (amount: number, currency: string) => new Intl.NumberFormat(i18n.locale, { style: 'currency', currency }).format(amount / 100);
   const number = (n: number) => new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 3 }).format(n);
+  /** Every service has its words (`page.test.ts` checks it), but its id comes as a plain string. */
+  const serviceName = (id: string) => t(`admin.service_${id}` as Extract<Parameters<typeof t>[0], `admin.service_${string}`>);
   const field = $derived((name: string) => ({ name, value: values[name] ?? '', status: empty, error: errors[name] ? `err-${name}` : undefined }));
 </script>
 
@@ -49,7 +51,7 @@
             {#if technician.prices.length}
               <dl>
                 {#each technician.prices as price (price.service)}
-                  <dt>{price.service}</dt>
+                  <dt>{serviceName(price.service)}</dt>
                   <dd>{#each price.amounts as { amount, currency } (currency)}<span>{money(amount, currency)}</span>{/each}</dd>
                 {/each}
               </dl>
@@ -85,7 +87,7 @@
           {#if editing && !data.technicians.find((technician) => technician.id === editing.id)?.active}<p>{t('admin.edit_off')}</p>{/if}
           {#if typed}<p class="note bad" role="alert">{t(typed.reason === 'conflict' ? 'admin.conflict' : 'admin.invalid')}</p>{/if}
           {#if editing}
-            <input type="hidden" name="revision" value={editing.revision} />
+            <input type="hidden" name="revision" value={typed?.revision ?? editing.revision} />
           {:else}
             <div><Field label={t('admin.id')} {...field('id')} maxlength={32} />{@render wrong('id')}</div>
             <p class="help">{t('admin.id_help')}</p>
@@ -95,14 +97,15 @@
             <div><Field label={t('admin.capacity')} {...field('capacity')} inputmode="decimal" />{@render wrong('capacity')}</div>
             <div><Field label={t('admin.position')} {...field('position')} inputmode="numeric" />{@render wrong('position')}</div>
           </div>
-          <p class="help">{t('admin.capacity_help')}</p>
+          <p class="help">{t('admin.capacity_help', { mastering: number(data.masteringLoad) })}</p>
           <h2>{t('admin.prices')}</h2>
           <p class="help">{t('admin.prices_help')}</p>
-          {#each data.services as service (service.name)}
-            <h3>{service.name}</h3>
+          {#each data.services as service (service.id)}
+            {@const name = serviceName(service.id)}
+            <h3>{name}</h3>
             <div class="frow">
               {#each service.fields as price (price.field)}
-                <div><Field label="{price.currency} · {service.name}" {...field(price.field)} required={false} inputmode="decimal" />{@render wrong(price.field)}</div>
+                <div><Field label="{price.currency} · {name}" {...field(price.field)} required={false} inputmode="decimal" />{@render wrong(price.field)}</div>
               {/each}
             </div>
           {/each}

@@ -23,5 +23,6 @@
 .cform .ferr{margin:8px 0 0;font-size:15px;line-height:1.4;font-weight:700;color:var(--text)}
 .cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}
 .fg .fbox.err:not(:focus-within){--edge:var(--fbad)}
+.fg .fbox.req.err .dot{background:var(--fbad)}
 .cform .frow>div{min-width:0}
 .cform .back{align-self:center;font-size:16px}

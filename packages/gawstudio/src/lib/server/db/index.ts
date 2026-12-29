@@ -16,6 +16,6 @@ export { InvoiceRepository } from './invoices.ts';
 export { BookingRepository } from './booking.ts';
 export type { LoadedBooking } from './booking.ts';
 export { UploadRepository } from './uploads.ts';
-export { CatalogueRepository, detailProblems, NAME_LENGTH, TECHNICIAN_ID } from './catalogue.ts';
+export { CatalogueRepository, detailProblems, MAX_POSITION, NAME_LENGTH, TECHNICIAN_ID } from './catalogue.ts';
 export type { AddResult, PriceEntry, SwitchResult, TechnicianDetails, TechnicianProblem, TechnicianRecord, UpdateResult } from './catalogue.ts';
 export { D1CheckoutStore } from './checkout-store.ts';

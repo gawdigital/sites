@@ -7,6 +7,7 @@ import type { Signer } from '../auth/testing.ts';
 import { CatalogueRepository } from '../db/index.ts';
 import { memoryD1 } from '../db/testing.ts';
 import type { MemoryD1 } from '../db/testing.ts';
+import { STUDIO_RULES } from '../orders/index.ts';
 import en from '../../translations/admin/en.json';
 import type { AdminData, AdminFailure } from './page.ts';
 
@@ -124,11 +125,18 @@ describe('the page', () => {
   test('lists everyone, the switched-off ones too, in human units', async () => {
     await catalogue.setActive('risto', 0, false);
     const data = await load();
-    expect(data.technicians[2]).toEqual({ id: 'risto', name: 'Risto', active: false, revision: 1, capacity: 6, prices: [{ service: 'Mastering', amounts: [{ currency: 'EUR', amount: 18_000 }] }] });
+    expect(data.technicians[2]).toEqual({ id: 'risto', name: 'Risto', active: false, revision: 1, capacity: 6, prices: [{ service: 'mastering', amounts: [{ currency: 'EUR', amount: 18_000 }] }] });
     expect(data.editing).toBeUndefined();
     // The next one goes to the end of the list.
     expect(data.values).toEqual({ position: '4' });
-    expect(data.services.map((s) => s.name)).toEqual(['Mix', 'Mix with Preprocess', 'Mastering', 'AI Mix', 'AI Mastering']);
+    expect(data.services.map((s) => s.id)).toEqual(['mix', 'mix-preprocess', 'mastering', 'ai-mix', 'ai-mastering']);
+    // What the capacity's help says a mastering counts as is the rule the queue goes by.
+    expect(data.masteringLoad).toBe(STUDIO_RULES.services.find((s) => s.id === 'mastering')!.load / 1000);
+  });
+
+  test('never suggests a place the form would refuse', async () => {
+    await thrown(act('add', { ...DANA, position: '9999' }));
+    expect((await load()).values).toEqual({ position: '9999' });
   });
 
   test('opens the form of the one named, with what is stored', async () => {
@@ -194,6 +202,18 @@ describe('the actions', () => {
     expect((await catalogue.technicians())[0]).toMatchObject({ name: 'Second', revision: 2 });
   });
 
+  test('a refused form keeps the revision it was made from, so correcting it overwrites nobody', async () => {
+    const typo = { ...LIBOR, capacity: '6x' };
+    await thrown(act('save', { ...LIBOR, name: 'First' }, '/admin?edit=libor&/save'));
+    const invalid = await refused(act('save', typo, '/admin?edit=libor&/save'));
+    expect(invalid.data).toMatchObject({ reason: 'invalid', revision: 0 });
+    const corrected = await refused(act('save', { ...typo, capacity: '6', revision: `${invalid.data.revision}` }, '/admin?edit=libor&/save'));
+    expect([corrected.status, corrected.data.reason]).toEqual([409, 'conflict']);
+    // Told now: the next save goes by what is stored, which the page has.
+    expect(corrected.data.revision).toBeUndefined();
+    expect((await catalogue.technicians())[0]).toMatchObject({ name: 'First', revision: 1 });
+  });
+
   test('without a readable revision write nothing', async () => {
     for (const revision of ['', '-1', '0.0', 'x']) expect((await refused(act('save', { ...LIBOR, name: 'Eve', revision }, '/admin?edit=libor&/save'))).status).toBe(409);
     expect((await catalogue.technicians())[0]).toMatchObject({ name: 'Libor', revision: 0 });
@@ -222,5 +242,5 @@ test('every error and every outcome has its words', async () => {
     { field: 'position', code: 'number' } as const,
     ...(['number', 'unknown', 'twice', 'needs-mix'] as const).map((code) => ({ ...price, code })),
   ].flatMap((problem) => Object.values(errorsOf([problem])));
-  for (const name of [...codes.map((code) => `error_${code}`), 'done_added', 'done_saved', 'done_on', 'done_off']) expect(Object.keys(en)).toContain(name);
+  for (const name of [...codes.map((code) => `error_${code}`), 'done_added', 'done_saved', 'done_on', 'done_off', ...STUDIO_RULES.services.map(({ id }) => `service_${id}`)]) expect(Object.keys(en)).toContain(name);
 });

@@ -56,7 +56,7 @@ export const TECHNICIAN_ID = /^(?=.{1,32}$)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 // Far above anything real, and low enough that no sum of an order leaves the safe integers.
 const MAX_AMOUNT = 100_000_000;
 const MAX_CAPACITY = 1_000_000;
-const MAX_POSITION = 9999;
+export const MAX_POSITION = 9999;
 
 const between = (n: unknown, min: number, max: number): boolean => typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max;
 
