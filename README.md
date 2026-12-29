@@ -149,8 +149,8 @@ Both need the repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit rights) an
 
 The recording studio's site, planned in issue #29. So far it is the five pages of the design (home, recording, mix,
 mastering, contact) and each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) in English,
-German and Czech: no client framework, and no script but the small inline ones the other sites have and the fields'
-indicator. All are prerendered but the two order pages, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
+German and Czech: no client framework, and no script but the small inline ones the other sites have, the
+fields' indicator and the sound sample's player. All are prerendered but the two order pages, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
 
 - **Design**: the other sites' frame, header, footer, phone menu, type sizes, buttons and spacing come from
   `common/ui`, so they are changed there for all three. `src/lib/styles/site.css` over it holds only what is the
@@ -169,9 +169,13 @@ indicator. All are prerendered but the two order pages, which the Worker renders
   that locally either.
 - **Local database**: in `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`
   once, and after every new migration; until then the order pages answer 503 in `dev` and `serve`.
-- **Not wired yet**: the booking and order forms are only drawn (their button is disabled and a note leads to the
-  contact page); the offer's card leads to the contact page, whose "Write to us" card opens gawgroup.cz's contact
-  form with the studio's topic; the cart and the sound sample's player are only drawn.
+- **Sound samples**: `/recording`, `/mix` and `/mastering` each play one sample in two versions, before and after, and
+  a switch between them (`src/lib/Player.svelte`, `src/lib/scripts/player.js`). Both files are fetched on the first
+  press of play, decoded whole and started together, so a switch keeps the place in the song. The six files in
+  `src/lib/audio` are **placeholders**, a tune synthesised by `scripts/samples.ts`; owner step 6 replaces them.
+- **Not wired yet**: the booking and order forms are only drawn (their button is disabled); the offer's card leads
+  to the contact page, whose "Write to us" card opens gawgroup.cz's contact form with the studio's topic; the cart
+  is only drawn.
 - **Not launched**: the Worker has no route (gawstudio.cz still serves the old site) and is not in the deploy
   workflow; every page carries `noindex` until `LAUNCHED` in `src/lib/site.ts` is turned on. CI gives every pull
   request an isolated preview; the Worker `gawstudio` itself is on workers.dev only.
@@ -195,6 +199,13 @@ indicator. All are prerendered but the two order pages, which the Worker renders
    the production bucket in the one, to the test bucket in the other. A changed base secret reaches new previews only:
    for a pull request that has one, `wrangler preview delete --name pr-<number>` and run its CI again. From the command
    line the base set is `wrangler preview base-config secret put <NAME>` (step 3's secrets belong in both).
+6. Before launch, replace the placeholder sound samples. Deliver **six WAV files, a before and an after for each of
+   recording, mix and mastering**, that the studio may publish. The two of a pair are exports of the same passage from
+   the same project, with the same start and end: the switch does not align them. About 15 to 60 seconds each, because
+   both are downloaded and held decoded in memory. Turn each into an MP3 with the same command,
+   `ffmpeg -i mix-before.wav -ar 44100 -ac 2 -c:a libmp3lame -b:a 192k -map_metadata -1 mix-before.mp3`, and put it over
+   the file of that name in `packages/gawstudio/src/lib/audio` (`recording-`, `mix-` and `mastering-`, each `before` and
+   `after`). `bun run test` fails when a pair's lengths or formats differ; that they start together is for the ear.
 
 ## gawgroup.cz
 
