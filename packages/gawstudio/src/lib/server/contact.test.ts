@@ -3,7 +3,9 @@ import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:t
 import { FORM_STATES } from '@gaw/contact/states.ts';
 import { LOCALES } from '@gaw/i18n/locale.ts';
 
-import { TOPICS, compose, readSubmission } from './contact.ts';
+import { TOPICS } from '#lib/topics.ts';
+
+import { compose, readSubmission } from './contact.ts';
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -154,9 +156,10 @@ describe('the configuration', () => {
     const TEST = '1x0000000000000000000000000000000AA';
     const config = Bun.JSONC.parse(await Bun.file(new URL('../../../wrangler.jsonc', import.meta.url)).text()) as {
       vars: object;
-      previews: { vars: object };
+      previews: { vars?: { TURNSTILE_SECRET_KEY?: string } };
     };
-    expect(config.previews.vars).toEqual({ TURNSTILE_SECRET_KEY: TEST });
+    // Any other value would be a real secret in the repository; none switches the previews' mail off.
+    expect([TEST, undefined]).toContain(config.previews.vars?.TURNSTILE_SECRET_KEY);
     expect(JSON.stringify({ ...config, previews: undefined })).not.toContain(TEST);
   });
 });
@@ -170,6 +173,7 @@ describe('the page', () => {
       for (const topic of Object.keys(TOPICS)) expect(topic === 'other' ? contact.other : common[topic]).toBeTruthy();
       expect(JSON.stringify(contact)).not.toMatch(/gawgroup|G\.A\.W\.Group/i);
     }
-    expect(await Bun.file(new URL('../pages/Contact.svelte', import.meta.url)).text()).not.toContain('GROUP');
+    for (const file of ['../pages/Contact.svelte', '../ContactForm.svelte'])
+      expect(await Bun.file(new URL(file, import.meta.url)).text()).not.toMatch(/GROUP\b|gawgroup/);
   });
 });

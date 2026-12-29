@@ -137,7 +137,7 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
   in its cap, so either they are deleted then or the customer can remove them.
 - Nothing says "the files are complete" yet, the step from `awaiting-files` to `in-queue` (classic) or `ai-draft`
   (AI). It must wait until no upload of the order is running.
-- No R2 or cron binding in `wrangler.jsonc`; of the secrets only those of Access and R2 are set; no mail
+- No R2 or cron binding in `wrangler.jsonc`; of the secrets only those of Access, R2 and the contact form's mail are set; no mail
   sender for the effects; no translations for the
   e-mail templates.
 - `deps.booking()` (settings, calendar busy time, technicians) has no implementation: nothing reads the

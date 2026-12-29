@@ -11,6 +11,7 @@
   import { FIELDS, SUBMIT, TURNSTILE, script } from '@gaw/ui/scripts.ts';
   import { PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY } from '$app/env/public';
 
+  import { TOPICS, type Topic } from './topics.ts';
   import { get } from './translations/index.ts';
 
   let { locale, state }: { locale: string; state?: FormState } = $props();
@@ -24,15 +25,15 @@
     failed: t('contact.failed'),
   });
   const empty = $derived(t('form.required_empty'));
-  const topics = $derived([
-    ...(['recording', 'mix', 'mastering'] as const).map((value) => ({ value, label: t(`common.${value}`) })),
-    { value: 'other', label: t('contact.other') },
-  ]);
+  const topics = $derived(
+    (Object.keys(TOPICS) as Topic[]).map((value) => ({ value, label: value === 'other' ? t('contact.other') : t(`common.${value}`) })),
+  );
 </script>
 
 <!-- The thanks' check mark is painted with one. -->
 {@html GRADIENTS}
-<FormCard sent={state === 'sent'} thanks={t('contact.thank_you')} reply={t('contact.reply')}><input type="hidden" name="locale" value={locale}><input type="hidden" name="source" value="contact">
+<!-- `plain`: a card without a picture, as the order forms' are. -->
+<FormCard class="plain" sent={state === 'sent'} thanks={t('contact.thank_you')} reply={t('contact.reply')}><input type="hidden" name="locale" value={locale}><input type="hidden" name="source" value="contact">
   <h2 class="big">{t('contact.write')}</h2>
   <p>{t('contact.write_text')}</p>
   <Field label={t('form.email')} name="email" type="email" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="name@example.com" status={empty} />

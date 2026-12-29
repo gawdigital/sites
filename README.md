@@ -196,7 +196,9 @@ fields' indicator and the sound sample's player. All are prerendered but the two
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
    the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
    `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several
-   destinations, because the Worker accepts a single AUD tag.
+   destinations, because the Worker accepts a single AUD tag. Until the launch a second application covers the whole of
+   the same hostnames; `/admin` stays with the first, the more specific one. The previews need the second for as long as
+   they can send mail (`previews.vars`), because nothing else keeps strangers from their contact form.
 3. Put the team's domain (`<team>.cloudflareaccess.com`) and the application's AUD tag into the Worker's secrets
    `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, in `packages/gawstudio`: `bunx --bun wrangler secret put <NAME>`.
 4. Before launch, decide on the production database: deployments and previews are bound to the same one
@@ -218,7 +220,9 @@ fields' indicator and the sound sample's player. All are prerendered but the two
 7. For the contact form in production, create a Turnstile widget for the hostname gawstudio.cz alone. Put its public site
    key in place of the test key, the default of `PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY` in `packages/gawstudio/src/env.ts`,
    and its secret in the Worker's production secret `TURNSTILE_SECRET_KEY`. The widget runs on gawstudio.cz only, so
-   from then on the form works neither on workers.dev nor in a preview.
+   from then on the form works neither on workers.dev nor in a preview. Remove `previews.vars` from `wrangler.jsonc` with
+   it: the test secret there would go on accepting posts made without the page. Do not put `TURNSTILE_SECRET_KEY` into
+   Previews Base.
 8. `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_TO` are in both sets of secrets, each with its own recipient. For
    the `send_email` fallback, enable Email Routing on the sender's domain and verify the `MAIL_TO` address as a
    destination.
