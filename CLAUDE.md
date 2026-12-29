@@ -10,7 +10,8 @@ themes and form spec, `common/i18n` the locale routing and `hreflang` helper, `c
 
 `bun install` · `bun run dev` · `bun run build` · `bun run check` · `bun run test` · `bunx --bun wrangler …` (from
 the site's package). Bun only: no npm, pnpm or yarn files, no `package-lock.json`. Tools run with `bun --bun`
-so Bun, not Node, executes them; `serve` (`wrangler dev`) alone needs Node, since it cannot run under Bun.
+so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it cannot run under Bun, and so does
+`wrangler preview` (gawstudio's previews, in CI).
 
 ## Rules
 
@@ -18,9 +19,11 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) alone needs Node, sinc
   `name@example.com` are fine.
 - **Secrets live only in Cloudflare**, on each site's Worker (`wrangler secret put`, or `wrangler versions secret put`
   while the latest version is an undeployed preview; `.dev.vars` locally, never committed): `TURNSTILE_SECRET_KEY`,
-  `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`; gawstudio also has `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`.
+  `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`; gawstudio also has `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`,
+  `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and its previews their own set of them.
 - Each site's Turnstile widget lists its production domain only, so previews cannot send mail (they carry the
-  production secrets; gawstudio's do not, theirs are the Worker's "Previews Base" set). Do not add `workers.dev` or other test hostnames to a widget.
+  production secrets; gawstudio's do not, theirs are the Worker's "Previews Base" set). Do not add `workers.dev` or
+  other test hostnames to a widget.
 - Every change goes through a pull request; CI checks, tests and builds it and uploads a preview. `main` deploys
   both sites.
 - Commit message prefix = the area: `gawdigital:`, `gawgroup:`, `gawstudio:`, `common:`, `ci:`, `docs:`.

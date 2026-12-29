@@ -21,9 +21,9 @@
     }
   ],
   "observability": { "enabled": true },
-  // What a pull request's preview runs with (`wrangler preview`, in CI). It inherits none of the bindings above and
-  // none of the production secrets: its own are the "Previews Base" ones in the dashboard, so a preview never holds
-  // a key to the production storage. The database is the same one until the launch gives production its own.
+  // What a pull request's preview runs with (`wrangler preview`, in CI). It inherits no binding
+  // above but the assets, and none of the production secrets: its own are the "Previews Base" ones in the dashboard,
+  // so a preview never holds a key to the production storage. The database is the same one until the launch gives production its own.
   "previews": {
     "d1_databases": [
       {

@@ -173,9 +173,8 @@ indicator. All are prerendered but the two order pages, which the Worker renders
   contact page); the offer's card leads to the contact page, whose "Write to us" card opens gawgroup.cz's contact
   form with the studio's topic; the cart, the account and the sound sample's player are only drawn.
 - **Not launched**: the Worker has no route (gawstudio.cz still serves the old site) and is not in the deploy
-  workflow; every page carries `noindex` until `LAUNCHED` in `src/lib/site.ts` is turned on. CI uploads a preview
-  version once the Worker `gawstudio` exists (an owner step: one `bun run deploy` in `packages/gawstudio`, which
-  publishes it on workers.dev only).
+  workflow; every page carries `noindex` until `LAUNCHED` in `src/lib/site.ts` is turned on. CI gives every pull
+  request an isolated preview; the Worker `gawstudio` itself is on workers.dev only.
 
 ### Owner steps (gawstudio.cz)
 
@@ -193,7 +192,9 @@ indicator. All are prerendered but the two order pages, which the Worker renders
 5. The Worker has two sets of secrets, chosen by the switch above the list in Settings → Variables and secrets:
    **Production** for the deployed site and **Previews Base** for the pull requests' previews, which inherit nothing
    from the first. The names are the same in both. `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` differ: a key to
-   the production bucket in the one, to the test bucket in the other. A changed base secret reaches new previews only.
+   the production bucket in the one, to the test bucket in the other. A changed base secret reaches new previews only:
+   for a pull request that has one, `wrangler preview delete --name pr-<number>` and run its CI again. From the command
+   line the base set is `wrangler preview base-config secret put <NAME>` (step 3's secrets belong in both).
 
 ## gawgroup.cz
 
