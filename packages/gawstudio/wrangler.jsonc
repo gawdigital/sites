@@ -32,12 +32,16 @@
   ],
   // The fallback when SMTP fails. Sending needs Email Routing on the sender's domain and a verified destination
   // (owner step); the addresses come from the SMTP_USER and MAIL_TO secrets, never from this file. The previews
-  // have no such binding: a test build sends no mail.
+  // have no such binding: they send over SMTP or not at all.
   "send_email": [{ "name": "SEND_EMAIL" }],
   // What a pull request's preview runs with (`wrangler preview`, in CI). It inherits no binding above but the assets,
   // and none of the production secrets: its own are the "Previews Base" ones in the dashboard, so a preview never
   // holds a key to the production storage. The database is the same one until the launch gives production its own.
   "previews": {
+    // Not a secret: Turnstile's documented test key (developers.cloudflare.com/turnstile/troubleshooting/testing), the
+    // pair of the test site key in `src/env.ts`. It lets everybody through, so that the contact form can be tried in a
+    // preview; only Cloudflare Access in front of the previews keeps strangers out. Never in production's `vars`.
+    "vars": { "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA" },
     "ratelimits": [
       {
         "name": "CONTACT_LIMITER",

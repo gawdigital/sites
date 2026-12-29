@@ -23,8 +23,9 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
   `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`; gawstudio also has `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`,
   `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and its previews their own set of them.
 - Each site's Turnstile widget lists its production domain only, so previews cannot send mail (they carry the
-  production secrets; gawstudio's do not, theirs are the Worker's "Previews Base" set). Do not add `workers.dev` or
-  other test hostnames to a widget.
+  production secrets). gawstudio's previews are the exception until the form has been tried: they have secrets and a
+  recipient of their own ("Previews Base"), Turnstile's public test key, and Cloudflare Access in front. Do not add
+  `workers.dev` or other test hostnames to a widget.
 - Every change goes through a pull request; CI checks, tests and builds it and uploads a preview. `main` deploys
   both sites.
 - Commit message prefix = the area: `gawdigital:`, `gawgroup:`, `gawstudio:`, `common:`, `ci:`, `docs:`.

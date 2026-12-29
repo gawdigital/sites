@@ -149,6 +149,18 @@ describe('POST /api/contact', () => {
   });
 });
 
+describe('the configuration', () => {
+  test('Turnstile’s test key, which lets everybody through, is the previews’ alone', async () => {
+    const TEST = '1x0000000000000000000000000000000AA';
+    const config = Bun.JSONC.parse(await Bun.file(new URL('../../../wrangler.jsonc', import.meta.url)).text()) as {
+      vars: object;
+      previews: { vars: object };
+    };
+    expect(config.previews.vars).toEqual({ TURNSTILE_SECRET_KEY: TEST });
+    expect(JSON.stringify({ ...config, previews: undefined })).not.toContain(TEST);
+  });
+});
+
 describe('the page', () => {
   test('has its words for every outcome and topic, and sends nobody to the group’s form', async () => {
     for (const locale of LOCALES) {
