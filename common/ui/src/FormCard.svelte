@@ -11,6 +11,7 @@
     sent = false,
     thanks,
     reply,
+    class: className,
     children,
   }: {
     action?: string;
@@ -18,11 +19,13 @@
     /** The sent state's heading and the line under it. */
     thanks: string;
     reply: string;
+    /** A site's own class for the card. */
+    class?: string;
     /** The form's hidden inputs, fields and `FormEnd`. */
     children: Snippet;
   } = $props();
 </script>
 
-<section class="contact"><article class={['card formc fg', sent && 'is-sent']} id="contact"><div class="scene"></div>
+<section class="contact"><article class={['card formc fg', className, sent && 'is-sent']} id="contact"><div class="scene"></div>
   <form class="cform" method="post" {action}>{@render children()}</form>
   <div class="sent" role="status">{@html CHECK}<h2>{thanks}</h2><p>{reply}</p></div></article></section>

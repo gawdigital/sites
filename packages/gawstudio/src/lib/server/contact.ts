@@ -3,10 +3,7 @@
 import { field, has, readSender, type Mail, type Sender } from '@gaw/contact/form.ts';
 import { pathOf } from '@gaw/i18n/locale.ts';
 
-/** The topics, as the subject names them: a service, or anything else. */
-export const TOPICS = { recording: 'Recording', mix: 'Mix', mastering: 'Mastering', other: 'Other' } as const;
-
-export type Topic = keyof typeof TOPICS;
+import { TOPICS, type Topic } from '#lib/topics.ts';
 
 /** The page that holds the form. */
 export const SOURCES = ['contact'] as const;
