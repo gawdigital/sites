@@ -1,6 +1,6 @@
 // File transfer for orders through Cloudflare R2 (issue #29): presigned multipart uploads and downloads, upload
 // planning, the pasted-link fallback and retention. Groundwork: no routes, no database, no UI.
-export { DEFAULT_FILE_SETTINGS, GiB, KiB, MiB, TiB, type FileSettings } from './settings.ts';
+export { DEFAULT_FILE_SETTINGS, PREVIEW_FILE_SETTINGS, GiB, KiB, MiB, TiB, type FileSettings } from './settings.ts';
 export { cleanOriginalName, contentDisposition, extensionOf, sanitiseFileName, MAX_KEY_NAME, MAX_ORIGINAL_NAME } from './names.ts';
 export {
   MAX_PARTS,

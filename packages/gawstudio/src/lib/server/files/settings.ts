@@ -17,6 +17,8 @@ export interface FileSettings {
   maxFileBytes: number;
   /** The cap on everything one order holds, sources and results together. */
   maxOrderBytes: number;
+  /** The cap on everything the bucket holds, all orders together: what keeps a test bucket in R2's free 10 GB. */
+  maxStoredBytes?: number;
   /** The preferred size of a multipart part; `planParts` raises it when a file would need over 10,000 parts. */
   partBytes: number;
   /** How long a presigned URL for one part stays valid, in seconds. */
@@ -48,4 +50,12 @@ export const DEFAULT_FILE_SETTINGS: FileSettings = {
   reminderHour: 9,
   timeZone: 'Europe/Prague',
   linkHosts: ['wetransfer.com', 'we.tl', 'drive.google.com', 'docs.google.com', 'dropbox.com'],
+};
+
+/** For a preview and its own bucket, so that trying things out never costs anything. */
+export const PREVIEW_FILE_SETTINGS: FileSettings = {
+  ...DEFAULT_FILE_SETTINGS,
+  maxFileBytes: 500 * MiB,
+  maxOrderBytes: 1 * GiB,
+  maxStoredBytes: 5 * GiB,
 };

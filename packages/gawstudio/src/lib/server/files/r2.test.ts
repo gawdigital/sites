@@ -82,7 +82,7 @@ describe('the endpoint', () => {
 
 describe('presigned URLs', () => {
   test('a part upload is a PUT to the S3 domain, path-style, with the part and the upload in the query', async () => {
-    const link = await presignUploadPart(config, { key, uploadId: 'up+load/id=', partNumber: 7, expiresIn: 3600, now });
+    const link = await presignUploadPart(config, { key, uploadId: 'up+load/id=', partNumber: 7, size: 1024, expiresIn: 3600, now });
     const url = new URL(link);
     expect(url.origin).toBe(`https://${HOST}`);
     expect(url.pathname).toBe(PATH);
@@ -93,20 +93,28 @@ describe('presigned URLs', () => {
       'X-Amz-Credential': 'TESTACCESSKEYID/20261124/auto/s3/aws4_request',
       'X-Amz-Date': '20261124T102030Z',
       'X-Amz-Expires': '3600',
-      'X-Amz-SignedHeaders': 'host',
+      'X-Amz-SignedHeaders': 'content-length;host',
       'X-Amz-Signature': expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(link).toContain('uploadId=up%2Bload%2Fid%3D');
     expect(link).not.toContain(config.secretAccessKey);
 
-    // The signature is the one a verifier computes from the URL: method PUT, unsigned payload, host only.
+    // The signature is the one a verifier computes from the URL: method PUT, unsigned payload, the host and the length.
     const query = [...url.searchParams.entries()].filter(([k]) => k !== 'X-Amz-Signature');
-    const canonical = canonicalRequest({ method: 'PUT', host: HOST, path: PATH, query }, 'UNSIGNED-PAYLOAD');
+    const canonical = canonicalRequest({ method: 'PUT', host: HOST, path: PATH, query, headers: { 'content-length': '1024' } }, 'UNSIGNED-PAYLOAD');
     expect(url.searchParams.get('X-Amz-Signature')).toBe(await signature(await stringToSign(canonical, ctx), ctx));
   });
 
+  // A paid order could otherwise store any amount: the caps are checked on the size the browser names.
+  test('a part URL is bound to the length that was checked', async () => {
+    const part = { key, uploadId: 'u', partNumber: 1, size: 1024, expiresIn: 60, now };
+    const signed = (link: string) => new URL(link).searchParams.get('X-Amz-Signature');
+    expect(signed(await presignUploadPart(config, { ...part, size: 1025 }))).not.toBe(signed(await presignUploadPart(config, part)));
+    for (const size of [0, -1, 1.5, Number.NaN]) await expect(presignUploadPart(config, { ...part, size })).rejects.toThrow(RangeError);
+  });
+
   test('the same input gives the same URL; another part, another signature', async () => {
-    const part = { key, uploadId: 'u', partNumber: 1, expiresIn: 60, now };
+    const part = { key, uploadId: 'u', partNumber: 1, size: 1024, expiresIn: 60, now };
     expect(await presignUploadPart(config, part)).toBe(await presignUploadPart(config, part));
     expect(await presignUploadPart(config, { ...part, partNumber: 2 })).not.toBe(await presignUploadPart(config, part));
   });
@@ -132,7 +140,7 @@ describe('presigned URLs', () => {
   });
 
   test('the expiry is 1 second to 7 days, in whole seconds', async () => {
-    const part = { key, uploadId: 'u', partNumber: 1, now };
+    const part = { key, uploadId: 'u', partNumber: 1, size: 1024, now };
     expect(MAX_PRESIGN_SECONDS).toBe(604_800);
     for (const expiresIn of [1, 604_800]) expect(await presignUploadPart(config, { ...part, expiresIn })).toContain(`X-Amz-Expires=${expiresIn}&`);
     for (const expiresIn of [0, -5, 1.5, 604_801, Number.NaN]) {
@@ -142,7 +150,7 @@ describe('presigned URLs', () => {
   });
 
   test('a part number is 1 to 10,000, and a key is relative', async () => {
-    const part = { key, uploadId: 'u', expiresIn: 60, now };
+    const part = { key, uploadId: 'u', size: 1024, expiresIn: 60, now };
     for (const partNumber of [1, 10_000]) expect(await presignUploadPart(config, { ...part, partNumber })).toContain(`partNumber=${partNumber}&`);
     for (const partNumber of [0, 10_001, 1.5]) await expect(presignUploadPart(config, { ...part, partNumber })).rejects.toThrow(RangeError);
     for (const bad of ['', '/orders/x']) await expect(presignDownload(config, { key: bad, expiresIn: 60, now })).rejects.toThrow(RangeError);

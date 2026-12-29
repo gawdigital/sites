@@ -129,6 +129,9 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
   catalogue. The order forms stay disabled, and nothing calls the checkout, booking, payments, files or sign-in.
 - The order pages show net EUR prices for the chosen number of songs; the quantity discount and VAT that `quote`
   applies are not shown yet.
+- The upload route must ask `acceptsSources` (only a paid order takes files) and `validateUpload` before every start,
+  sign each part with its planned length, and use `PREVIEW_FILE_SETTINGS` on a preview. In the AI flow the draft
+  must wait for the files, which now come after the payment: `order-paid` alone cannot start it.
 - No R2 or cron binding in `wrangler.jsonc`; no secrets set; no mail sender for the effects; no translations for the
   e-mail templates.
 - `deps.booking()` (settings, calendar busy time, technicians) has no implementation: nothing reads the
@@ -213,8 +216,9 @@ credentials never go into the repository.
    needs them is uploaded: without migration 0003 the order pages answer 503. Migrations are append-only: add
    `0004_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
-2. **R2.** Create the bucket (in the `eu` jurisdiction if wanted; it cannot be changed later) and an R2 API token
-   for it. Set CORS on the bucket: the site's origin, methods `PUT` and `GET`, and `ETag` among the exposed
+2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`
+   jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's
+   Production and Previews Base sets. Set CORS on the bucket: the site's origin, methods `PUT` and `GET`, and `ETag` among the exposed
    headers (the browser needs each part's ETag). Add the two lifecycle rules described in
    `files/retention.ts` as a backstop.
 3. **Secrets**, with `wrangler secret put` on the gawstudio Worker (`.dev.vars` locally, never committed). The

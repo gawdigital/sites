@@ -17,7 +17,7 @@ import {
   validateUpload,
   type FileRef,
 } from './plan.ts';
-import { DEFAULT_FILE_SETTINGS, GiB, MiB, TiB } from './settings.ts';
+import { DEFAULT_FILE_SETTINGS, GiB, MiB, PREVIEW_FILE_SETTINGS, TiB } from './settings.ts';
 
 const settings = DEFAULT_FILE_SETTINGS;
 const ref: FileRef = { orderId: 'ord_1', kind: 'sources', trackId: 'trk-2', fileId: 'f3' };
@@ -150,6 +150,16 @@ describe('validation', () => {
     expect(validateUpload({ ...file, size: settings.maxFileBytes + 1 }, settings)).toEqual({ ok: false, reason: 'file-too-large' });
     expect(validateUpload(file, settings, settings.maxOrderBytes - file.size)).toEqual({ ok: true });
     expect(validateUpload(file, settings, settings.maxOrderBytes - file.size + 1)).toEqual({ ok: false, reason: 'order-too-large' });
+  });
+
+  test('the preview has a cap on everything stored, all orders together', () => {
+    const { maxStoredBytes } = PREVIEW_FILE_SETTINGS;
+    const small = { ...file, size: 1024 };
+    expect(validateUpload(small, PREVIEW_FILE_SETTINGS, 0, maxStoredBytes! - 1024)).toEqual({ ok: true });
+    expect(validateUpload(small, PREVIEW_FILE_SETTINGS, 0, maxStoredBytes! - 1023)).toEqual({ ok: false, reason: 'storage-full' });
+    // Below the 10 GB R2 stores for free; production has no such cap.
+    expect(maxStoredBytes).toBeLessThan(10e9);
+    expect(validateUpload(small, settings, 0, Number.MAX_SAFE_INTEGER - 2048)).toEqual({ ok: true });
   });
 
   test('no setting lifts a file above what R2 can hold', () => {

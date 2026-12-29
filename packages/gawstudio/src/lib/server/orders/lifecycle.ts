@@ -4,7 +4,7 @@
 //
 // Three flows share the states:
 // - `classic`  draft → awaiting-payment → paid → awaiting-files → in-queue → in-progress → delivered → closed
-// - `ai`       draft (files uploaded) → awaiting-payment → paid → ai-draft → review → delivered → closed, where
+// - `ai`       draft → awaiting-payment → paid (files uploaded) → ai-draft → review → delivered → closed, where
 //              the technician's review may also re-run the draft (→ ai-draft), adjust it by hand (→ adjusting →
 //              delivered) or convert the order to the classic service (→ in-queue, the flow becoming `classic`)
 // - `recording` draft → awaiting-payment → paid → delivered → closed: a session is booked, nothing queues, and its
@@ -13,6 +13,7 @@
 // and `refunded` are final. An order still awaiting its payment can also go straight to `refunded`: the payment
 // arrived and could not be honoured (a recording slot lost while the customer paid), so the order is cancelled
 // with its money returned and never counts as `paid`.
+import { DEFAULT_FILE_SETTINGS } from '../files/settings.ts';
 import { addDays, pragueDate, startOfPragueDay } from './dates.ts';
 import type { CalendarDate } from './dates.ts';
 
@@ -88,7 +89,7 @@ export interface OrderSettings {
 }
 
 /**
- * Example settings; the 30 days of retention are the specification's, the hours are placeholders for the admin.
+ * Example settings; the retention is the file settings' own, the hours are placeholders for the admin.
  * The work states (in-queue, in-progress, adjusting) have no hours: their deadline is the expected delivery date.
  */
 export const EXAMPLE_SETTINGS: OrderSettings = {
@@ -97,7 +98,7 @@ export const EXAMPLE_SETTINGS: OrderSettings = {
     ai: { 'awaiting-payment': 72, paid: 1, 'ai-draft': 2, review: 48, delivered: 336 },
     recording: { 'awaiting-payment': 72, delivered: 336 },
   },
-  retentionDays: 30,
+  retentionDays: DEFAULT_FILE_SETTINGS.retentionDays,
 };
 
 const HOUR_MS = 3_600_000;
@@ -142,6 +143,14 @@ export function transition(order: Order, to: OrderState, at: Date): TransitionRe
       history: [...order.history, { state: to, at: since }],
     },
   };
+}
+
+/** From the payment until the work starts: nobody can use the studio's storage without having paid for an order. */
+const ACCEPTS_SOURCES: readonly OrderState[] = ['paid', 'awaiting-files', 'in-queue'];
+
+/** Whether the customer may upload source files to the order now. */
+export function acceptsSources(order: Pick<Order, 'state'>): boolean {
+  return ACCEPTS_SOURCES.includes(order.state);
 }
 
 /** The states whose deadline, without hours in the settings, is the expected delivery date. */

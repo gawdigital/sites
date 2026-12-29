@@ -149,21 +149,26 @@ export interface PresignUploadPart {
   key: string;
   uploadId: string;
   partNumber: number;
+  /** The part's exact length in bytes, from `partRange`: the URL takes no other. */
+  size: number;
   /** Seconds the URL stays valid, counted from `now`. */
   expiresIn: number;
   now: Date;
 }
 
 /**
- * A URL the browser can `PUT` one part's bytes to. Nothing but the host is signed, so the browser sends the body
- * and no special headers; R2 answers with the part's `ETag`, which completing the upload needs.
+ * A URL the browser can `PUT` one part's bytes to. The length is signed besides the host: without it, whoever holds
+ * the URL could send gigabytes in place of the part that was checked, past every cap. A browser sends the header by
+ * itself from the body's size; R2 refuses another length, and answers a good one with the part's `ETag`, which
+ * completing the upload needs.
  */
 export async function presignUploadPart(config: R2Config, part: PresignUploadPart): Promise<string> {
   checkExpiry(part.expiresIn);
   checkPartNumber(part.partNumber);
+  if (!Number.isSafeInteger(part.size) || part.size <= 0) throw new RangeError('A part has at least one byte');
   const request = objectRequest(config, 'PUT', part.key);
   const query = [['partNumber', String(part.partNumber)], ['uploadId', part.uploadId]] as const;
-  return presign({ ...request, query }, context(config, part.now), part.expiresIn);
+  return presign({ ...request, query, headers: { 'content-length': String(part.size) } }, context(config, part.now), part.expiresIn);
 }
 
 export interface PresignDownload {

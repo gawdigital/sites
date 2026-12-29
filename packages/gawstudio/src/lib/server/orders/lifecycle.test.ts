@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  acceptsSources,
   canTransition,
   createOrder,
   deadline,
@@ -225,6 +226,12 @@ describe('deadlines', () => {
     expect(overdueOrders(orders, EXAMPLE_SETTINGS, hours(1)).map((o) => o.id)).toEqual([]);
     expect(overdueOrders(orders, EXAMPLE_SETTINGS, hours(50)).map((o) => o.id)).toEqual(['draft', 'review']);
     expect(overdueOrders(orders, EXAMPLE_SETTINGS, hours(100)).map((o) => o.id)).toEqual(['draft', 'review', 'waiting']);
+  });
+});
+
+describe('uploading source files', () => {
+  test('opens with the payment and ends when the work starts', () => {
+    expect(ORDER_STATES.filter((state) => acceptsSources({ state }))).toEqual(['paid', 'awaiting-files', 'in-queue']);
   });
 });
 

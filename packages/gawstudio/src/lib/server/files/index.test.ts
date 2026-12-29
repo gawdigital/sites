@@ -26,7 +26,9 @@ test('an upload from start to deletion', async () => {
   const missing = files.missingParts(record, await store.listParts(key, uploadId));
   expect(missing).toEqual([2, 3]);
   const urls = await Promise.all(
-    missing.map((partNumber) => files.presignUploadPart(config, { key, uploadId, partNumber, expiresIn: settings.uploadUrlSeconds, now })),
+    missing.map((partNumber) =>
+      files.presignUploadPart(config, { key, uploadId, partNumber, size: files.partRange(record, partNumber).length, expiresIn: settings.uploadUrlSeconds, now }),
+    ),
   );
   expect(urls[0]).toStartWith('https://account.r2.cloudflarestorage.com/bucket/orders/o1/sources/t1/f1/Pisen.wav?X-Amz-Algorithm=');
   expect(urls[0]).toContain('&partNumber=2&uploadId=up1&X-Amz-Signature=');

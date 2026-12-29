@@ -54,7 +54,7 @@ export interface Candidate {
   type?: string;
 }
 
-export type Rejection = 'name' | 'empty' | 'extension' | 'type' | 'file-too-large' | 'order-too-large';
+export type Rejection = 'name' | 'empty' | 'extension' | 'type' | 'file-too-large' | 'order-too-large' | 'storage-full';
 export type Validation = { ok: true } | { ok: false; reason: Rejection };
 
 function typeAllowed(type: string, allowed: readonly string[]): boolean {
@@ -70,10 +70,10 @@ function typeAllowed(type: string, allowed: readonly string[]): boolean {
 
 /**
  * Whether a file may be uploaded to an order that already holds `orderBytes` (completed and running uploads,
- * sources and results together). The name is judged as it will be stored, not as it came, and `name` also covers
+ * sources and results together), in a bucket that already holds `storedBytes` of all orders. The name is judged as it will be stored, not as it came, and `name` also covers
  * one that is too long. The first failing rule is the reason.
  */
-export function validateUpload(file: Candidate, settings: FileSettings, orderBytes = 0): Validation {
+export function validateUpload(file: Candidate, settings: FileSettings, orderBytes = 0, storedBytes = 0): Validation {
   const no = (reason: Rejection): Validation => ({ ok: false, reason });
   const name = cleanOriginalName(file.name);
   if (!isStorableName(name)) return no('name');
@@ -82,6 +82,7 @@ export function validateUpload(file: Candidate, settings: FileSettings, orderByt
   if (!typeAllowed(file.type ?? '', settings.allowedMimeTypes)) return no('type');
   if (file.size > Math.min(settings.maxFileBytes, MAX_OBJECT_BYTES)) return no('file-too-large');
   if (orderBytes + file.size > settings.maxOrderBytes) return no('order-too-large');
+  if (settings.maxStoredBytes !== undefined && storedBytes + file.size > settings.maxStoredBytes) return no('storage-full');
   return { ok: true };
 }
 
@@ -211,7 +212,7 @@ export function advance(record: UploadRecord, event: UploadEvent, now: Date): Up
   }
 }
 
-/** The bytes an order counts against its cap: every upload that is completed or still running. */
+/** The bytes uploads count against a cap (one order's, or all of them): every upload that is completed or still running. */
 export function orderBytes(records: readonly Pick<UploadRecord, 'state' | 'size'>[]): number {
   return records.reduce((sum, r) => (r.state === 'aborted' ? sum : sum + r.size), 0);
 }
