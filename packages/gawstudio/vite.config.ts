@@ -23,4 +23,7 @@ export default defineConfig({
     // `dev:https` serves over HTTPS with a self-signed certificate (the browser asks once), for a phone on the network.
     ...(process.env.HTTPS ? [basicSsl()] : []),
   ],
+  // `vite dev` would bundle these into copies of their own, and the server would not know an `error()`, `redirect()`
+  // or `fail()` made by a copy: a refused `/admin` would be a 500.
+  environments: { ssr: { optimizeDeps: { exclude: ['@sveltejs/kit', 'sveltekit-i18n'] } } },
 });
