@@ -1,6 +1,9 @@
 // Accounts without passwords for G.A.W.Studio: sign-in by an e-mail link, with Google or with Apple; one account
-// per verified address; the session in an HttpOnly cookie. Groundwork only: no routes, no database, no mail.
+// per verified address; the session in an HttpOnly cookie. Of the accounts only groundwork: no routes, no mail.
+// In use is `access.ts`, the admin's check of its Cloudflare Access token, which shares their JSON Web Tokens.
 // Every `now` and every duration is in epoch milliseconds.
+export { ACCESS_HEADER, accessFailure } from './access.ts';
+export type { AccessCheck, AccessFailure, AccessSettings } from './access.ts';
 export { accountForOrder, deleteAccount, ensureAccount, signInWithProvider } from './accounts.ts';
 export type { DeletionPlan, Ensured, ProviderUser } from './accounts.ts';
 export {
