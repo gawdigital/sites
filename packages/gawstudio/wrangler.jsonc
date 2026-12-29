@@ -9,6 +9,17 @@
     "binding": "ASSETS",
     "directory": ".svelte-kit/cloudflare"
   },
+  // The orders' database. Every version of the Worker, a preview too, uses this one: there is no other until the
+  // launch. Locally (`vite dev`, `wrangler dev`) it is a file under `.wrangler`. Its schema is applied by hand
+  // (`wrangler d1 migrations apply`), before the version that needs it.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gawstudio-preview",
+      "database_id": "3032ae43-05f1-489e-a523-1e60c0fb2c4a",
+      "migrations_dir": "src/lib/server/db/migrations"
+    }
+  ],
   "observability": { "enabled": true },
   // No routes yet: gawstudio.cz still serves the old site, and this Worker takes the domain over at launch (issue
   // #29). Until then it is reachable on workers.dev only, and every page asks not to be indexed.
