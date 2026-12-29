@@ -39,8 +39,10 @@
   "error": {
     "kicker": "Fehler {{status}}",
     "title_404": "Nicht gefunden...",
+    "title_403": "Kein Zutritt...",
     "title": "Etwas ist schiefgelaufen...",
     "text_404": "Unter dieser Adresse gibt es keine Seite. Sie wurde vielleicht verschoben, oder der Link enthält einen Tippfehler.",
+    "text_403": "Diese Seite ist nur für das Studio. Melden Sie sich mit einem Konto an, das sie öffnen darf, oder fragen Sie, wer die Website betreut.",
     "text": "Die Seite konnte nicht angezeigt werden. Bitte versuchen Sie es gleich noch einmal.",
     "home": "Zur Startseite",
     "page_title": "Nicht gefunden · G.A.W.Studio",

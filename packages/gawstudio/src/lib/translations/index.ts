@@ -2,6 +2,8 @@ import type { Config } from 'sveltekit-i18n';
 import { defineI18n } from 'sveltekit-i18n/kit';
 
 import { LOCALES, localeOf } from '@gaw/i18n/locale.ts';
+
+import { ADMIN, isAdmin } from '../admin.ts';
 import cs from './cs.json';
 import de from './de.json';
 import en from './en.json';
@@ -18,6 +20,7 @@ export const NAMESPACES = [
   { namespace: 'mix', routes: [page('/mix(?:/order)?')] },
   { namespace: 'mastering', routes: [page('/mastering(?:/order)?')] },
   { namespace: 'contact', routes: [page('/contact')] },
+  { namespace: 'admin', routes: [ADMIN] },
 ];
 
 /** The shared strings (`common`, `chrome`, `error`) are base translations: every page has them. */
@@ -33,7 +36,10 @@ export const config = {
   })),
 } as const satisfies Config;
 
-/** The locale comes off the path, never off `Accept-Language`: an unprefixed path is English. */
+/**
+ * The locale comes off the path, never off `Accept-Language`: an unprefixed path is English. The admin alone, which
+ * has one address and no switch, is in the first of the browser's languages the site has, English without one.
+ */
 export const { handle, load, use, get } = defineI18n(config, {
-  preferredLocale: (event) => localeOf(event.url.pathname),
+  preferredLocale: (event) => (isAdmin(event.url.pathname) ? undefined : localeOf(event.url.pathname)),
 });

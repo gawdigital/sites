@@ -39,8 +39,10 @@
   "error": {
     "kicker": "Chyba {{status}}",
     "title_404": "Stránka nenalezena...",
+    "title_403": "Sem nemůžete...",
     "title": "Něco se pokazilo...",
     "text_404": "Na této adrese žádná stránka není. Možná se přesunula, nebo je v odkazu překlep.",
+    "text_403": "Tato stránka je jen pro studio. Přihlaste se účtem, který k ní má přístup, nebo se obraťte na správce webu.",
     "text": "Stránku se nepodařilo zobrazit. Zkuste to prosím za chvíli znovu.",
     "home": "Zpět domů",
     "page_title": "Stránka nenalezena · G.A.W.Studio",

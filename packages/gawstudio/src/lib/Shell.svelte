@@ -1,7 +1,7 @@
 <script lang="ts">
   // Every page's document: the background, the header with the badge and the menu, the page's two columns under
-  // its claim, and the footer. Pages are prerendered without client-side rendering, so this is the whole of what
-  // ships; the only scripts are the language ones every site has.
+  // its claim, and the footer. Pages ship without client-side rendering, so this is the whole of what is
+  // sent; the only scripts are the language ones every site has.
   import type { Snippet } from 'svelte';
 
   import Alternates from '@gaw/i18n/Alternates.svelte';
@@ -14,6 +14,7 @@
   import type { LangLink } from '@gaw/ui/types.ts';
   import { page } from '$app/state';
 
+  import { isAdmin } from './admin.ts';
   import cart from './art/cart.svg?raw';
   import logo from './art/logo.svg?raw';
   import shape from './art/shape.svg?raw';
@@ -41,9 +42,12 @@
 
   const THEME_HEAD = `(function(){try{var t=localStorage.getItem("theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
-  const { t } = get();
+  const i18n = get();
+  const { t } = i18n;
   const meta = $derived(PAGES[name]);
-  const locale = $derived(localeOf(page.url.pathname));
+  // The admin has one address in every language, so its language is the browser's and there is none to switch to.
+  const admin = $derived(isAdmin(page.url.pathname));
+  const locale = $derived(admin ? (i18n.locale ?? DEFAULT_LOCALE) : localeOf(page.url.pathname));
   const route = $derived(routeOf(page.url.pathname, locale));
   const langs: LangLink[] = $derived(
     (['en', 'de', 'cs'] as const).map((code) => ({
@@ -57,13 +61,13 @@
 
 <svelte:head>
   <!-- Before anything renders: an English page sends a visitor who prefers German or Czech to that locale. -->
-  {#if locale === DEFAULT_LOCALE}{@html inline(LANG_HEAD)}{/if}
+  {#if locale === DEFAULT_LOCALE && !admin}{@html inline(LANG_HEAD)}{/if}
   <!-- Before the first paint: the day or night the visitor chose (localStorage `theme`, as on the other sites). -->
   {@html inline(THEME_HEAD)}
   <title>{title}</title>
   {@html STYLES}
   {@html SPECULATION}
-  {#if LAUNCHED && name !== 'error'}<Alternates origin={ORIGIN} route={meta.route} {locale} />{:else}<meta name="robots" content="noindex" />{/if}
+  {#if LAUNCHED && name !== 'error' && !admin}<Alternates origin={ORIGIN} route={meta.route} {locale} />{:else}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
 <div class={['page', name]}>
@@ -81,7 +85,7 @@
     <div class="mmenu" id="mmenu" role="dialog" aria-modal="true" aria-label={t('chrome.menu')} hidden>
       <button class="mclose" type="button" aria-label={t('chrome.close_menu')}>{@html CROSS}</button>
       <nav><ul>{#each NAV as id (id)}<li><a href={pathOf(PAGES[id].route, locale)} aria-current={id === meta.nav ? 'page' : undefined}>{t(`chrome.${id}`)}</a></li>{/each}</ul></nav>
-      <div class="mfoot"><LangSwitch {langs} /><ThemeButton label={t('chrome.theme')} /></div>
+      <div class="mfoot">{#if !admin}<LangSwitch {langs} />{/if}<ThemeButton label={t('chrome.theme')} /></div>
     </div>
   </header>
   <main class="cols wrap">
@@ -94,7 +98,7 @@
   </main>
   <footer class="foot wrap">
     <span>{t('chrome.copyright')}</span>
-    <div><nav aria-label={t('chrome.languages')}><LangSwitch {langs} /></nav><ThemeButton label={t('chrome.theme')} /></div>
+    <div>{#if !admin}<nav aria-label={t('chrome.languages')}><LangSwitch {langs} /></nav>{/if}<ThemeButton label={t('chrome.theme')} /></div>
   </footer>
 </div>
 {@html inline(LANG, MENU, THEME)}

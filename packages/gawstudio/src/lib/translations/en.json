@@ -39,8 +39,10 @@
   "error": {
     "kicker": "Error {{status}}",
     "title_404": "Not found...",
+    "title_403": "No entry...",
     "title": "Something went wrong...",
     "text_404": "There is no page at this address. It may have moved, or the link may be mistyped.",
+    "text_403": "This page is for the studio only. Sign in with an account that may open it, or ask whoever looks after the site.",
     "text": "The page could not be shown. Please try again in a moment.",
     "home": "Back home",
     "page_title": "Not found · G.A.W.Studio",

@@ -4,7 +4,9 @@
 import font from '@gaw/ui/assets/kumbh.ttf?url';
 import { formFieldsCss } from '@gaw/ui/styles.ts';
 
+import { ADMIN } from './admin.ts';
 import grain from './art/grain.png?url';
+import admin from './styles/admin.css?raw';
 import form from './styles/form.css?raw';
 import css from './styles/site.css?raw';
 
@@ -22,9 +24,9 @@ export type Service = 'recording' | 'mix' | 'mastering';
 /** A service's second page: recording is booked, the online services are ordered. */
 export type ActionPage = `${Service}_action`;
 
-export type PageName = 'home' | Service | ActionPage | 'contact' | 'error';
+export type PageName = 'home' | Service | ActionPage | 'contact' | 'admin' | 'error';
 
-export type NavId = Exclude<PageName, ActionPage | 'error'>;
+export type NavId = Exclude<PageName, ActionPage | 'admin' | 'error'>;
 
 export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   home: { route: '/', nav: 'home' },
@@ -35,6 +37,7 @@ export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   mix_action: { route: '/mix/order', nav: 'mix' },
   mastering_action: { route: '/mastering/order', nav: 'mastering' },
   contact: { route: '/contact', nav: 'contact' },
+  admin: { route: ADMIN },
   error: { route: '/' },
 };
 
@@ -62,6 +65,9 @@ export const STYLES = `<link rel="preload" href="${font}" as="font" type="font/t
  * The spec's tokens are the indicator's two colours.
  */
 export const FORM_STYLES = `<style>${formFieldsCss('.fg{--fok:var(--green);--fbad:var(--pink)}')}${form}</style>`;
+
+/** The admin's own rules, after the form's. */
+export const ADMIN_STYLES = `<style>${admin}</style>`;
 
 /** A heading with its last line in the accent colour, as the design sets its claims: `Make it<br>happen...`. */
 export const accent = (html: string) => html.replace(/^(.*<br>)?(.*)$/s, '$1<em>$2</em>');

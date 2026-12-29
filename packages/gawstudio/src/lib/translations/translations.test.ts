@@ -37,6 +37,6 @@ describe('the translation files', () => {
   }
 
   test('no page is left without a namespace', () => {
-    expect(namespaces.sort()).toEqual(['', 'contact', 'home', 'mastering', 'mix', 'recording']);
+    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'home', 'mastering', 'mix', 'recording']);
   });
 });
