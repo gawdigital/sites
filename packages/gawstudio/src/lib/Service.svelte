@@ -4,9 +4,9 @@
   import { localeOf, pathOf } from '@gaw/i18n/locale.ts';
   import { page } from '$app/state';
 
-  import play from './art/play.svg?raw';
   import Card from './Card.svelte';
   import HowCard from './HowCard.svelte';
+  import Player from './Player.svelte';
   import Sale from './Sale.svelte';
   import Shell from './Shell.svelte';
   import { PAGES, type Service } from './site.ts';
@@ -38,11 +38,7 @@
 {#snippet sample()}
   <Card image={images.sample} square order={3}>
     <p>{t(`${name}.sample_text`)}</p>
-    <!-- The before/after player is only drawn until there are samples to play. -->
-    <div class="audio" role="img" aria-label={t('common.sample')}>
-      <span class="toggle"><i></i>{t('common.processed')}</span>
-      <span class="player">{@html play}</span>
-    </div>
+    <Player {name} />
   </Card>
 {/snippet}
 

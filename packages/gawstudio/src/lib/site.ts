@@ -49,9 +49,12 @@ export const STUDIO = {
   map: 'https://www.google.com/maps/search/?api=1&query=%C5%A0im%C3%A1%C4%8Dkova+906%2F21%2C+170+00+Praha+7',
 } as const;
 
-/** Without JavaScript the overlay cannot open, so a phone keeps the menu's links on the page, under the badge. */
+/**
+ * Without JavaScript the overlay cannot open, so a phone keeps the menu's links on the page, under the badge; and the
+ * sound sample's player gives way to the browser's own (`Player.svelte`).
+ */
 const NOSCRIPT =
-  '@media (max-width:768px){.mnav{display:none}.menu{display:flex;position:static;height:auto;flex-wrap:wrap;gap:14px 22px;padding-top:150px;font-size:14px}.menu .icons{display:none}main{padding-top:28px}}';
+  '.audio{display:none}@media (max-width:768px){.mnav{display:none}.menu{display:flex;position:static;height:auto;flex-wrap:wrap;gap:14px 22px;padding-top:150px;font-size:14px}.menu .icons{display:none}main{padding-top:28px}}';
 
 export const STYLES = `${stylesheet([], [css])}<noscript><style>${NOSCRIPT}</style></noscript>`;
 

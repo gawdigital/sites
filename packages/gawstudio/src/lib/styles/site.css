@@ -89,12 +89,28 @@ h2 em{color:var(--green)}
 .steps{counter-reset:step}
 .steps li{counter-increment:step}
 .steps li::before{content:counter(step);flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 4px currentColor;font-weight:800;font-size:32px;line-height:1}
-.audio{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:var(--foot)}
-.toggle{color:var(--green);text-transform:uppercase}
-.toggle i{background:var(--green)}
-.toggle i::after{background:var(--panel)}
-.player{display:grid;place-items:center;width:70px;height:70px;box-shadow:inset 0 0 0 4px currentColor;border-radius:50%}
-.player svg{width:40%;rotate:90deg}
+.audio{align-self:stretch;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;margin-top:var(--foot)}
+.audio button{padding:0;border:0;background:none;color:inherit;font-family:inherit;letter-spacing:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.audio .toggle{color:var(--green);font-weight:800;text-transform:uppercase;border-radius:20px}
+.toggle i{background:var(--green);transition:background .15s}
+.toggle i::after{background:var(--panel);transition:translate .15s}
+.audio .toggle.off{color:#fff}
+.toggle.off i{background:rgba(255,255,255,.3)}
+.toggle.off i::after{right:5px;left:auto;translate:-40px;background:#fff}
+.audio .player{display:grid;place-items:center;width:70px;height:70px;box-shadow:inset 0 0 0 4px currentColor;border-radius:50%}
+.player svg{grid-area:1/1;width:40%;rotate:90deg}
+.player svg+svg{rotate:none;visibility:hidden}
+.audio.on .player svg{visibility:hidden}
+.audio.on .player svg+svg{visibility:visible}
+.audio .note:not(.sr){flex:0 0 100%}
+/* only a load that takes a while shows */
+@media (prefers-reduced-motion:no-preference){.audio.busy .player svg{animation:busy 1s .3s ease-in-out infinite alternate}}
+@media (prefers-reduced-motion:reduce){.audio.busy .player svg{opacity:.5}}
+@keyframes busy{to{opacity:.25}}
+/* without JavaScript: the browser's own players, one for each version */
+.in>noscript{align-self:stretch}
+.tracks{display:grid;gap:12px;margin-top:var(--foot)}
+.tracks audio{display:block;width:100%;margin-top:6px}
 /* The hatch at the foot of the shorter column (`Hatch.svelte`): .room is what the column has left under its last card,
    and the hatch in it reaches from under that card below the columns, and ends above the footer. Contained in size,
    it never makes the page longer. */
@@ -120,7 +136,8 @@ h2 em{color:var(--green)}
   .tabs .tag{height:36px;padding:0 20px;font-size:14px}
   .in{--gap:12px;--foot:10px}
   .steps li::before{width:40px;height:40px;font-size:20px;box-shadow:inset 0 0 0 2px currentColor}
-  .player{width:56px;height:56px;box-shadow:inset 0 0 0 3px currentColor}
+  .audio .player{width:56px;height:56px;box-shadow:inset 0 0 0 3px currentColor}
+  .toggle.off i::after{right:4px;left:auto;translate:-24px}
   /* The picture is a square at the card's top, and the text starts lower on it. */
   .card{--from:calc(540*var(--px))}
   .card.sq{--from:calc(330*var(--px))}
