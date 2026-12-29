@@ -36,6 +36,15 @@ describe('the translation files', () => {
     });
   }
 
+  // The studio is on first-name terms with its customers in Czech; the admin, for the studio's own people, is not.
+  test('Czech addresses the customer informally', async () => {
+    const formal = /(?<!\p{L})(?:vás|vám|vámi|váš|vaš\p{L}*|\p{L}+[eěíjmš]te)(?!\p{L})/giu;
+    for (const ns of namespaces.filter((n) => n !== 'admin')) {
+      const copy = await Bun.file(join(dir, ns, 'cs.json')).text();
+      expect({ ns, formal: copy.match(formal) ?? [] }).toEqual({ ns, formal: [] });
+    }
+  });
+
   test('no page is left without a namespace', () => {
     expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'home', 'mastering', 'mix', 'recording']);
   });
