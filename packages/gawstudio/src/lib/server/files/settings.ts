@@ -17,7 +17,7 @@ export interface FileSettings {
   maxFileBytes: number;
   /** The cap on everything one order holds, sources and results together. */
   maxOrderBytes: number;
-  /** The cap on everything the bucket holds, all orders together: what keeps a test bucket in R2's free 10 GB. */
+  /** The cap on everything the bucket holds, all orders together: what keeps a test bucket small. */
   maxStoredBytes?: number;
   /** The preferred size of a multipart part; `planParts` raises it when a file would need over 10,000 parts. */
   partBytes: number;
@@ -52,7 +52,7 @@ export const DEFAULT_FILE_SETTINGS: FileSettings = {
   linkHosts: ['wetransfer.com', 'we.tl', 'drive.google.com', 'docs.google.com', 'dropbox.com'],
 };
 
-/** For a preview and its own bucket, so that trying things out never costs anything. */
+/** For a preview and its own bucket: well within the 10 GB R2 stores for free, which the whole account shares. */
 export const PREVIEW_FILE_SETTINGS: FileSettings = {
   ...DEFAULT_FILE_SETTINGS,
   maxFileBytes: 500 * MiB,

@@ -157,6 +157,8 @@ describe('validation', () => {
     const small = { ...file, size: 1024 };
     expect(validateUpload(small, PREVIEW_FILE_SETTINGS, 0, maxStoredBytes! - 1024)).toEqual({ ok: true });
     expect(validateUpload(small, PREVIEW_FILE_SETTINGS, 0, maxStoredBytes! - 1023)).toEqual({ ok: false, reason: 'storage-full' });
+    // Forgetting the total must not lift the cap.
+    expect(() => validateUpload(small, PREVIEW_FILE_SETTINGS)).toThrow(TypeError);
     // Below the 10 GB R2 stores for free; production has no such cap.
     expect(maxStoredBytes).toBeLessThan(10e9);
     expect(validateUpload(small, settings, 0, Number.MAX_SAFE_INTEGER - 2048)).toEqual({ ok: true });

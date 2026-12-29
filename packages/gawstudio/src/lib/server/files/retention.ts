@@ -18,7 +18,7 @@
 //   `deletionPlan` and calls `abortMultipartUpload`, then `deleteObject`), which is what keeps the stated date;
 // - the bucket carries two rules as a backstop, so nothing outlives a bug or an abandoned order:
 //     1. prefix `orders/`: delete objects N days after upload, N well above the longest order plus the retention
-//        (for example 180; it must never be shorter than an order can take, or sources vanish mid-order);
+//        (the production bucket has 365; it must never be shorter than an order can take, or sources vanish mid-order);
 //     2. abort incomplete multipart uploads 7 days after they started (R2's default rule; keep it).
 //   UNVERIFIED: that the age of a multipart object counts from its completion rather than its start.
 import { kindPrefix, orderPrefix, type UploadRecord } from './plan.ts';

@@ -51,14 +51,19 @@ const ALLOWED: Record<Flow, string[]> = {
     'awaiting-payment > draft',
     'awaiting-payment > cancelled',
     'awaiting-payment > refunded',
+    'paid > awaiting-files',
     'paid > ai-draft',
     'paid > refunded',
+    'awaiting-files > ai-draft',
+    'awaiting-files > refunded',
     'ai-draft > review',
+    'ai-draft > awaiting-files',
     'ai-draft > refunded',
     'review > delivered',
     'review > ai-draft',
     'review > adjusting',
     'review > in-queue',
+    'review > awaiting-files',
     'review > refunded',
     'adjusting > delivered',
     'adjusting > refunded',
@@ -181,6 +186,8 @@ describe('deadlines', () => {
   test('the hours are the flow\'s own', () => {
     expect(deadline(order('ai', 'paid'), EXAMPLE_SETTINGS)).toEqual(hours(1));
     expect(deadline(order('classic', 'paid'), EXAMPLE_SETTINGS)).toEqual(hours(24));
+    // The customer has as long to send the files in either flow.
+    for (const flow of ['classic', 'ai'] as const) expect(deadline(order(flow, 'awaiting-files'), EXAMPLE_SETTINGS)).toEqual(hours(168));
     expect(deadline(order('ai', 'ai-draft'), EXAMPLE_SETTINGS)).toEqual(hours(2));
     expect(deadline(order('ai', 'review'), EXAMPLE_SETTINGS)).toEqual(hours(48));
   });

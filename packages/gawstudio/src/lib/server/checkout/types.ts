@@ -198,7 +198,7 @@ export type Email =
 
 /**
  * What the caller must do after a step. `order-paid` is the hook for what is not an e-mail: writing a recording
- * session into the calendar, starting an AI draft.
+ * session into the calendar, inviting the customer to upload. An AI draft starts later, once the files are there.
  */
 export type Effect = Email | { type: 'order-paid'; id: string; orderId: string; flow: Flow; session?: Session };
 

@@ -451,9 +451,9 @@ async function settlePaid(run: Run, checkout: Checkout): Promise<Checkout> {
 
   if (checkout.order.state === 'awaiting-payment') {
     let order = advance(checkout.order, 'paid', now);
-    // A classic order now waits for its files. A recording order stays paid until its session; an AI order
-    // stays paid until its draft is started, which is the `order-paid` effect's business.
-    if (order.flow === 'classic') order = advance(order, 'awaiting-files', now);
+    // Files are taken only after the payment, so tracks now wait for theirs, whoever mixes them. A recording order
+    // stays paid until its session.
+    if (order.flow !== 'recording') order = advance(order, 'awaiting-files', now);
     checkout = await commit(run, { ...checkout, order });
   }
 

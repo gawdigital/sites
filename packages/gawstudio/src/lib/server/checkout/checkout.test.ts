@@ -310,12 +310,12 @@ for (const kind of STORES) {
         expect(s.invoicing.issued[0]?.input.lines.map((line) => line.unitPrice)).toEqual([10_000, -2_500]);
       });
 
-      test('AI-assisted: the order stays paid, and the effect says a draft is due', async () => {
+      test('AI-assisted: the order waits for its files like a classic one', async () => {
         const s = studio({}, kind);
         started(await startCheckout(s.deps, tracksCart('order-ai-01', 'ai-mix', 1)));
         const result = handled(await s.settle('order-ai-01', 'paid'));
 
-        expect(result).toMatchObject({ outcome: 'applied', state: 'paid', unfinished: false });
+        expect(result).toMatchObject({ outcome: 'applied', state: 'awaiting-files', unfinished: false });
         expect(result.effects.at(-1)).toEqual({ type: 'order-paid', id: 'order-ai-01:order-paid', orderId: 'order-ai-01', flow: 'ai' });
         expect(s.invoicing.issued[0]?.document).toMatchObject({ paid: true, total: { amount: 6_050, currency: 'EUR' } });
       });

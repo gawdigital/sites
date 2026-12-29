@@ -502,6 +502,7 @@ describe('uploads', () => {
 
   test('an order’s uploads are listed for its byte count, stale ones found, and all forgotten together', async () => {
     const { uploads, db } = await withOrder();
+    expect(await uploads.storedBytes()).toBe(0);
     const a = started();
     const b = started({ fileId: 'f2', kind: 'results' }, 'Master.wav');
     const c = { ...started({ fileId: 'f3' }, 'Take 3.wav'), createdAt: new Date(T0 + 5000).toISOString(), updatedAt: new Date(T0 + 5000).toISOString() };
@@ -511,6 +512,7 @@ describe('uploads', () => {
     const listed = await uploads.ofOrder('ord-1');
     expect(listed.map((r) => r.fileId)).toEqual(['f2', 'f1', 'f3']);
     expect(orderBytes(listed)).toBe(200 * MiB);
+    expect(await uploads.storedBytes()).toBe(200 * MiB);
     expect((await uploads.stale(T0 + 5000)).map((r) => r.fileId)).toEqual(['f1']);
 
     expect(await uploads.delete(a.key)).toBe(true);

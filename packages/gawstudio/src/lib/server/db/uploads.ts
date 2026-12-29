@@ -93,6 +93,12 @@ export class UploadRepository {
     return rowsOf<UploadRow>(result).map(upload);
   }
 
+  /** The bytes all orders' uploads hold, completed or running: `orderBytes` over everything. */
+  async storedBytes(): Promise<number> {
+    const row = await this.#db.prepare(`SELECT COALESCE(SUM(size), 0) AS bytes FROM uploads WHERE state <> 'aborted'`).first<{ bytes: number }>();
+    return row?.bytes ?? 0;
+  }
+
   /**
    * Stores the record `advance` returned for `previous`. `true` for the caller that moved the upload on from
    * `previous.state`; `false` when it had already moved (two completions of one upload: one wins).

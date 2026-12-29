@@ -4,7 +4,7 @@
 //
 // Three flows share the states:
 // - `classic`  draft → awaiting-payment → paid → awaiting-files → in-queue → in-progress → delivered → closed
-// - `ai`       draft → awaiting-payment → paid (files uploaded) → ai-draft → review → delivered → closed, where
+// - `ai`       draft → awaiting-payment → paid → awaiting-files → ai-draft → review → delivered → closed, where
 //              the technician's review may also re-run the draft (→ ai-draft), adjust it by hand (→ adjusting →
 //              delivered) or convert the order to the classic service (→ in-queue, the flow becoming `classic`)
 // - `recording` draft → awaiting-payment → paid → delivered → closed: a session is booked, nothing queues, and its
@@ -43,7 +43,7 @@ const UNPAID = { draft: ['awaiting-payment', 'cancelled'], 'awaiting-payment': [
 export const TRANSITIONS: Record<Flow, Partial<Record<OrderState, readonly OrderState[]>>> = {
   classic: {
     ...UNPAID,
-    // Files may already be there when the payment is confirmed.
+    // Files come after the payment (`acceptsSources`); straight to the queue when there is nothing to wait for.
     paid: ['awaiting-files', 'in-queue', 'refunded'],
     'awaiting-files': ['in-queue', 'refunded'],
     // Back to awaiting files when the upload turns out unusable.
@@ -53,10 +53,12 @@ export const TRANSITIONS: Record<Flow, Partial<Record<OrderState, readonly Order
   },
   ai: {
     ...UNPAID,
-    paid: ['ai-draft', 'refunded'],
-    'ai-draft': ['review', 'refunded'],
+    paid: ['awaiting-files', 'ai-draft', 'refunded'],
+    'awaiting-files': ['ai-draft', 'refunded'],
+    // Back to awaiting files, here and from the review, when the upload turns out unusable.
+    'ai-draft': ['review', 'awaiting-files', 'refunded'],
     // Approve, re-run, adjust, or convert to the classic service.
-    review: ['delivered', 'ai-draft', 'adjusting', 'in-queue', 'refunded'],
+    review: ['delivered', 'ai-draft', 'adjusting', 'in-queue', 'awaiting-files', 'refunded'],
     adjusting: ['delivered', 'refunded'],
     delivered: ['closed', 'refunded'],
   },
@@ -95,7 +97,7 @@ export interface OrderSettings {
 export const EXAMPLE_SETTINGS: OrderSettings = {
   deadlineHours: {
     classic: { 'awaiting-payment': 72, paid: 24, 'awaiting-files': 168, delivered: 336 },
-    ai: { 'awaiting-payment': 72, paid: 1, 'ai-draft': 2, review: 48, delivered: 336 },
+    ai: { 'awaiting-payment': 72, paid: 1, 'awaiting-files': 168, 'ai-draft': 2, review: 48, delivered: 336 },
     recording: { 'awaiting-payment': 72, delivered: 336 },
   },
   retentionDays: DEFAULT_FILE_SETTINGS.retentionDays,
@@ -145,7 +147,10 @@ export function transition(order: Order, to: OrderState, at: Date): TransitionRe
   };
 }
 
-/** From the payment until the work starts: nobody can use the studio's storage without having paid for an order. */
+/**
+ * From the payment until the work starts, or for a recording until its results are delivered (material for the
+ * session): nobody can use the studio's storage without having paid for an order.
+ */
 const ACCEPTS_SOURCES: readonly OrderState[] = ['paid', 'awaiting-files', 'in-queue'];
 
 /** Whether the customer may upload source files to the order now. */

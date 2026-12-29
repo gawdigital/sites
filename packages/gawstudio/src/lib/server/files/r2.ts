@@ -22,17 +22,13 @@
 //   A bucket in a jurisdiction (`eu`) is reached at `<account>.<jurisdiction>.r2.cloudflarestorage.com`; the
 //   jurisdiction cannot be changed after the bucket is created.
 //
-// UNVERIFIED (none of those pages says so; each is standard S3 behaviour):
-// - that GetObject honours `response-content-disposition`. Because of that, the name is ALSO stored on the object
-//   as `Content-Disposition` when the upload starts (verified above), so a download gets its original name either
-//   way.
+// Tried against a real bucket on 2026-12-29 (none of those pages says so): path-style addressing (`/<bucket>/<key>`),
+// a bare subresource sent as `?uploads=`, a download under its original name, the `ETag` readable in the browser once
+// the bucket's CORS rules expose it, and a part whose length differs from the signed one being refused.
+//
+// UNVERIFIED (none of those pages says so; standard S3 behaviour):
 // - that custom metadata (`x-amz-meta-*`) is accepted by CreateMultipartUpload and returned by HeadObject. The
 //   original name is kept in the upload record too (see `plan.ts`), so nothing depends on it.
-// - that path-style addressing (`/<bucket>/<key>`) is accepted in production; the presigned-URL page shows
-//   virtual-hosted URLs from the SDKs and names path-style only for local development.
-// - that a bare subresource may be sent as `?uploads=` (what the AWS SDKs send).
-// - that the bucket's CORS rules must expose the `ETag` response header for the browser to read each part's ETag
-//   (required with S3). If it cannot, the server can still take the ETags from ListParts before completing.
 //
 // The Workers R2 binding instead of the S3 API: the binding (checked in `@cloudflare/workers-types`, `R2Bucket` and
 // `R2MultipartUpload`) can create, resume, complete and abort a multipart upload and head and delete an object
