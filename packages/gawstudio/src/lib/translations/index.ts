@@ -19,7 +19,7 @@ export const NAMESPACES = [
   { namespace: 'recording', routes: [page('/recording(?:/book)?')] },
   { namespace: 'mix', routes: [page('/mix(?:/order)?')] },
   { namespace: 'mastering', routes: [page('/mastering(?:/order)?')] },
-  { namespace: 'contact', routes: [page('/contact')] },
+  { namespace: 'contact', routes: [page('/contact(?:/[a-z]+)?')] },
   { namespace: 'admin', routes: [ADMIN] },
 ];
 

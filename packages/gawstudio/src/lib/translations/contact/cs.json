@@ -4,5 +4,17 @@
   "billing": "Fakturační údaje",
   "vat": "DIČ: {{dic}}",
   "write": "Napiš nám",
-  "write_text": "Řekni nám, na čem pracuješ. Zprávy pro studio zatím chodí přes kontaktní formulář G.A.W.Group."
+  "write_text": "Řekni nám, na čem pracuješ. Zpráva dorazí přímo do studia.",
+  "topic": "Téma",
+  "other": "Něco jiného",
+  "message": "Zpráva",
+  "check": "Ověření",
+  "send": "Odeslat",
+  "privacy_note": "Tvůj e-mail a zprávu použijeme jen k tomu, abychom ti odpověděli. Na tomto webu se nic neukládá.",
+  "thank_you": "Děkujeme.",
+  "reply": "Odpovíme ti e-mailem.",
+  "invalid": "Zkontroluj prosím formulář: potřebujeme platný e-mail a zprávu.",
+  "verification": "Ověření se nezdařilo. Zkus to prosím znovu.",
+  "rate": "Příliš mnoho zpráv za krátkou dobu. Počkej prosím minutu a zkus to znovu.",
+  "failed": "Zprávu se nepodařilo odeslat. Zkus to prosím později."
 }

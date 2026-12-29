@@ -4,16 +4,21 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import { typegen } from '@sveltekit-i18n/typegen';
 import { defineConfig } from 'vite';
 
+import { FORM_STATES } from '@gaw/contact/states.ts';
 import { LOCALES, pathOf } from '@gaw/i18n/locale.ts';
 
 // Every prerendered route of `PAGES` in `src/lib/site.ts`, which cannot be imported here: it pulls in the
 // stylesheets and the font. A page added there is added here, unless it is rendered on request as the two order
 // pages are (their prices are in the database).
 const PAGES = ['/', '/recording', '/recording/book', '/mix', '/mastering', '/contact'];
+const FORMS = ['/contact'];
 
-// Explicit entries rather than crawling: a prefixed locale is reachable only through the language switch, and a
-// crawler that misses one link silently drops it from the build.
-const entries = LOCALES.flatMap((locale) => PAGES.map((route) => pathOf(route, locale))) as `/${string}`[];
+// Explicit entries rather than crawling: a prefixed locale and a form's result page are reachable only through the
+// language switch or a redirect, and a crawler that misses one link silently drops it from the build.
+const entries = LOCALES.flatMap((locale) => [
+  ...PAGES.map((route) => pathOf(route, locale)),
+  ...FORMS.flatMap((form) => FORM_STATES.map((state) => pathOf(`${form}/${state}`, locale))),
+]) as `/${string}`[];
 
 export default defineConfig({
   plugins: [

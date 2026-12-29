@@ -4,6 +4,9 @@
 :root[data-theme="light"] .fg{--line:#cfd7e0;--chip:#f4f6f9;--card:#fff;--text:#0d0e11;--soft:rgba(13,14,17,.78);--dim:rgba(13,14,17,.55);--sh1:rgba(40,55,75,.25);--fok:#00a67a}
 .card.free{min-height:0;justify-content:flex-start}
 .in>.fg{align-self:stretch}
+/* the contact form's own card (`FormCard`) */
+.card.formc{min-height:0;max-width:none;background:var(--panel);color:var(--text)}
+.formc .scene{display:none}
 .card .cform h2{margin:0;font-size:24px;line-height:1.25;text-wrap:initial}
 .card .cform h2:is(.big,:first-child){font-size:40px;line-height:1.1}
 .cform>p:not([class]){font-size:19px;line-height:1.4737;color:var(--soft)}

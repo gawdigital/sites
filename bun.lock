@@ -88,9 +88,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@gaw/company": "workspace:*",
+        "@gaw/contact": "workspace:*",
         "@gaw/i18n": "workspace:*",
         "@gaw/ui": "workspace:*",
         "sveltekit-i18n": "3.5.1",
+        "worker-mailer": "1.3.1",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "5.20261207.1",

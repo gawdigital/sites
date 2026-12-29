@@ -4,13 +4,13 @@
    pixels. The artwork alone (a picture's fade, the hatch) is measured in the studio design's, --px: its card is
    750 px wide, a column here 570. */
 :root{--bg:#1c2734;--ink:#0d0e11;--panel:#202932;--orange:#db8e5a;--green:#00ffbc;--shade:rgba(13,14,17,.6);--chipbg:rgba(255,255,255,.2);--rule:rgba(255,255,255,.12);--faint:rgba(255,255,255,.55);
-  --page:var(--bg);--card:var(--ink);--blob:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:219,142,90;--xr2:219,142,90;--xm:219,142,90;--sel:var(--orange);
+  --page:var(--bg);--card:var(--ink);--blob:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:219,142,90;--xr2:219,142,90;--xm:219,142,90;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
   --chip:var(--chipbg);--line:transparent;--noise-op:.12;--px:.76px;
   /* a bordered control's edge and the verification box's fill, the indicator's two colours: the form spec's tokens */
   --fb:var(--line);--fbg:var(--chip);--fok:var(--green);--fbad:var(--pink)}
 /* Day: a light page and light panels; the cards with pictures stay as dark as they are drawn. */
 :root[data-theme="light"]{--bg:#eef1f5;--panel:#fff;--orange:#c8703a;--shade:rgba(40,55,75,.22);--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
-  --page:var(--bg);--card:var(--ink);--blob:#b9c6d6;--text:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:200,112,58;--xr2:200,112,58;--xm:200,112,58;--sel:var(--orange);
+  --page:var(--bg);--card:var(--ink);--blob:#b9c6d6;--text:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:200,112,58;--xr2:200,112,58;--xm:200,112,58;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
   --chip:var(--chipbg);--line:transparent;--noise-op:.1}
 .home,.card:not(.plain),.hatch,.mmenu.mm-a{--orange:#db8e5a;--x:#db8e5a;--xt:#db8e5a;--xg:#db8e5a;--on-x:#0d0e11}
 :root[data-theme="light"] .card.plain{--green:#00a67a}
