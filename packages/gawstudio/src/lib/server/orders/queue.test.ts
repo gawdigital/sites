@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import { EXAMPLE_CATALOGUE, techniciansFor } from './catalogue.ts';
+import { techniciansFor } from './catalogue.ts';
+import { EXAMPLE_CATALOGUE } from './example.ts';
 import { effectiveLoad, estimateDelivery, estimateForAnyone, EXAMPLE_WORK_WEEK, queueOf, schedule } from './queue.ts';
 import type { QueueEntry, QueueTechnician } from './queue.ts';
 import { quote } from './quote.ts';

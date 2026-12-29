@@ -1,6 +1,7 @@
-// The studio's catalogue: everything the specification calls an admin item (services, technicians, prices, add-ons,
-// discounts, the VAT rate, the queue weights) is data of this shape, passed into `quote` and the queue. Nothing
-// here is logic; `EXAMPLE_CATALOGUE` holds the starting prices of issue #29 and is an example, not the price list.
+// The studio's catalogue: services, technicians, prices, add-ons, discounts, the VAT rate and the queue weights as
+// data of one shape, passed into `quote` and the queue. Nothing here is logic but putting it together: the
+// technicians and their prices are rows of the database (`../db/catalogue.ts`), everything else is still code
+// (`rules.ts`), and `catalogueOf` makes one catalogue of the two. `example.ts` has a catalogue without a database.
 import type { TechnicianId, TechnicianRef } from '../shared/technician.ts';
 import type { Currency, Prices } from './money.ts';
 
@@ -93,60 +94,33 @@ export interface Catalogue {
   discounts: readonly DiscountRule[];
 }
 
+/** A service without its prices, which belong to the technicians. */
+export type ServiceDefinition = Omit<TrackService, 'prices'>;
+
+/** What the studio sells and how it counts, whoever does the work: the catalogue less its technicians and their prices. */
+export interface StudioRules extends Omit<Catalogue, 'technicians' | 'services'> {
+  services: readonly ServiceDefinition[];
+}
+
+/** A technician with what they ask: prices per track by service id. No entry for a service: they do not offer it. */
+export interface PricedTechnician extends Technician {
+  prices: Readonly<Record<string, Prices>>;
+}
+
 /**
- * The starting points of issue #29, to be refined in the admin: an example and the tests' fixture, not a price
- * list. Recording is 800 Kč an hour net (a 4 h block 3,200 Kč, a day 6,400 Kč); mix and mastering are the old
- * store's EUR prices, taken as net until the owner says otherwise. No add-on has a price yet, so none is listed.
- * The capacities and weights are the specification's "6 mixes or 15 masters" for every technician; the weights of
- * mix with preprocess and of the AI kinds are guesses. The two AI-assisted services are placeholders: their
- * prices, their weights and who curates them are the owner's to decide.
+ * The catalogue of these technicians under these rules, in the order given. Whoever is left out is in no price, so
+ * neither "anyone" nor a lowest price can come from them.
  */
-export const EXAMPLE_CATALOGUE: Catalogue = {
-  vatRateBp: 2100,
-  pricesIncludeVat: { CZK: false, EUR: false },
-  technicians: [
-    { id: 'libor', name: 'Libor', weeklyCapacity: 6 * LOAD_UNIT },
-    { id: 'nero', name: 'Nèro', weeklyCapacity: 6 * LOAD_UNIT },
-    { id: 'risto', name: 'Risto', weeklyCapacity: 6 * LOAD_UNIT },
-  ],
-  recording: {
-    block: { hours: 4, prices: { CZK: 320_000 } },
-    day: { hours: 8, prices: { CZK: 640_000 } },
-    hour: { CZK: 80_000 },
-    windowStepMinutes: 60,
-  },
-  services: [
-    { id: 'mix', name: 'Mix', kind: 'mix', load: 1000, prices: { libor: { EUR: 20_000 }, nero: { EUR: 30_000 } } },
-    {
-      id: 'mix-preprocess',
-      name: 'Mix with Preprocess',
-      kind: 'mix',
-      load: 1500,
-      prices: { libor: { EUR: 40_000 }, nero: { EUR: 50_000 } },
-    },
-    {
-      id: 'mastering',
-      name: 'Mastering',
-      kind: 'mastering',
-      load: 400,
-      prices: { libor: { EUR: 10_000 }, risto: { EUR: 18_000 } },
-    },
-    // AI-assisted work is curated by a technician, so it is priced per technician like the rest and queues too.
-    { id: 'ai-mix', name: 'AI Mix', kind: 'ai-mix', load: 300, prices: { libor: { EUR: 5_000 } } },
-    { id: 'ai-mastering', name: 'AI Mastering', kind: 'ai-mastering', load: 100, prices: { libor: { EUR: 2_500 } } },
-  ],
-  addOns: [],
-  discounts: [
-    {
-      id: 'quantity-5',
-      name: 'Quantity discount',
-      kinds: ['mix', 'mastering'],
-      minTracks: 5,
-      rateBp: 500,
-      includesAddOns: false,
-    },
-  ],
-};
+export function catalogueOf(rules: StudioRules, technicians: readonly PricedTechnician[]): Catalogue {
+  return {
+    ...rules,
+    technicians: technicians.map(({ id, name, weeklyCapacity }) => ({ id, name, weeklyCapacity })),
+    services: rules.services.map((service) => ({
+      ...service,
+      prices: Object.fromEntries(technicians.flatMap(({ id, prices }) => (Object.hasOwn(prices, service.id) ? [[id, prices[service.id]!]] : []))),
+    })),
+  };
+}
 
 /** The technicians who offer a service in a currency, in catalogue order: the candidates for "anyone". */
 export function techniciansFor(catalogue: Catalogue, serviceId: string, currency: Currency): Technician[] {

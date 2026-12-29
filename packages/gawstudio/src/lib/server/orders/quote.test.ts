@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-import { ANYONE, EXAMPLE_CATALOGUE, techniciansFor } from './catalogue.ts';
+import { ANYONE, techniciansFor } from './catalogue.ts';
 import type { Catalogue } from './catalogue.ts';
+import { EXAMPLE_CATALOGUE } from './example.ts';
 import { discountFor, quote, totals, trackPrice } from './quote.ts';
 import type { Quote, QuoteRequest } from './quote.ts';
 
