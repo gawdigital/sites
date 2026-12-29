@@ -22,6 +22,7 @@ em{font-style:normal}
    clips it at the page's end, so it never makes the page longer, and the grain and the footer end where the page
    does. The frame is a column as tall as the window at least, so a short page's footer stands at its foot. */
 .frame{display:flex;flex-direction:column}
+.footer{margin-top:auto}
 .vig{display:none}
 /* the shape keeps its size on screen in a window the frame is scaled to (--fit), so its scale is taken out of it */
 .blob{--spx:calc(min(100vw,1292px)/1680);top:calc(148*var(--spx));height:calc(2207*var(--spx));opacity:.25}
@@ -31,15 +32,20 @@ html.fit .blob{--spx:calc(min(100vw,1292px)/1680/var(--fit,1))}
 .lang:empty{display:none}
 .lang:empty+*{margin-left:auto}
 .footer .lang a.cur{color:var(--xt)}
-/* the cart and the account at the menu's end */
+/* one line, as on the group's site: the copyright, the legal links once there are any (nav.fm), the switches */
+.footer .fl{display:contents}
+.footer .fm{display:flex;flex-wrap:wrap;gap:8px 28px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.footer .fm a{transition:color .2s}
+@media (hover:hover){.footer .fm a:hover{color:var(--xt)}}
+.footer .fm a:active{color:var(--xt)}
+/* the cart at the menu's end */
 .icons{display:contents}
-.ico{position:relative;display:block;width:26px}
+.ico{display:block;width:26px}
 .ico svg,.player svg,.hatch svg{display:block;width:100%;height:auto}
-.ico.cart{margin-right:10px}
-.ico b{position:absolute;left:58%;bottom:52%;box-shadow:0 0 0 2px var(--bg);min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:1em;background:var(--pink);color:#fff;font:800 12px/1.5 "Kumbh Sans",sans-serif;font-variant-numeric:tabular-nums;text-align:center}
 
-/* Two columns, as on the other sites' contact pages: the left one starts at once, the right one under the claim. */
-.cols{flex:1 0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:60px;isolation:isolate}
+/* Two columns, as on the other sites' contact pages: the left one starts at once, the right one under the claim.
+   They are as tall as the longer one and no taller, so what the other has left is the same in every window. */
+.cols{flex:none;margin-bottom:160px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:60px;isolation:isolate}
 .col{display:flex;flex-direction:column;gap:60px;position:relative;min-width:0}
 .col.a{grid-column:1;grid-row:1/3}
 .head{grid-column:2;grid-row:1;min-height:318px;margin-bottom:60px;display:flex;flex-direction:column;justify-content:flex-end;gap:36px}
@@ -58,10 +64,14 @@ h2 em{color:var(--green)}
 /* The card: a dimmed picture that fades into the dark at its foot and sides (the design's inner shadow, drawn as
    two gradients: a blurred inset shadow this large shows seams), the content standing on that. A card is as tall as
    it is drawn (--tall), and its picture with it; a long text starts below the picture's faces (--from) and makes the
-   card grow under the picture, which fades out, rather than cover it or be cut off. */
-.card{--tall:calc(950*var(--px));--from:calc(430*var(--px));isolation:isolate;flex:none;min-height:var(--tall);color:#fff;box-shadow:0 0 calc(50*var(--px)) calc(30*var(--px)) var(--shade)}
+   card grow under the picture, which fades out, rather than cover it or be cut off. Its shadow is two blurs and no
+   spread, which Safari is suspected of drawing with square corners. */
+.card{--tall:calc(950*var(--px));--from:calc(430*var(--px));isolation:isolate;flex:none;min-height:var(--tall);color:#fff;box-shadow:0 0 calc(50*var(--px)) var(--shade),0 0 calc(100*var(--px)) var(--shade)}
 .card.sq{--tall:calc(750*var(--px));--from:calc(260*var(--px))}
 .card.plain{background:var(--panel);color:var(--text)}
+/* Nothing in it reaches its corners, so it is not clipped: Safari clips a form's own layers (a text area, a select)
+   to a rounded box by one more layer, the other suspect. */
+.card.plain{overflow:visible;isolation:auto}
 .card>img{position:absolute;z-index:-2;inset:0 0 auto;width:100%;height:var(--tall);object-fit:cover;opacity:.6;-webkit-mask-image:linear-gradient(to bottom,#000 50%,transparent);mask-image:linear-gradient(to bottom,#000 50%,transparent)}
 .card>img+.in{padding-top:max(0px,var(--from) - 60px)}
 .card>img+.in::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(to top,rgba(13,14,17,.977) 0,rgba(13,14,17,.933) calc(62.5*var(--px)),rgba(13,14,17,.841) calc(125*var(--px)),rgba(13,14,17,.691) calc(187.5*var(--px)),rgba(13,14,17,.5) calc(250*var(--px)),rgba(13,14,17,.309) calc(312.5*var(--px)),rgba(13,14,17,.159) calc(375*var(--px)),rgba(13,14,17,.067) calc(437.5*var(--px)),rgba(13,14,17,.023) calc(500*var(--px)),rgba(13,14,17,0) calc(625*var(--px))),linear-gradient(to right,rgba(13,14,17,.5) 0,rgba(13,14,17,.309) calc(62.5*var(--px)),rgba(13,14,17,.159) calc(125*var(--px)),rgba(13,14,17,.067) calc(187.5*var(--px)),rgba(13,14,17,.023) calc(250*var(--px)),rgba(13,14,17,0) calc(375*var(--px)),rgba(13,14,17,0) calc(100% - 375*var(--px)),rgba(13,14,17,.023) calc(100% - 250*var(--px)),rgba(13,14,17,.067) calc(100% - 187.5*var(--px)),rgba(13,14,17,.159) calc(100% - 125*var(--px)),rgba(13,14,17,.309) calc(100% - 62.5*var(--px)),rgba(13,14,17,.5) 100%);pointer-events:none}
@@ -69,6 +79,10 @@ h2 em{color:var(--green)}
 .in>:is(h2,.tag){margin-bottom:0}
 .card h2{text-wrap:balance;overflow-wrap:break-word}
 .card p{max-width:100%;color:inherit;text-wrap:pretty}
+/* The tilt's sheen is drawn for the theme's own cards, a shade in the light one: over a picture, dark in both, it is
+   turned to light and as faint as in the dark theme. */
+:root[data-theme="light"] .card:not(.plain).tilt:after{filter:brightness(0) invert(1)}
+:root[data-theme="light"] .card:not(.plain).mv:after{opacity:.34}
 /* a card's button: its label's own width at least the shared one, 36 px under the text */
 .in>.btn{align-self:flex-end;max-width:100%;margin-top:var(--foot)}
 .btn.go{--br:0,255,188;background:var(--green);color:var(--ink)}
@@ -81,17 +95,25 @@ h2 em{color:var(--green)}
 .toggle i::after{background:var(--panel)}
 .player{display:grid;place-items:center;width:70px;height:70px;box-shadow:inset 0 0 0 4px currentColor;border-radius:50%}
 .player svg{width:40%;rotate:90deg}
-/* the home page's hatch reaches from under the left column's last card below the columns, and ends above the footer */
-.hatch{position:absolute;z-index:-1;left:calc(234*var(--px));bottom:-100px;width:calc(516*var(--px));height:auto;color:var(--orange);pointer-events:none}
+/* The hatch at the foot of the shorter column (`Hatch.svelte`): .room is what the column has left under its last card,
+   and the hatch in it reaches from under that card below the columns, and ends above the footer. Contained in size,
+   it never makes the page longer. */
+.room{flex:1 1 0;min-height:0;margin-top:-60px;position:relative;z-index:-1;container-type:size;pointer-events:none}
+.hatch{display:none;position:absolute;right:0;bottom:-100px;width:auto;height:calc(682*var(--px));aspect-ratio:516/682;color:var(--orange)}
+@container (min-height:80px){.hatch{display:block}}
+/* a column with no card has nothing for it to come out from under: all of it is drawn, as large as there is room for */
+.room:only-child{margin-top:0}
+.room:only-child .hatch{height:min(682*var(--px),100% + 100px)}
 
 /* A phone: one column, the claim first; a card keeps its place in it (--o). */
 @media (max-width:768px){
   :root{--px:calc((100vw - 32px)/750)}
   /* the arc as on the phone's original: lower, and wider than the window, so it runs flat on the left and falls gently to the right */
   .blob{top:130px;left:-25%;width:185%;height:calc(2207*var(--px))}
-  .cols{display:flex;flex-direction:column;gap:28px}
+  .cols{display:flex;flex-direction:column;gap:28px;margin-bottom:60px}
+  .footer .fm{justify-content:center;gap:8px 20px}
   .col{display:contents}
-  .card,.place{order:var(--o)}
+  .card{order:var(--o)}
   .head{order:-1;min-height:0;margin:0 0 4px;gap:20px}
   h1{font-size:min(50px,calc((100vw - 32px)/(var(--n)*.585)));line-height:1}
   .tabs{gap:8px;height:36px;margin:0}
@@ -104,5 +126,5 @@ h2 em{color:var(--green)}
   .card.sq{--from:calc(330*var(--px))}
   .card>img{height:auto;aspect-ratio:1;-webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent);mask-image:linear-gradient(to bottom,#000 45%,transparent)}
   .card>img+.in{padding-top:max(0px,var(--from) - 24px)}
-  .hatch{display:none}
+  .room{display:none}
 }

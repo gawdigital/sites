@@ -2,7 +2,6 @@
   import { localeOf, pathOf } from '@gaw/i18n/locale.ts';
   import { page } from '$app/state';
 
-  import hatch from '#lib/art/hatch.svg?raw';
   import mastering from '#lib/art/mastering.webp';
   import mix from '#lib/art/mix.webp';
   import recording from '#lib/art/recording.webp';
@@ -28,7 +27,6 @@
       <p>{t('common.mastering_text')}</p>
       <a class="btn" href={pathOf('/mastering', locale)}>{t('common.show_more')}<span class="sr"> – {t('common.mastering')}</span></a>
     </Card>
-    <div class="hatch" aria-hidden="true">{@html hatch}</div>
   {/snippet}
   {#snippet right()}
     <Card image={mix} eager order={2}>

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 const read = (path: string) => Bun.file(new URL(path, import.meta.url)).text();
 const base = await read('../../../../common/ui/src/styles/base.css');
+const fields = await read('../../../../common/ui/src/styles/form-fields.css');
 const site = await read('./styles/site.css');
 const shell = await read('./Shell.svelte');
 
@@ -26,8 +27,46 @@ describe('the page ends where its content does', () => {
     expect(rules(base, '.noise').join(';')).toContain('inset:0');
   });
 
-  test('a short page’s columns take up the rest of the window, so the footer is at its foot', () => {
+  test('a short page’s footer takes up the rest of the window, so it is at its foot', () => {
     expect(rules(site, '.frame').join(';')).toContain('flex-direction:column');
-    expect(rules(site, '.cols').join(';')).toContain('flex:1 0 auto');
+    expect(rules(site, '.footer').join(';')).toContain('margin-top:auto');
   });
+});
+
+// Both columns end with the hatch's room; the stylesheet shows the hatch only where the column is the shorter one.
+describe('the hatch at the foot of the shorter column', () => {
+  test('is at the end of both columns of every page, hidden from screen readers', async () => {
+    expect(shell).toContain('{@render left()}<Hatch side="a" /></div>');
+    expect(shell).toContain('{@render right()}<Hatch side="b" /></div>');
+    expect(await read('./Hatch.svelte')).toContain('<div class="room" aria-hidden="true">');
+  });
+
+  test('takes only the room there is, adds none, and is drawn where there is enough of it', () => {
+    const [room, phone] = rules(site, '.room');
+    for (const part of ['flex:1 1 0', 'min-height:0', 'container-type:size', 'z-index:-1']) expect(room).toContain(part);
+    expect(phone).toBe('display:none');
+    expect(rules(site, '.hatch').join(';')).toStartWith('--orange:#db8e5a');
+    expect(rules(site, '.hatch').join(';')).toContain('display:none;position:absolute');
+    expect(site).toMatch(/@container \(min-height:\d+px\)\{\.hatch\{display:block\}\}/);
+  });
+});
+
+test('a card casts its shadow without a spread, and a plain one clips nothing', () => {
+  const [card] = rules(site, '.card');
+  const shadow = /box-shadow:(.*)/.exec(card!)![1]!;
+  for (const layer of shadow.split(/,(?=0 0)/)) expect(layer).toMatch(/^0 0 calc\([^)]*\)\) var\(--shade\)$/);
+  expect(rules(site, '.card.plain').join(';')).toContain('overflow:visible');
+});
+
+test('a date is a field like any other, aligned to the left', () => {
+  const selector = '.fg .cform .fbox input::-webkit-date-and-time-value';
+  expect(rules(fields, selector).join(';')).toContain('text-align:left');
+});
+
+test('the icons are the ones the page and its manifest ask for', async () => {
+  const app = await read('../app.html');
+  const manifest = await Bun.file(new URL('../../static/manifest.webmanifest', import.meta.url)).json();
+  const linked = [...app.matchAll(/href="(\/[^"]+)"/g)].map(([, href]) => href!);
+  const icons = [...linked, '/favicon-light.png', '/favicon.ico', ...manifest.icons.map((icon: { src: string }) => icon.src)];
+  for (const icon of icons) expect(await Bun.file(new URL(`../../static${icon}`, import.meta.url)).exists()).toBe(true);
 });

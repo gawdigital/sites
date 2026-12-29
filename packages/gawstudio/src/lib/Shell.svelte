@@ -9,15 +9,15 @@
   import { LANG, LANG_HEAD } from '@gaw/i18n/scripts.ts';
   import Footer from '@gaw/ui/Footer.svelte';
   import Header from '@gaw/ui/Header.svelte';
-  import { FIT, FIT_HEAD, MENU, SPECULATION, THEME, TOUCH, inline } from '@gaw/ui/scripts.ts';
+  import { FIT, FIT_HEAD, MENU, SPECULATION, THEME, THEME_HEAD, TILT, TOUCH, inline } from '@gaw/ui/scripts.ts';
   import type { LangLink, NavItem } from '@gaw/ui/types.ts';
   import { page } from '$app/state';
 
   import { isAdmin } from './admin.ts';
   import cart from './art/cart.svg?raw';
   import logo from './art/logo.svg?raw';
-  import user from './art/user.svg?raw';
   import { accent, claimLength } from './claim.ts';
+  import Hatch from './Hatch.svelte';
   import { LAUNCHED, NAV, ORIGIN, PAGES, STYLES, type PageName } from './site.ts';
   import { get } from './translations/index.ts';
 
@@ -38,9 +38,6 @@
     left: Snippet;
     right: Snippet;
   } = $props();
-
-  // The shared one also picks a favicon for the theme; this site has one for both.
-  const THEME_HEAD = `(function(){try{var t=localStorage.getItem("theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
   const i18n = get();
   const { t } = i18n;
@@ -68,7 +65,7 @@
 <svelte:head>
   <!-- Before anything renders: an English page sends a visitor who prefers German or Czech to that locale. -->
   {#if locale === DEFAULT_LOCALE && !admin}{@html inline(LANG_HEAD)}{/if}
-  <!-- Before the first paint: the day or night the visitor chose (localStorage `theme`, as on the other sites). -->
+  <!-- Before the first paint: the day or night the visitor chose (localStorage `theme`, as on the other sites), and its favicon. -->
   {@html inline(THEME_HEAD)}
   <title>{title}</title>
   {@html STYLES}
@@ -80,18 +77,18 @@
 
 <div class="frame">
   <Header badge={logo} name="G.A.W.Studio" home={pathOf('/', locale)} {items} {langs} {labels}>
-    <!-- The cart and the account come with the orders (issue #29); until then they are only drawn. -->
-    <span class="icons" aria-hidden="true"><span class="ico">{@html user}</span><span class="ico cart">{@html cart}<b>2</b></span></span>
+    <!-- The cart comes with the orders (issue #29); until then it is only drawn. -->
+    <span class="icons" aria-hidden="true"><span class="ico">{@html cart}</span></span>
   </Header>
   <main class="cols">
     <div class="head">
       <h1 style="--n:{claimLength(claim)}">{@html accent(claim)}</h1>
       {#if tabs}<div class="tabs">{#each [[tabs.info, t('common.info')], [tabs.action, tabs.label]] as const as [id, label] (id)}{#if id === name}<span class="tag cur" aria-current="page">{label}</span>{:else}<a class="tag" href={pathOf(PAGES[id].route, locale)}>{label}</a>{/if}{/each}</div>{/if}
     </div>
-    <div class="col a">{@render left()}</div>
-    <div class="col b">{@render right()}</div>
+    <div class="col a">{@render left()}<Hatch side="a" /></div>
+    <div class="col b">{@render right()}<Hatch side="b" /></div>
   </main>
   <Footer {langs} themeLabel={labels.theme}><span>{t('chrome.copyright')}</span></Footer>
   <div class="noise"></div>
 </div>
-{@html inline(FIT, THEME, MENU, TOUCH, LANG)}
+{@html inline(FIT, THEME, MENU, TILT, TOUCH, LANG)}

@@ -1,6 +1,6 @@
 <script lang="ts">
   // A service's second page: the form that books a recording session or orders a mix or mastering, beside where the
-  // studio is or what a listener says. The fields are the shared form spec's (`@gaw/ui`). Until bookings, orders and
+  // studio is or what a listener says, and how it works. The fields are the shared form spec's (`@gaw/ui`). Until bookings, orders and
   // payments exist (issue #29) the form is only drawn, as it will be once they do. Its button is disabled meanwhile,
   // with the form given no method or action: sent, it would put the name, e-mail and note in the page's URL and
   // look as if something had gone out. Wiring the form means dropping `disabled` and giving it its endpoint.
@@ -13,13 +13,14 @@
   import { page } from '$app/state';
 
   import Card from './Card.svelte';
+  import HowCard from './HowCard.svelte';
   import MapCard from './MapCard.svelte';
   import Shell from './Shell.svelte';
   import type { Offer } from './server/orders/offers.ts';
   import { FORM_STYLES, type Service } from './site.ts';
   import { get } from './translations/index.ts';
 
-  let { name, image, offer }: { name: Service; /** The picture behind the listener's words. */ image?: string; /** What the service offers: an order page's. */ offer?: Offer } = $props();
+  let { name, how, image, offer }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers: an order page's. */ offer?: Offer } = $props();
 
   const { t } = get();
   const locale = $derived(localeOf(page.url.pathname));
@@ -41,12 +42,14 @@
 <Shell name={`${name}_action`} title={t(`${name}.action_title`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
   {#snippet left()}
     {#if ordered && image}
-      <Card {image} eager order={2}>
+      <Card {image} eager order={3}>
         <blockquote class="quote"><p>❝ {t(`${ordered}.quote`)}</p><footer>– {t(`${ordered}.quote_by`)}</footer></blockquote>
       </Card>
     {:else}
-      <MapCard order={2} />
+      <MapCard order={3} />
     {/if}
+    <!-- On a phone it follows the form at once; the words or the map come last. -->
+    <HowCard {name} image={how} order={2} />
   {/snippet}
   {#snippet right()}
     <Card free order={1}>
