@@ -1,9 +1,9 @@
 // Persistence for G.A.W.Studio on Cloudflare D1 (issue #29): the schema (`migrations/`), the accounts' store and
-// the repositories that load and save the other modules' own records. Groundwork: no binding, no routes. Each
-// class takes anything shaped like a D1 database (`D1Like`), which the `D1Database` binding is.
+// the repositories that load and save the other modules' own records. Each class takes anything shaped like a D1
+// database (`D1Like`), which the `D1Database` binding is. So far routes use the catalogue only: the order pages read
+// it and the admin writes it.
 //
-// For whoever wires it up: the migrations live beside this file, so the D1 binding in `wrangler.jsonc` needs
-// `migrations_dir` pointing here (`src/lib/server/db/migrations`).
+// The migrations live beside this file; the D1 binding in `wrangler.jsonc` points here (`migrations_dir`).
 export { changesOf, isoOf, MAX_BOUND_PARAMETERS, msOf, rowsOf } from './d1.ts';
 export type { D1Like, D1ResultLike, D1Row, D1StatementLike, D1Value } from './d1.ts';
 export { D1AuthStore } from './auth-store.ts';
@@ -16,4 +16,6 @@ export { InvoiceRepository } from './invoices.ts';
 export { BookingRepository } from './booking.ts';
 export type { LoadedBooking } from './booking.ts';
 export { UploadRepository } from './uploads.ts';
+export { CatalogueRepository, detailProblems, NAME_LENGTH, TECHNICIAN_ID } from './catalogue.ts';
+export type { AddResult, PriceEntry, SwitchResult, TechnicianDetails, TechnicianProblem, TechnicianRecord, UpdateResult } from './catalogue.ts';
 export { D1CheckoutStore } from './checkout-store.ts';

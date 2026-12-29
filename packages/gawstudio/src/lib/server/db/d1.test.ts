@@ -27,6 +27,8 @@ const TABLES = [
   'orders',
   'payments',
   'sessions',
+  'technician_prices',
+  'technicians',
   'uploads',
 ];
 
