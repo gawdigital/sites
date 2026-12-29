@@ -146,14 +146,23 @@ describe('transitions', () => {
   });
 
   test('an AI-assisted order is approved, re-run or adjusted in review', () => {
-    const inReview = walk(createOrder('o2', 'ai', T0), 'awaiting-payment', 'paid', 'ai-draft', 'review');
+    const inReview = walk(createOrder('o2', 'ai', T0), 'awaiting-payment', 'paid', 'awaiting-files', 'ai-draft', 'review');
     expect(walk(inReview, 'delivered', 'closed').flow).toBe('ai');
     expect(walk(inReview, 'ai-draft', 'review', 'ai-draft', 'review', 'delivered').state).toBe('delivered');
     expect(walk(inReview, 'adjusting', 'delivered').deliveredAt).toBeDefined();
   });
 
+  test('an AI-assisted order whose upload is unusable takes files again, with the full time to send them', () => {
+    const inReview = walk(createOrder('o2', 'ai', T0), 'awaiting-payment', 'paid', 'awaiting-files', 'ai-draft', 'review');
+    expect(acceptsSources(inReview)).toBe(false);
+    const back = walk(inReview, 'awaiting-files');
+    expect(acceptsSources(back)).toBe(true);
+    expect(deadline(back, EXAMPLE_SETTINGS)).toEqual(new Date(Date.parse(back.stateSince) + 168 * 3_600_000));
+    expect(walk(back, 'ai-draft', 'review', 'delivered').state).toBe('delivered');
+  });
+
   test('an AI-assisted order converted in review continues as a classic one', () => {
-    const converted = walk(createOrder('o3', 'ai', T0), 'awaiting-payment', 'paid', 'ai-draft', 'review', 'in-queue');
+    const converted = walk(createOrder('o3', 'ai', T0), 'awaiting-payment', 'paid', 'awaiting-files', 'ai-draft', 'review', 'in-queue');
     expect(converted).toMatchObject({ flow: 'classic', state: 'in-queue' });
     expect(walk(converted, 'in-progress', 'delivered', 'closed').state).toBe('closed');
     expect(canTransition(converted, 'review')).toBe(false);

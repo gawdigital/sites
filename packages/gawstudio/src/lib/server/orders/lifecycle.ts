@@ -6,7 +6,8 @@
 // - `classic`  draft → awaiting-payment → paid → awaiting-files → in-queue → in-progress → delivered → closed
 // - `ai`       draft → awaiting-payment → paid → awaiting-files → ai-draft → review → delivered → closed, where
 //              the technician's review may also re-run the draft (→ ai-draft), adjust it by hand (→ adjusting →
-//              delivered) or convert the order to the classic service (→ in-queue, the flow becoming `classic`)
+//              delivered) or convert the order to the classic service (→ in-queue, the flow becoming `classic`);
+//              an upload that turns out unusable sends the order back to awaiting-files
 // - `recording` draft → awaiting-payment → paid → delivered → closed: a session is booked, nothing queues, and its
 //              recordings are delivered; a session with nothing to deliver goes from paid straight to closed
 // An unpaid order can be cancelled; a paid, undelivered or delivered one can be refunded; `closed`, `cancelled`

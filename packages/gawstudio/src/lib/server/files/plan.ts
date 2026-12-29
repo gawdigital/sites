@@ -70,9 +70,10 @@ function typeAllowed(type: string, allowed: readonly string[]): boolean {
 
 /**
  * Whether a file may be uploaded to an order that already holds `orderBytes` (completed and running uploads,
- * sources and results together), in a bucket that already holds `storedBytes` of all orders (`UploadRepository.storedBytes`; leaving it out where
- * the settings cap it is a programming error and throws). The name is judged as it will be stored, not as it came, and `name` also covers
- * one that is too long. The first failing rule is the reason.
+ * sources and results together), in a bucket that already holds `storedBytes` of all orders
+ * (`UploadRepository.storedBytes`; leaving it out where the settings cap it is a programming error and throws). The
+ * name is judged as it will be stored, not as it came, and `name` also covers one that is too long. The first failing
+ * rule is the reason.
  */
 export function validateUpload(file: Candidate, settings: FileSettings, orderBytes = 0, storedBytes?: number): Validation {
   const { maxStoredBytes } = settings;

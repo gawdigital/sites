@@ -513,6 +513,12 @@ describe('uploads', () => {
     expect(listed.map((r) => r.fileId)).toEqual(['f2', 'f1', 'f3']);
     expect(orderBytes(listed)).toBe(200 * MiB);
     expect(await uploads.storedBytes()).toBe(200 * MiB);
+    // The bucket holds every order's files, not one's.
+    await new OrderRepository(db).insert(anOrder('ord-2'));
+    const other = started({ orderId: 'ord-2', fileId: 'f4' });
+    await uploads.insert(other);
+    expect(await uploads.storedBytes()).toBe(300 * MiB);
+    expect(await uploads.delete(other.key)).toBe(true);
     expect((await uploads.stale(T0 + 5000)).map((r) => r.fileId)).toEqual(['f1']);
 
     expect(await uploads.delete(a.key)).toBe(true);

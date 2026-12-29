@@ -23,10 +23,13 @@
 //   jurisdiction cannot be changed after the bucket is created.
 //
 // Tried against a real bucket on 2026-12-29 (none of those pages says so): path-style addressing (`/<bucket>/<key>`),
-// a bare subresource sent as `?uploads=`, a download under its original name, the `ETag` readable in the browser once
+// a bare subresource sent as `?uploads=`, the `ETag` readable in the browser once
 // the bucket's CORS rules expose it, and a part whose length differs from the signed one being refused.
 //
 // UNVERIFIED (none of those pages says so; standard S3 behaviour):
+// - that GetObject honours `response-content-disposition`. The name is ALSO stored on the object as
+//   `Content-Disposition` when the upload starts, and a download did get its original name; which of the two gave
+//   it was not told apart.
 // - that custom metadata (`x-amz-meta-*`) is accepted by CreateMultipartUpload and returned by HeadObject. The
 //   original name is kept in the upload record too (see `plan.ts`), so nothing depends on it.
 //

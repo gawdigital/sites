@@ -132,8 +132,13 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
 - The upload route has to keep the storage from being used by anyone but paying customers. It asks `acceptsSources`
   when an upload starts, when more parts are signed and when it completes (a refund can come in between); checks
   `validateUpload` and stores the record in one step, so that two starts at once cannot share the same room; signs
-  each part with its planned length; and uses `PREVIEW_FILE_SETTINGS` unless it is told it is production.
-- No R2 or cron binding in `wrangler.jsonc`; no secrets set; no mail sender for the effects; no translations for the
+  each part with its planned length; and uses `PREVIEW_FILE_SETTINGS` unless it is told it is production. An upload
+  refused when it completes is aborted at R2. To settle: an order sent back for new files still counts the old ones
+  in its cap, so either they are deleted then or the customer can remove them.
+- Nothing says "the files are complete" yet, the step from `awaiting-files` to `in-queue` (classic) or `ai-draft`
+  (AI). It must wait until no upload of the order is running.
+- No R2 or cron binding in `wrangler.jsonc`; of the secrets only those of Access and R2 are set; no mail
+  sender for the effects; no translations for the
   e-mail templates.
 - `deps.booking()` (settings, calendar busy time, technicians) has no implementation: nothing reads the
   calendars into a `BookingContext` yet, and `order-paid` does not write the session to a calendar. Whatever
@@ -194,7 +199,7 @@ Each is marked in the code where it matters, with what the code does instead.
   `exchange_rate` is defaulted; whether `custom_id` is unique and matched exactly; whether a negative
   `unit_price` is accepted; the status for wrong client credentials; and that its rounding matches ours (the
   mismatch alert watches this).
-- **R2** (`files/r2.ts`, `retention.ts`): custom metadata on multipart uploads; whether a multipart object's age
+- **R2** (`files/r2.ts`, `retention.ts`): `response-content-disposition` on GetObject; custom metadata on multipart uploads; whether a multipart object's age
   counts from completion.
 - **D1** (`db/d1.ts`): the values `bind()` takes; `ON CONFLICT` and partial indexes (core SQLite, not named in
   D1's pages). `wrangler d1 migrations apply --local` settles the second.
@@ -220,16 +225,18 @@ credentials never go into the repository.
    jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's
    Production and Previews Base sets. Give the previews a database of their own first (`previews` in
    `wrangler.jsonc`): the `uploads` table says what a bucket holds, so two buckets cannot share one. Set CORS on
-   each bucket: the origins that upload to it (the site's for production, the workers.dev and preview addresses for
-   the other), methods `PUT` and `GET`, and `ETag` among the exposed headers (the browser needs each part's ETag). Add the two lifecycle rules described in
+   each bucket: the origins that upload to it (for production the site's, and the deployed Worker's workers.dev
+   address while it is in use; for the other the previews' addresses), methods `PUT` and `GET`, and `ETag` among
+   the exposed headers (the browser needs each part's ETag). Add the two lifecycle rules described in
    `files/retention.ts` as a backstop.
 3. **Secrets**, with `wrangler secret put` on the gawstudio Worker (`.dev.vars` locally, never committed). The
    contact form's are `TURNSTILE_SECRET_KEY`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`. This
    groundwork needs `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` for the admin (the team's domain and the AUD tag of the
-   Access application for `/admin`; 403 to everyone until both are set), and, under names still to be chosen: the Comgate merchant id and secret; the Fakturoid client
-   id, client secret, account slug and User-Agent contact; the R2 account id (the key is `R2_ACCESS_KEY_ID` and
-   `R2_SECRET_ACCESS_KEY`); the Google OAuth client id and secret; the Apple team id, key id, Services ID and private key; the
-   calendar credentials (an iCloud app-specific password, Google access).
+   Access application for `/admin`; 403 to everyone until both are set), `R2_ACCESS_KEY_ID` and
+   `R2_SECRET_ACCESS_KEY`, and, under names still to be chosen: the R2 account id; the Comgate merchant id and
+   secret; the Fakturoid client id, client secret, account slug and User-Agent contact; the Google OAuth client id
+   and secret; the Apple team id, key id, Services ID and private key; the calendar credentials (an iCloud
+   app-specific password, Google access).
 4. **Comgate portal.** Set the result URL to the notification route, enable the card method (Apple Pay and
    Google Pay follow), and settle the allowed-IP question above before relying on API calls from a Worker.
 5. **Routes.** A checkout endpoint (`startCheckout`), the provider's notification endpoint
