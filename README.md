@@ -171,7 +171,7 @@ indicator. All are prerendered but the two order pages, which the Worker renders
   once, and after every new migration; until then the order pages answer 503 in `dev` and `serve`.
 - **Not wired yet**: the booking and order forms are only drawn (their button is disabled and a note leads to the
   contact page); the offer's card leads to the contact page, whose "Write to us" card opens gawgroup.cz's contact
-  form with the studio's topic; the cart, the account and the sound sample's player are only drawn.
+  form with the studio's topic; the cart and the sound sample's player are only drawn.
 - **Not launched**: the Worker has no route (gawstudio.cz still serves the old site) and is not in the deploy
   workflow; every page carries `noindex` until `LAUNCHED` in `src/lib/site.ts` is turned on. CI gives every pull
   request an isolated preview; the Worker `gawstudio` itself is on workers.dev only.
