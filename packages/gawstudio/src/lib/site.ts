@@ -1,11 +1,9 @@
-// What the site is made of: its pages, its navigation, the studio's address, and the one stylesheet every page
-// ships inline. The design is G.A.W.Studio's own (issue #29): of the other sites it uses the typeface, the phone's
-// menu and the form spec (the fields of `@gaw/ui`, in this site's colours).
-import font from '@gaw/ui/assets/kumbh.ttf?url';
-import { formFieldsCss } from '@gaw/ui/styles.ts';
+// What the site is made of: its pages, its navigation, the studio's address, and the stylesheet every page ships
+// inline: the shared one of the G.A.W. sites (`@gaw/ui`: frame, header, footer, phone menu, sizes) with the studio's
+// colours, columns and picture cards over it, and the form spec where there is a form.
+import { ADDITIONS_CSS, formCss, formFieldsCss, stylesheet } from '@gaw/ui/styles.ts';
 
 import { ADMIN } from './admin.ts';
-import grain from './art/grain.png?url';
 import admin from './styles/admin.css?raw';
 import form from './styles/form.css?raw';
 import css from './styles/site.css?raw';
@@ -53,21 +51,14 @@ export const STUDIO = {
 
 /** Without JavaScript the overlay cannot open, so a phone keeps the menu's links on the page, under the badge. */
 const NOSCRIPT =
-  '@media (max-width:860px){.mnav{display:none}.top{padding-top:150px}.nav{display:flex;position:static;height:auto;flex-wrap:wrap;gap:14px 22px;padding:0 16px 28px}.nav .icons{display:none}}';
+  '@media (max-width:768px){.mnav{display:none}.menu{display:flex;position:static;height:auto;flex-wrap:wrap;gap:14px 22px;padding-top:150px;font-size:14px}.menu .icons{display:none}main{padding-top:28px}}';
 
-/** The font is asked for before the stylesheet is parsed, as on the other sites (`@gaw/ui/styles.ts`). */
-export const STYLES = `<link rel="preload" href="${font}" as="font" type="font/ttf" crossorigin><style>${css
-  .replace('%FONT%', font)
-  .replace('%GRAIN%', grain)}</style><noscript><style>${NOSCRIPT}</style></noscript>`;
+export const STYLES = `${stylesheet([], [css])}<noscript><style>${NOSCRIPT}</style></noscript>`;
 
-/**
- * The form pages' rules, after the page's own: the shared field spec, then this site's colours and its form layout.
- * The spec's tokens are the indicator's two colours.
- */
-export const FORM_STYLES = `<style>${formFieldsCss('.fg{--fok:var(--green);--fbad:var(--pink)}')}${form}</style>`;
+/** The form pages' rules, after the page's own: the shared form spec, then this site's colours and its own additions. */
+export const FORM_STYLES = `<style>${formCss('')}${formFieldsCss('')}${ADDITIONS_CSS}${form}</style>`;
 
 /** The admin's own rules, after the form's. */
 export const ADMIN_STYLES = `<style>${admin}</style>`;
 
-/** A heading with its last line in the accent colour, as the design sets its claims: `Make it<br>happen...`. */
-export const accent = (html: string) => html.replace(/^(.*<br>)?(.*)$/s, '$1<em>$2</em>');
+export { accent } from './claim.ts';

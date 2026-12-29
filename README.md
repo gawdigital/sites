@@ -7,7 +7,7 @@ SvelteKit and deployed to its own Cloudflare Worker, and **gawstudio.cz**, which
 |------|------------|
 | `packages/gawdigital` | The gawdigital.cz site (SvelteKit 3, Svelte 5, `@sveltejs/adapter-cloudflare`) |
 | `packages/gawgroup` | The gawgroup.cz site, the same stack and conventions |
-| `packages/gawstudio` | The gawstudio.cz site: the same stack, its own design; the pages, the order pages and the admin on D1, and server modules no route uses yet; not deployed |
+| `packages/gawstudio` | The gawstudio.cz site: the same stack, its own colours, artwork and layout; the pages, the order pages and the admin on D1, and server modules no route uses yet; not deployed |
 | `common/company` | What every site says about the company: its registered details and the list of brands, as data |
 | `common/contact` | The contact form's server side: reading and validating a post, Turnstile, the rate limit, SMTP delivery; a site adds its own fields and message |
 | `common/ui` | Shared components (header, footer, mobile menu, language switch, hatch), the themes (the default one and the group's gold one, `styles/gawgroup.css`) and their inline scripts, and the form spec: the fields, pills, verification box and form cards with their styles and scripts, in each site's colours |
@@ -149,14 +149,14 @@ Both need the repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit rights) an
 
 The recording studio's site, planned in issue #29. So far it is the five pages of the design (home, recording, mix,
 mastering, contact) and each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) in English,
-German and Czech: no client framework, and no script but the language ones, the phone's menu and the fields'
+German and Czech: no client framework, and no script but the small inline ones the other sites have and the fields'
 indicator. All are prerendered but the two order pages, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
 
-- **Design**: G.A.W.Studio's own, not the shared theme: one stylesheet (`src/lib/styles/site.css`) drawn from the
-  1680 px design, every length a multiple of the design's pixel (`--px`) so the page scales with the window; one
-  column on a phone, where the menu is the other sites' overlay behind three dots. The typeface, the language
-  switch, that menu, the company's details and the forms' fields (the shared form spec, in the studio's colours:
-  `src/lib/styles/form.css`) come from `common/`.
+- **Design**: the other sites' frame, header, footer, phone menu, type sizes, buttons and spacing come from
+  `common/ui`, so they are changed there for all three. `src/lib/styles/site.css` over it holds only what is the
+  studio's: its colours, the two columns under a claim and the cards with a picture; `src/lib/styles/form.css` does
+  the same over the shared form spec. The dark shape behind the content is drawn taller than a short page: the frame
+  clips it, so the page ends with its footer and its grain (`src/lib/frame.test.ts`).
 - **Copy**: `packages/gawstudio/src/lib/translations`. The design's body copy is placeholder text, so every
   description is provisional, in all three languages, until the owner approves it.
 - **Technicians**: who mixes and masters, how much they get through in a week and what they charge are rows in the
