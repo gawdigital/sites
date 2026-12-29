@@ -23,6 +23,7 @@ jobs:
       - name: Run the Node tooling on Bun
         # Lifecycle scripts (workerd's postinstall) call `node`; this `node` is Bun, so nothing runs on the runner's Node.
         run: |
+          echo "RUNNER_NODE=$(command -v node)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/bun-as-node"
           ln -s "$(command -v bun)" "$RUNNER_TEMP/bun-as-node/node"
           echo "$RUNNER_TEMP/bun-as-node" >> "$GITHUB_PATH"
@@ -66,7 +67,10 @@ jobs:
           --preview-alias pr-${{ github.event.pull_request.number }}
           --message "PR #${{ github.event.pull_request.number }}"
       - name: Upload a preview version of gawstudio
-        # As for gawgroup: it needs the Worker `gawstudio` to exist, and a failure does not fail the checks.
+        # As for gawgroup: it needs the Worker `gawstudio` to exist, and a failure does not fail the checks. Unlike the
+        # other two it is an isolated preview (`wrangler preview`, open beta): it runs with the `previews` bindings of
+        # wrangler.jsonc and the Worker's "Previews Base" secrets, never with the production ones. The one command that
+        # runs on the runner's Node: under Bun the API refuses the upload (`_headers` gets a content type with a charset).
         if: github.event.pull_request.head.repo.full_name == github.repository
         id: preview-gawstudio
         continue-on-error: true
@@ -76,8 +80,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-gawstudio.ndjson
         run: >-
-          bun --bun wrangler versions upload
-          --preview-alias pr-${{ github.event.pull_request.number }}
+          "$RUNNER_NODE" node_modules/wrangler/bin/wrangler.js preview
+          --name pr-${{ github.event.pull_request.number }}
           --message "PR #${{ github.event.pull_request.number }}"
       - name: Comment the preview links on the pull request
         if: steps.preview.outcome == 'success'
@@ -91,9 +95,13 @@ jobs:
             const uploadOf = (site) => {
               const file = `${process.env.OUTPUT_DIR}/wrangler-${site}.ndjson`;
               if (!fs.existsSync(file)) return undefined;
-              return fs.readFileSync(file, 'utf8')
+              const entry = fs.readFileSync(file, 'utf8')
                 .split('\n').filter(Boolean).map((line) => JSON.parse(line))
-                .findLast((entry) => entry.type === 'version-upload');
+                .findLast(({ type }) => type === 'version-upload' || type === 'preview');
+              // `wrangler preview` names the same things differently.
+              return entry?.type !== 'preview' ? entry : {
+                preview_alias_url: entry.preview_urls?.[0], preview_url: entry.deployment_urls?.[0], version_id: entry.deployment_id,
+              };
             };
             const uploads = ['gawdigital', 'gawgroup', 'gawstudio'].map((site) => [site, uploadOf(site)]);
             if (!uploads[0][1]) throw new Error('Wrangler reported no version upload.');

@@ -124,7 +124,9 @@ tested and built, and gets a preview, but is not deployed yet.
 
 - **Pull requests** (`.github/workflows/ci.yml`): install, check, test, build, then upload a preview version of each
   site with `bun --bun wrangler versions upload --preview-alias pr-<number>`; a comment on the pull request (updated
-  on every push) and the step summary name the URLs. The uploads of gawgroup and gawstudio may fail without failing the run (the row in
+  on every push) and the step summary name the URLs. gawstudio's is an isolated preview instead (`wrangler preview
+  --name pr-<number>`), which has its own secrets and bindings, see its owner steps; that command alone runs on the
+  runner's Node, because Cloudflare refuses what it uploads under Bun. The uploads of gawgroup and gawstudio may fail without failing the run (the row in
   the comment then says so).
 - **`main`** (`.github/workflows/deploy.yml`): the same checks, then `bun run deploy` (`bun --bun wrangler deploy`)
   for gawdigital and after it for gawgroup, so a failure of the second leaves the first deployed.
@@ -186,7 +188,12 @@ indicator. All are prerendered but the two order pages, which the Worker renders
 3. Put the team's domain (`<team>.cloudflareaccess.com`) and the application's AUD tag into the Worker's secrets
    `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, in `packages/gawstudio`: `bunx --bun wrangler secret put <NAME>`.
 4. Before launch, decide on the production database: deployments and previews are bound to the same one
-   (`gawstudio-preview`), so an edit made on a preview changes both.
+   (`gawstudio-preview`), so an edit made on a preview changes both. The previews' binding is the one under
+   `previews` in `wrangler.jsonc`.
+5. The Worker has two sets of secrets, chosen by the switch above the list in Settings → Variables and secrets:
+   **Production** for the deployed site and **Previews Base** for the pull requests' previews, which inherit nothing
+   from the first. The names are the same in both. `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` differ: a key to
+   the production bucket in the one, to the test bucket in the other. A changed base secret reaches new previews only.
 
 ## gawgroup.cz
 

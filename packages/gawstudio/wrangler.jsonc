@@ -21,6 +21,19 @@
     }
   ],
   "observability": { "enabled": true },
+  // What a pull request's preview runs with (`wrangler preview`, in CI). It inherits none of the bindings above and
+  // none of the production secrets: its own are the "Previews Base" ones in the dashboard, so a preview never holds
+  // a key to the production storage. The database is the same one until the launch gives production its own.
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "gawstudio-preview",
+        "database_id": "3032ae43-05f1-489e-a523-1e60c0fb2c4a",
+        "migrations_dir": "src/lib/server/db/migrations"
+      }
+    ]
+  },
   // No routes yet: gawstudio.cz still serves the old site, and this Worker takes the domain over at launch (issue
   // #29). Until then it is reachable on workers.dev only, and every page asks not to be indexed.
   "workers_dev": true,
