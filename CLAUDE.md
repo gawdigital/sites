@@ -18,7 +18,7 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) alone needs Node, sinc
   `name@example.com` are fine.
 - **Secrets live only in Cloudflare**, on each site's Worker (`wrangler secret put`, or `wrangler versions secret put`
   while the latest version is an undeployed preview; `.dev.vars` locally, never committed): `TURNSTILE_SECRET_KEY`,
-  `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`.
+  `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`; gawstudio also has `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`.
 - Each site's Turnstile widget lists its production domain only, so previews cannot send mail (they carry the
   production secrets). Do not add `workers.dev` or other test hostnames to a widget.
 - Every change goes through a pull request; CI checks, tests and builds it and uploads a preview. `main` deploys
@@ -28,7 +28,9 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) alone needs Node, sinc
   design copy; `de` and `cs` are AI-checked, awaiting a native speaker's review).
 - Uppercase comes from CSS `text-transform:uppercase`, never typed into the copy (acronyms and names excepted).
 - Pages are prerendered with `csr = false`; behaviour comes from small inline scripts and must work without
-  JavaScript (Turnstile excepted). `/api/contact` is the only server route.
+  JavaScript (Turnstile excepted). `/api/contact` is the only server route. Exceptions, in gawstudio only: `/mix/order`,
+  `/mastering/order` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians, their
+  capacity and their prices are data, edited in `/admin`, never constants in the code.
 - English paths in every locale: `/de/contact`, never `/de/kontakt`. English is unprefixed.
 - Background hatch groups never sit on the page's centre line (the gap between two columns) one under another: one
   on it is fine, two in a row look like a column. Alternate them left and right (see `hatch.ts`, `hatch.test.ts`).

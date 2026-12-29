@@ -7,7 +7,7 @@ SvelteKit and deployed to its own Cloudflare Worker, and **gawstudio.cz**, which
 |------|------------|
 | `packages/gawdigital` | The gawdigital.cz site (SvelteKit 3, Svelte 5, `@sveltejs/adapter-cloudflare`) |
 | `packages/gawgroup` | The gawgroup.cz site, the same stack and conventions |
-| `packages/gawstudio` | The gawstudio.cz site: the same stack, its own design; the pages, and server modules no route uses yet; not deployed |
+| `packages/gawstudio` | The gawstudio.cz site: the same stack, its own design; the pages, the order pages and the admin on D1, and server modules no route uses yet; not deployed |
 | `common/company` | What every site says about the company: its registered details and the list of brands, as data |
 | `common/contact` | The contact form's server side: reading and validating a post, Turnstile, the rate limit, SMTP delivery; a site adds its own fields and message |
 | `common/ui` | Shared components (header, footer, mobile menu, language switch, hatch), the themes (the default one and the group's gold one, `styles/gawgroup.css`) and their inline scripts, and the form spec: the fields, pills, verification box and form cards with their styles and scripts, in each site's colours |
@@ -147,8 +147,8 @@ Both need the repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit rights) an
 
 The recording studio's site, planned in issue #29. So far it is the five pages of the design (home, recording, mix,
 mastering, contact) and each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) in English,
-German and Czech: prerendered, no client framework, and no script but the language ones, the phone's menu and the
-fields' indicator. Booking, orders, payments and accounts come in the issue's later phases.
+German and Czech: no client framework, and no script but the language ones, the phone's menu and the fields'
+indicator. All are prerendered but the two order pages, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
 
 - **Design**: G.A.W.Studio's own, not the shared theme: one stylesheet (`src/lib/styles/site.css`) drawn from the
   1680 px design, every length a multiple of the design's pixel (`--px`) so the page scales with the window; one
@@ -157,6 +157,16 @@ fields' indicator. Booking, orders, payments and accounts come in the issue's la
   `src/lib/styles/form.css`) come from `common/`.
 - **Copy**: `packages/gawstudio/src/lib/translations`. The design's body copy is placeholder text, so every
   description is provisional, in all three languages, until the owner approves it.
+- **Technicians**: who mixes and masters, how much they get through in a week and what they charge are rows in the
+  D1 database (binding `DB`), edited at `/admin` without a deploy. `/mix/order` and `/mastering/order` show them on
+  the next request; when the database cannot be read they answer 503, never an old price. What the services are,
+  VAT, discounts, add-ons and the recording prices are still code (`src/lib/server/README.md`).
+- **Admin**: `/admin` has one address and no language switch: it speaks the browser's language (English, German or
+  Czech, else English). Cloudflare Access stands in front of it, and the Worker checks Access's token itself on
+  every request; without `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` it answers 403 to everyone. There is no way around
+  that locally either.
+- **Local database**: in `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`
+  once, and after every new migration; until then the order pages answer 503 in `dev` and `serve`.
 - **Not wired yet**: the booking and order forms are only drawn (their button is disabled and a note leads to the
   contact page); the offer's card leads to the contact page, whose "Write to us" card opens gawgroup.cz's contact
   form with the studio's topic; the cart, the account and the sound sample's player are only drawn.
@@ -164,6 +174,17 @@ fields' indicator. Booking, orders, payments and accounts come in the issue's la
   workflow; every page carries `noindex` until `LAUNCHED` in `src/lib/site.ts` is turned on. CI uploads a preview
   version once the Worker `gawstudio` exists (an owner step: one `bun run deploy` in `packages/gawstudio`, which
   publishes it on workers.dev only).
+
+### Owner steps (gawstudio.cz)
+
+1. Apply the migrations to the database, before the version that needs them is uploaded or deployed: in
+   `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --remote`. No workflow does it.
+2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
+   the Worker (its workers.dev and preview addresses included), with a policy naming who may enter.
+3. Put the team's domain (`<team>.cloudflareaccess.com`) and the application's AUD tag into the Worker's secrets
+   `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, in `packages/gawstudio`: `bunx --bun wrangler secret put <NAME>`.
+4. Before launch, decide on the production database: deployments and previews are bound to the same one
+   (`gawstudio-preview`), so an edit made on a preview changes both.
 
 ## gawgroup.cz
 

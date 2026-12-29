@@ -1,8 +1,9 @@
 # G.A.W.Studio server groundwork
 
-The server side of gawstudio.cz (issue #29), as modules of plain TypeScript with their tests beside them. Nothing
-here is wired to the site yet: no routes, no bindings, no mail. Every module takes what it needs from outside
-(`fetch`, the clock, a store) as an argument, so each runs under `bun test` as it is.
+The server side of gawstudio.cz (issue #29), as modules of plain TypeScript with their tests beside them. Wired to the
+site so far: the technicians and their prices, from D1 to the order pages and the admin. The rest has no route, no
+binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a store) as an argument,
+so each runs under `bun test` as it is.
 
 Conventions throughout: instants are epoch milliseconds (the orders keep ISO strings), money is a whole number of
 minor units beside its currency, failures a caller is expected to handle are returned as values, and anything the
@@ -13,15 +14,44 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | Module      | What it does                                                                                                                                                                                                 |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `shared`    | What two modules must agree on: money arithmetic (`lineAmount`, `documentTotals`, rounding half away from zero) and the technician id (`TechnicianId`, `technicianProblems`).                                |
-| `orders`    | The catalogue, the quote (`quote`), the order's lifecycle per flow (`transition`: classic, recording, AI) and the technicians' queue with delivery dates.                                                    |
+| `orders`    | The catalogue, what an order page shows of it (`offerOf`), the quote (`quote`), the order's lifecycle per flow (`transition`: classic, recording, AI) and the technicians' queue with delivery dates.                                                    |
 | `booking`   | The studio's day: offered slots (`availability`), and the pure state machine of holds and sessions (`hold`, `confirm`, `confirmLate`, `expire`, `release`). `testing.ts` is its testing entry.               |
 | `calendars` | The shared calendars behind one interface: iCloud over CalDAV, Google Calendar, an iCalendar reader, the conflict report, a fake.                                                                            |
 | `payments`  | `PaymentProvider`, the Comgate adapter, `FakeProvider`, and `applyPaymentEvent`, which turns a provider's event into "confirm" or "release" at most once.                                                    |
 | `invoicing` | `InvoicingProvider`, the Fakturoid adapter (invoice, payment, correction, e-mail), `FakeInvoicing`, and `expectedTotal`.                                                                                     |
-| `auth`      | Accounts without passwords: magic links, Google and Apple sign-in, sessions in an HttpOnly cookie, behind `AuthStore`.                                                                                       |
+| `auth`      | Accounts without passwords: magic links, Google and Apple sign-in, sessions in an HttpOnly cookie, behind `AuthStore`; for the admin, Cloudflare Access's token (`accessFailure`).                                                                                       |
 | `files`     | Order files on R2: presigned multipart uploads and downloads, the upload plan, pasted links, retention and the deletion plan.                                                                                |
 | `checkout`  | The use cases that put the above together: `startCheckout`, `handlePaymentNotification`, `sweep`, and `checkoutReport`. Side effects leave as data (`Effect`).                                               |
-| `db`        | D1: the schema (`migrations/`), `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
+| `admin`     | The admin page's load and actions (`adminPage`), its form in human units, and the headers of every answer under `/admin`. |
+| `db`        | D1: the schema (`migrations/`), `CatalogueRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
+
+Two files stand beside them: `platform.ts` (the Worker's bindings) and `order-page.ts` (the order pages' load).
+
+### The catalogue: what is data and what is code
+
+`Catalogue` is put together (`catalogueOf`) from two halves:
+
+- **Data, in D1** (`technicians`, `technician_prices`; migration 0003): each technician's id, name, weekly capacity in
+  load units (1000 = one plain mix), place in the list, whether they are switched on, and one net price per service
+  and currency, in minor units. `CatalogueRepository` reads and writes them, and the admin is their only editor.
+- **Code, in `orders/rules.ts`** (`STUDIO_RULES`): the services and their weights in the queue, VAT, discounts,
+  add-ons and the recording prices. Changing them is a deploy.
+
+`CatalogueRepository.read()` holds active technicians only, so nobody who is switched off can be ordered, be
+"anyone's" choice or set a "from" price. A row is never deleted: orders and queued work name it by its id, which is
+why the id cannot be changed either. Every write names the `revision` it was made from and answers `conflict` when
+the row has moved on. The preparation surcharge an order page shows is the difference between the technician's
+`mix-preprocess` and `mix` prices, so the first is refused without the second in the same currency.
+
+`EXAMPLE_CATALOGUE` is the tests' fixture and nothing the site shows. A test holds it to the migration's seed.
+
+### The admin
+
+`/admin` lists the technicians, adds, edits and switches them off and on, with plain forms. Cloudflare Access is in
+front of it, and `accessFailure` checks its `Cf-Access-Jwt-Assertion` again on every load and every action: the
+signature against the team's certs, audience, issuer, expiry and start. Anything short of that is a 403 with no data:
+a missing setting, certs that cannot be fetched, a cookie without the header. The certs are fetched for each request,
+since the keys rotate and an admin is used rarely.
 
 ### Where the modules meet
 
@@ -95,9 +125,12 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
 
 ## Not wired yet
 
-- No route calls any of this: `/api/contact` is still the site's only server route, and pages are prerendered.
-- No D1, R2 or cron binding in `wrangler.jsonc`; no secrets set; no mail sender for the effects; no translations
-  for the e-mail templates.
+- No route takes an order: only the two order pages and `/admin` are rendered on request, and only for the
+  catalogue. The order forms stay disabled, and nothing calls the checkout, booking, payments, files or sign-in.
+- The order pages show net EUR prices for the chosen number of songs; the quantity discount and VAT that `quote`
+  applies are not shown yet.
+- No R2 or cron binding in `wrangler.jsonc`; no secrets set; no mail sender for the effects; no translations for the
+  e-mail templates.
 - `deps.booking()` (settings, calendar busy time, technicians) has no implementation: nothing reads the
   calendars into a `BookingContext` yet, and `order-paid` does not write the session to a calendar. Whatever
   does must treat a reading with `problems` as incomplete, not as free.
@@ -106,7 +139,9 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
 - Over CalDAV a booking's event has one UID per calendar (`uidInCalendar`), made from the booking id and the
   path of the calendar's URL. Store that URL and keep it: under another path the events already written are no
   longer found by `update` and `remove`, and a second `write` adds a second event.
-- Catalogue, booking, order and checkout settings are constants; there is no admin and no table for them.
+- Booking, order and checkout settings, and the catalogue's rules (above), are constants; the admin does not hold them.
+- The booking's technicians (who can be asked for at a recording) are a setting of their own, not read from the
+  table; `technicianProblems` reports an id the catalogue does not have, one that is switched off included.
 - The `payments` and `invoices` tables and their repositories are not used by `D1CheckoutStore`, which keeps the
   payment's record and the invoice's id inside the checkout row. Mirror them if they are wanted as rows.
 - Account deletion: `deleteAccount` returns a plan; nothing carries it out (`OrderRepository.anonymise` exists for
@@ -118,7 +153,7 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
 
 ## Owner decisions
 
-- **Prices.** `EXAMPLE_CATALOGUE` is a starting point: recording 800 Kč an hour net, the old store's EUR prices
+- **Prices.** The seed of migration 0003 and `STUDIO_RULES` are a starting point: recording 800 Kč an hour net, the old store's EUR prices
   taken as net, no add-on prices. The two AI services (`ai-mix`, `ai-mastering`) are placeholders: prices, queue
   weights and who curates them.
 - **Booking.** Lead time (24 h), horizon, opening hours and "every day of the week" are placeholders.
@@ -173,17 +208,19 @@ Each is marked in the code where it matters, with what the code does instead.
 Changes to `wrangler.jsonc` and the dashboard, in the order they unblock things. Account ids, bucket names and
 credentials never go into the repository.
 
-1. **D1.** Create the database and add its binding to `packages/gawstudio/wrangler.jsonc` with
-   `migrations_dir` set to `src/lib/server/db/migrations`. Apply with
-   `bunx --bun wrangler d1 migrations apply <database> --local`, then `--remote`. Migrations are append-only:
-   add `0003_….sql`, never edit an applied file.
+1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
+   `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
+   needs them is uploaded: without migration 0003 the order pages answer 503. Migrations are append-only: add
+   `0004_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
+   for deployments and previews.
 2. **R2.** Create the bucket (in the `eu` jurisdiction if wanted; it cannot be changed later) and an R2 API token
    for it. Set CORS on the bucket: the site's origin, methods `PUT` and `GET`, and `ETag` among the exposed
    headers (the browser needs each part's ETag). Add the two lifecycle rules described in
    `files/retention.ts` as a backstop.
 3. **Secrets**, with `wrangler secret put` on the gawstudio Worker (`.dev.vars` locally, never committed). The
    contact form's are `TURNSTILE_SECRET_KEY`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`. This
-   groundwork needs, under names still to be chosen: the Comgate merchant id and secret; the Fakturoid client
+   groundwork needs `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` for the admin (the team's domain and the AUD tag of the
+   Access application for `/admin`; 403 to everyone until both are set), and, under names still to be chosen: the Comgate merchant id and secret; the Fakturoid client
    id, client secret, account slug and User-Agent contact; the R2 account id, access key id and secret access
    key; the Google OAuth client id and secret; the Apple team id, key id, Services ID and private key; the
    calendar credentials (an iCloud app-specific password, Google access).
