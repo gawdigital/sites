@@ -25,7 +25,6 @@
 /* The spec styles the e-mail input; here every kind of input is a field. */
 .cform .fbox input,.cform .fbox select{display:block;width:100%;margin:0;font:inherit;font-weight:500;color:var(--text);outline:none;-webkit-appearance:none;appearance:none}
 .fg .cform .fbox input{height:100%;background:transparent;border:0;border-radius:18px;padding:34px 18px 13px;font-size:17px;line-height:1.3529;box-shadow:none}
-.fg .cform .fbox input[type=date]{min-height:100%}
 .cform select option{background:var(--panel);color:var(--text)}
 @media (max-width:768px){
   .card .cform h2{font-size:20px}

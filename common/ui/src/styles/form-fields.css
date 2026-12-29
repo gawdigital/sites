@@ -20,6 +20,10 @@
 .fg .cform .fbox input[type=email],.fg .cform .fbox select,.fg .cform .fbox textarea{height:100%;background:transparent;border:0;
   border-radius:18px;padding:34px 18px 13px;font-size:17px;line-height:1.3529;box-shadow:none}
 .fg .cform .fbox input:focus-visible,.fg .cform .fbox select:focus-visible,.fg .cform .fbox textarea:focus-visible{border:0;box-shadow:none}
+/* A date or a time, a field like any other: WebKit centres its value and, once it is stripped of its appearance, makes
+   the control only as tall as the value, which is nothing while it is empty. */
+.fg .cform .fbox input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){min-width:0;min-height:100%;text-align:left}
+.fg .cform .fbox input::-webkit-date-and-time-value{margin:0;min-height:1.3529em;text-align:left}
 /* an autofilled field: the browser's own paint (a pale yellow in Safari) is held off by a background transition it
    never finishes; the field shows a little brighter instead, a light veil of the text colour over the box's fill and
    an edge toward the focus colour, and the text keeps the page's colour; focus looks as on any field */
