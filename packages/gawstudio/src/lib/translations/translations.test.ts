@@ -38,14 +38,13 @@ describe('the translation files', () => {
 
   // The studio is on first-name terms with its customers in Czech; the admin, for the studio's own people, is not.
   test('Czech addresses the customer informally', async () => {
-    // Every word in "-te" is a formal verb until listed here as something else.
-    const others = ['date', 'note', 'quote', 'write'];
+    const texts = (tree: object): string[] => Object.values(tree).flatMap((v) => (typeof v === 'string' ? v : texts(v)));
     const formalIn = (copy: string) =>
-      (copy.match(/(?<!\p{L})(?:vás|vám|vámi|váš|vaš\p{L}*|\p{L}+te)(?!\p{L})/giu) ?? []).filter((word) => !others.includes(word.toLowerCase()));
+      copy.match(/(?<!\p{L})(?:vás|vám|vámi|váš|vaš\p{L}*|\p{L}+te)(?!\p{L})/giu) ?? [];
     for (const word of ['Vyberte', 'zkuste', 'Nechte', 'svěřte', 'Buďte', 'jste', 'napíšete', 'vaše', 'Vám']) expect(formalIn(`A ${word}.`)).toEqual([word]);
     expect(formalIn('Tvoje věta je ještě text, vyber.')).toEqual([]);
     for (const ns of namespaces.filter((n) => n !== 'admin')) {
-      const copy = await Bun.file(join(dir, ns, 'cs.json')).text();
+      const copy = texts(await read(join(ns, 'cs.json'))).join('\n');
       expect({ ns, formal: formalIn(copy) }).toEqual({ ns, formal: [] });
     }
   });

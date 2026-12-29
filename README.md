@@ -180,7 +180,7 @@ fields' indicator and the sound sample's player. All are prerendered but the two
   a rate limit of its own. In production **it delivers nothing until owner step 7 is done**: the visitor reads that
   the verification did not go through.
 - **The form in a preview** sends real mail, so that it can be tried before the launch: to the `MAIL_TO` of the
-  "Previews Base" secrets, with `[TEST]` in the subject. Turnstile's documented test secret (`previews.vars` in
+  "Previews Base" secrets, not to the studio's mailbox. Turnstile's documented test secret (`previews.vars` in
   `wrangler.jsonc`) belongs to the test site key the pages carry, and lets everybody through; what keeps strangers out is
   Cloudflare Access in front of every preview. To switch it off, remove `previews.vars`.
 - **Not wired yet**: the booking and order forms are only drawn (their button is disabled); the offer's card leads
