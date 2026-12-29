@@ -180,7 +180,9 @@ indicator. All are prerendered but the two order pages, which the Worker renders
 1. Apply the migrations to the database, before the version that needs them is uploaded or deployed: in
    `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --remote`. No workflow does it.
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
-   the Worker (its workers.dev and preview addresses included), with a policy naming who may enter.
+   the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
+   `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several
+   destinations, because the Worker accepts a single AUD tag.
 3. Put the team's domain (`<team>.cloudflareaccess.com`) and the application's AUD tag into the Worker's secrets
    `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`, in `packages/gawstudio`: `bunx --bun wrangler secret put <NAME>`.
 4. Before launch, decide on the production database: deployments and previews are bound to the same one
