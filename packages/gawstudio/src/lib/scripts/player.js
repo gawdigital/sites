@@ -28,8 +28,8 @@ function pause(){if(!want)return;want=false;if(now){at=place();fade(now.out,0);n
 function fail(){if(!bufs&&stop)stop.abort();pause();say(%FAILED%,true)}
 function play(){want=true;say(bufs?'':%LOADING%);show(true);clearTimeout(timer);timer=setTimeout(function(){if(want&&!now)fail()},WAIT);
 try{/* heard with the ring switch on silent too, where Safari has this */if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.onstatechange=function(){if(now&&ctx.state!=='running')pause()}}
-Promise.all([ctx.resume(),load()]).then(function(){if(want&&!now){start();say();show()}}).catch(function(){if(want)fail()})}catch(e){fail()}}
+try{if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.onstatechange=function(){if(ctx.state==='running'){if(!want)rest()}else if(now)pause()}}
+Promise.all([ctx.resume(),load()]).then(function(){if(!want||now)return;/* stopped again while the sound loaded */if(ctx.state!=='running')return pause();start();say();show()}).catch(function(){if(want)fail()})}catch(e){fail()}}
 P.addEventListener('click',function(){if(want)pause();else play()});
 T.addEventListener('click',function(){after=!after;T.classList.toggle('off',!after);T.querySelector('.now').textContent=after?%AFTER%:%BEFORE%;T.querySelector('.next').textContent=after?%TO_BEFORE%:%TO_AFTER%;
 if(N.classList.contains('sr'))say(after?%AFTER%:%BEFORE%);if(now)now.s.forEach(function(s,i){fade(s.g,+(after==!!i))})});
