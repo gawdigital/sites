@@ -6,5 +6,6 @@ export * from './catalogue.ts';
 export * from './rules.ts';
 export * from './example.ts';
 export * from './quote.ts';
+export * from './offers.ts';
 export * from './lifecycle.ts';
 export * from './queue.ts';

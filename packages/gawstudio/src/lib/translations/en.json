@@ -63,6 +63,7 @@
     "preprocess_text": "Includes rhythmic and pitch corrections.",
     "notes": "Notes",
     "from": "From {{price}}",
+    "unavailable": "We are not taking orders for this service at the moment. Please try again later.",
     "add_to_cart": "Add to cart",
     "name": "Name",
     "email": "E-mail",

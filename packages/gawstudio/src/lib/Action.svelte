@@ -4,6 +4,7 @@
   // payments exist (issue #29) the form is only drawn, as it will be once they do. Its button is disabled meanwhile,
   // with the form given no method or action: sent, it would put the name, e-mail and note in the page's URL and
   // look as if something had gone out. Wiring the form means dropping `disabled` and giving it its endpoint.
+  // An order page's engineers and prices come from the database (`offer`), with the request.
   import { localeOf } from '@gaw/i18n/locale.ts';
   import Field from '@gaw/ui/Field.svelte';
   import Select from '@gaw/ui/Select.svelte';
@@ -14,24 +15,25 @@
   import Card from './Card.svelte';
   import MapCard from './MapCard.svelte';
   import Shell from './Shell.svelte';
-  import { FORM_STYLES, OFFERS, type Service } from './site.ts';
+  import type { Offer } from './server/orders/offers.ts';
+  import { FORM_STYLES, type Service } from './site.ts';
   import { get } from './translations/index.ts';
 
-  let { name, image }: { name: Service; /** The picture behind the listener's words. */ image?: string } = $props();
+  let { name, image, offer }: { name: Service; /** The picture behind the listener's words. */ image?: string; /** What the service offers: an order page's. */ offer?: Offer } = $props();
 
   const { t } = get();
   const locale = $derived(localeOf(page.url.pathname));
   const ordered = $derived(name === 'recording' ? undefined : name);
-  const offer = $derived(ordered && OFFERS[ordered]);
   const action = $derived(t(offer ? 'common.order_now' : 'common.book_now'));
   const empty = $derived(t('form.required_empty'));
   const times = $derived((['morning', 'afternoon'] as const).map((value) => ({ value, label: t(`form.${value}`) })));
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
-  const from = $derived(offer && Math.min(...Object.values(offer.engineers)));
-  const price = $derived(from && new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(from));
-  // Without a script the price stays the lowest one; with it, it follows the engineer, the switch and the songs.
-  const PRICE = `(function(c){var f=document.querySelector('.cform'),p=f.querySelector('.fprice'),n=new Intl.NumberFormat(c.locale,{style:'currency',currency:'EUR'});function u(){var e=c.engineers[f.elements.engineer.value],s=f.elements.preprocess;p.textContent=e?n.format((e+(s&&s.checked?c.preprocess:0))*f.elements.tracks.value):c.from}f.addEventListener('change',u);u()})`;
-  const config = $derived(offer && JSON.stringify({ ...offer, locale, from: t('form.from', { price }) }).replace(/</g, '\\u003c'));
+  // Amounts are in minor units, a hundred to the euro and to the crown.
+  const price = $derived(offer?.from === undefined ? undefined : new Intl.NumberFormat(locale, { style: 'currency', currency: offer.currency }).format(offer.from / 100));
+  // Without a script the price stays the lowest one; with it, it follows the engineer, the switch and the songs, and
+  // the switch can be used only with an engineer who prepares the tracks too.
+  const PRICE = `(function(c){var f=document.querySelector('.cform'),p=f.querySelector('.fprice'),n=new Intl.NumberFormat(c.locale,{style:'currency',currency:c.currency});function u(){var v=f.elements.engineer.value,e=c.engineers.filter(function(o){return o.id===v})[0],s=f.elements.preprocess;if(s){s.disabled=!!e&&!e.prepared;if(s.disabled)s.checked=false}p.textContent=e?n.format((s&&s.checked?e.prepared:e.price)*f.elements.tracks.value/100):c.from}f.addEventListener('change',u);u()})`;
+  const config = $derived(price && JSON.stringify({ ...offer, locale, from: t('form.from', { price }) }).replace(/</g, '\\u003c'));
 </script>
 
 <svelte:head>{@html FORM_STYLES}</svelte:head>
@@ -54,14 +56,19 @@
           {#if offer}
             <h2 class="big">{t('form.order')}</h2>
             <p>{t(`common.${name}_text`)}</p>
-            <Select label={t('form.engineer')} name="engineer" options={Object.keys(offer.engineers).map((e) => ({ value: e, label: e }))} placeholder={t('form.choose_option')} status={empty} />
-            {#if offer.preprocess}
-              <label class="fsw"><input type="checkbox" name="preprocess" /><span class="sw" aria-hidden="true"></span><span><b>{t('form.preprocess')}</b>{t('form.preprocess_text')}</span></label>
+            {#if price}
+              <Select label={t('form.engineer')} name="engineer" options={offer.engineers.map((e) => ({ value: e.id, label: e.name }))} placeholder={t('form.choose_option')} status={empty} />
+              {#if offer.engineers.some((e) => e.prepared !== undefined)}
+                <label class="fsw"><input type="checkbox" name="preprocess" /><span class="sw" aria-hidden="true"></span><span><b>{t('form.preprocess')}</b>{t('form.preprocess_text')}</span></label>
+              {/if}
+              <Select label={t('form.tracks')} name="tracks" options={songs} placeholder="–" value="1" status={empty} />
+              <Field label={t('form.link')} name="link" type="url" title="https://wetransfer.com/downloads/…" status={empty} />
+              <TextArea label={t('form.notes')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
+              <p class="fprice">{t('form.from', { price })}</p>
+            {:else}
+              <!-- Nobody offers the service at the moment: there is no price to name and nothing to fill in. -->
+              <p><strong>{t('form.unavailable')}</strong></p>
             {/if}
-            <Select label={t('form.tracks')} name="tracks" options={songs} placeholder="–" value="1" status={empty} />
-            <Field label={t('form.link')} name="link" type="url" title="https://wetransfer.com/downloads/…" status={empty} />
-            <TextArea label={t('form.notes')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
-            <p class="fprice">{t('form.from', { price })}</p>
           {:else}
             <h2>{t('form.when')}</h2>
             <div class="frow">
@@ -77,7 +84,7 @@
             <TextArea label={t('form.note')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
           {/if}
           <!-- Disabled until the form is wired (issue #29): nothing can be sent, by the button or by Enter. -->
-          <button class="btn" type="submit" disabled>{offer ? t('form.add_to_cart') : action}</button>
+          {#if !offer || price}<button class="btn" type="submit" disabled>{offer ? t('form.add_to_cart') : action}</button>{/if}
         </form>
       </div>
     </Card>

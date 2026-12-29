@@ -63,6 +63,7 @@
     "preprocess_text": "Včetně rytmických a intonačních korekcí.",
     "notes": "Poznámky",
     "from": "Od {{price}}",
+    "unavailable": "Na tuto službu teď objednávky nepřijímáme. Zkuste to prosím později.",
     "add_to_cart": "Do košíku",
     "name": "Jméno",
     "email": "E-mail",

@@ -63,6 +63,7 @@
     "preprocess_text": "Inklusive Rhythmus- und Tonhöhenkorrektur.",
     "notes": "Anmerkungen",
     "from": "Ab {{price}}",
+    "unavailable": "Für diese Leistung nehmen wir derzeit keine Bestellungen an. Bitte versuchen Sie es später noch einmal.",
     "add_to_cart": "In den Warenkorb",
     "name": "Name",
     "email": "E-Mail",
