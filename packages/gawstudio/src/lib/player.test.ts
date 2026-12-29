@@ -59,7 +59,8 @@ function player({ fetches = () => Promise.resolve({ ok: true, arrayBuffer: async
   Object.assign(parts['.toggle'], { querySelector: find });
   parts['.note'].classList.toggle('sr', true);
 
-  const started: { when: number; from: number; gain: number; ended?: () => void }[] = [];
+  const started: { when: number; from: number; gain: number; stopped?: number; ended?: () => void }[] = [];
+  const page: Record<string, () => void> = {};
   let clock: Clock;
   let requests = 0;
   class Clock {
@@ -70,7 +71,7 @@ function player({ fetches = () => Promise.resolve({ ok: true, arrayBuffer: async
     constructor() {
       clock = this;
     }
-    resume = async () => void (this.state = 'running');
+    resume = async () => void ((this.state = 'running'), this.onstatechange?.());
     suspend = async () => void ((this.state = 'suspended'), this.onstatechange?.());
     decodeAudioData = (seconds: number, done: (b: unknown) => void) => done({ duration: seconds });
     createGain = () => {
@@ -79,22 +80,24 @@ function player({ fetches = () => Promise.resolve({ ok: true, arrayBuffer: async
     };
     createBufferSource = () => {
       const node = {
+        stopped: undefined as undefined | number,
         g: undefined as undefined | { gain: { value: number } },
         onended: undefined as undefined | (() => void),
         connect() {},
         start: (when: number, from: number) =>
-          void started.push({ when, from, get gain() { return node.g!.gain.value; }, get ended() { return node.onended; } }),
-        stop: () => {},
+          void started.push({ when, from, get gain() { return node.g!.gain.value; }, get stopped() { return node.stopped; }, get ended() { return node.onended; } }),
+        stop: (when: number) => void (node.stopped = when),
       };
       return node;
     };
   }
   const strings = Object.fromEntries([...source.matchAll(/%([A-Z_]+)%/g)].map(([, key]) => [key!, key!]));
   new Function('document', 'window', 'navigator', 'fetch', 'addEventListener', script(source, strings).slice(8, -9))(
-    { querySelector: () => root }, { AudioContext: Clock }, {}, () => (requests++, fetches()), () => {},
+    { querySelector: () => root }, { AudioContext: Clock }, {}, () => (requests++, fetches()), (type: string, f: () => void) => void (page[type] = f),
   );
   return {
     started,
+    leave: () => page.pagehide!(),
     get clock() { return clock; },
     get requests() { return requests; },
     get playing() { return root.classList.contains('on'); },
@@ -168,16 +171,70 @@ describe('the player', () => {
     expect(p.started[2]!.from).toBe(0);
   });
 
+  /** A player whose two files arrive when told to. */
+  function slow() {
+    const waiting: ((v: unknown) => void)[] = [];
+    const p = player({ fetches: () => new Promise((ok) => waiting.push(ok)) });
+    const arrive = async () => {
+      expect(waiting).toHaveLength(2);
+      for (const ok of waiting) ok({ ok: true, arrayBuffer: async () => 18 });
+      await Bun.sleep(1);
+    };
+    return { p, arrive };
+  }
+
+  test('it plays once both files arrive', async () => {
+    const { p, arrive } = slow();
+    await p.press();
+    expect(p.started).toHaveLength(0);
+    await arrive();
+    expect(p.started).toHaveLength(2);
+  });
+
   test('a press while it loads cancels', async () => {
-    let arrive!: (v: unknown) => void;
-    const p = player({ fetches: () => new Promise((ok) => (arrive = ok)) });
+    const { p, arrive } = slow();
     await p.press();
     expect(p.playing).toBe(true);
     await p.press();
     expect(p.playing).toBe(false);
-    arrive({ ok: true, arrayBuffer: async () => 18 });
-    await Bun.sleep(1);
+    await arrive();
     expect(p.started).toHaveLength(0);
+  });
+
+  test('a clock stopped while it loads is not shown as playing, and the next press plays', async () => {
+    const { p, arrive } = slow();
+    await p.press();
+    await p.clock.suspend();
+    await arrive();
+    expect(p.playing).toBe(false);
+    expect(p.started).toHaveLength(0);
+    await p.press();
+    expect(p.playing).toBe(true);
+    expect(p.started).toHaveLength(2);
+  });
+
+  test('a pause and leaving the page stop both sources and let the clock rest', async () => {
+    for (const leave of [false, true]) {
+      const p = player();
+      await p.press();
+      p.clock.currentTime = 2;
+      if (leave) p.leave();
+      else await p.press();
+      expect(p.playing).toBe(false);
+      for (const { stopped } of p.started) expect(stopped).toBeCloseTo(2.04);
+      await Bun.sleep(130);
+      expect(p.clock.state).toBe('suspended');
+    }
+  });
+
+  test('a clock the system wakes with nothing to play is put to rest again', async () => {
+    const p = player();
+    await p.press();
+    await p.press();
+    await Bun.sleep(130);
+    await p.clock.resume();
+    await Bun.sleep(130);
+    expect(p.clock.state).toBe('suspended');
   });
 
   test('a failed load says so, and the next press tries again', async () => {
