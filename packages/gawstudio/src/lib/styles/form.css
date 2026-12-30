@@ -29,7 +29,38 @@
 .cform .fbox input,.cform .fbox select{display:block;width:100%;margin:0;font:inherit;font-weight:500;color:var(--text);outline:none;-webkit-appearance:none;appearance:none}
 .fg .cform .fbox input{height:100%;background:transparent;border:0;border-radius:18px;padding:34px 18px 13px;font-size:17px;line-height:1.3529;box-shadow:none}
 .cform select option{background:var(--panel);color:var(--text)}
+/* what a server's answer says: about the whole form, about a field */
+.note{align-self:stretch;margin:0;padding:14px 18px;border-radius:18px;background:var(--chipbg);font-size:16px;line-height:1.4}
+.note.ok{box-shadow:inset 0 0 0 2px var(--green)}
+.note.bad{box-shadow:inset 0 0 0 2px var(--pink)}
+.cform .help{margin:-8px 0 0;font-size:15px;line-height:1.4;color:var(--soft)}
+.cform .ferr{margin:8px 0 0;padding:0;border:0;font-size:15px;line-height:1.4;font-weight:700;color:var(--text)}
+.cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}
+.fg .fbox.err:not(:focus-within){--edge:var(--fbad)}
+.fg .fbox.req.err .dot{background:var(--fbad)}
+/* a price: with VAT and large, what it was and what came off it above, what it is made of below */
+.fsum{display:flex;flex-direction:column;gap:6px;padding-top:22px;border-top:2px solid var(--rule)}
+.fsum [hidden]{display:none}
+.card .fsum p:not(.fprice),.fcuts{font-size:16px;line-height:1.45;color:var(--soft)}
+.fsum .fwas{font-size:19px}
+.fcuts,.fdisc,.fdisc ul{list-style:none;margin:0;padding:0}
+.fcuts li{display:flex;justify-content:space-between;gap:16px;font-weight:700;color:var(--text)}
+.fcuts li span:last-child{white-space:nowrap}
+.fdisc{display:flex;flex-direction:column;gap:22px;font-size:16px;line-height:1.5;color:var(--soft)}
+.fdisc>li{padding-top:20px;border-top:2px solid var(--rule)}
+.card .fdisc h3{margin:0 0 6px;font-size:19px;line-height:1.3;font-weight:800;color:var(--text)}
+.fdisc h3 span{white-space:nowrap}
+.fdisc small{display:inline-block;padding:3px 12px;border-radius:14px;background:var(--fok);color:#0d0e11;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:.15em}
+:root[data-theme="light"] .fdisc small{color:#fff;background:#007a59}
+.fcode{margin-top:36px;padding-top:32px;border-top:2px solid var(--rule)}
+.card .cform.fcode h2:first-child{font-size:24px;line-height:1.25}
+/* the offer's page */
+.olist{margin:0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:10px;font-size:19px;line-height:1.4737;color:var(--soft)}
+.olinks{display:flex;flex-wrap:wrap;gap:14px}
+.cform .olinks .btn{min-width:0;background:var(--blue);color:var(--on-blue)}
 @media (max-width:768px){
+  .card .cform.fcode h2:first-child{font-size:20px}
+  .olist{font-size:16px;line-height:1.4375}
   .card .cform h2{font-size:20px}
   .card .cform h2:is(.big,:first-child){font-size:26px;line-height:1.1538}
   .cform>p:not([class]){font-size:16px;line-height:1.4375}

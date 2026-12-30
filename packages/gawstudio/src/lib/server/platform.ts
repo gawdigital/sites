@@ -7,3 +7,9 @@ export async function database(): Promise<D1Database> {
   if (!DB) throw new Error('The Worker has no D1 binding "DB".');
   return DB;
 }
+
+/** The limit on trying discount codes (`CODE_LIMITER` in `wrangler.jsonc`); `undefined` when there is none. */
+export async function codeLimiter(): Promise<Pick<RateLimit, 'limit'> | undefined> {
+  const { env } = await import('cloudflare:workers');
+  return (env as { CODE_LIMITER?: RateLimit }).CODE_LIMITER;
+}

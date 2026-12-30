@@ -1,7 +1,4 @@
 /* The admin: the list of the technicians beside the form, in the site's cards and fields. */
-.note{align-self:stretch;margin:0;padding:14px 18px;border-radius:18px;background:var(--chipbg);font-size:16px;line-height:1.4}
-.note.ok{box-shadow:inset 0 0 0 2px var(--green)}
-.note.bad{box-shadow:inset 0 0 0 2px var(--pink)}
 .card h2{overflow-wrap:anywhere}
 .techs{align-self:stretch;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:28px}
 .techs li{display:flex;flex-direction:column;gap:14px;padding-top:28px;border-top:2px solid var(--rule)}
@@ -19,10 +16,5 @@
 .techs .btn.quiet{background:var(--chipbg);color:inherit}
 .techs .btn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .cform h3{margin:8px 0 -8px;font-size:17px;line-height:1.3;font-weight:800}
-.cform .help{margin:-8px 0 0;font-size:15px;line-height:1.4;color:var(--soft)}
-.cform .ferr{margin:8px 0 0;padding:0;border:0;font-size:15px;line-height:1.4;font-weight:700;color:var(--text)}
-.cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}
-.fg .fbox.err:not(:focus-within){--edge:var(--fbad)}
-.fg .fbox.req.err .dot{background:var(--fbad)}
 .cform .frow>div{min-width:0}
 .cform .back{align-self:center;font-size:16px}

@@ -22,9 +22,9 @@ export type Service = 'recording' | 'mix' | 'mastering';
 /** A service's second page: recording is booked, the online services are ordered. */
 export type ActionPage = `${Service}_action`;
 
-export type PageName = 'home' | Service | ActionPage | 'contact' | 'admin' | 'error';
+export type PageName = 'home' | Service | ActionPage | 'contact' | 'offer' | 'admin' | 'error';
 
-export type NavId = Exclude<PageName, ActionPage | 'admin' | 'error'>;
+export type NavId = Exclude<PageName, ActionPage | 'offer' | 'admin' | 'error'>;
 
 export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   home: { route: '/', nav: 'home' },
@@ -35,6 +35,7 @@ export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   mix_action: { route: '/mix/order', nav: 'mix' },
   mastering_action: { route: '/mastering/order', nav: 'mastering' },
   contact: { route: '/contact', nav: 'contact' },
+  offer: { route: '/offer' },
   admin: { route: ADMIN },
   error: { route: '/' },
 };

@@ -26,6 +26,8 @@ export interface PriceRow {
   before?: number;
   /** What each discount takes off, in the order they apply; together `before` less `total`. */
   discounts: { id: string; amount: number }[];
+  /** The lowest price of one track in the 30 days before a public discount that applies here (`withLowest`). */
+  lowest?: number;
 }
 
 export interface PriceList {

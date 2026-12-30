@@ -1,11 +1,14 @@
 // The lowest price of a service in the 30 days before a public discount: the figure to show beside a reduced price
 // (Directive 98/6/EC, article 6a). Pure: the histories come from the database (`../db/discounts.ts`), and each past
 // moment is priced by `quote` as it would have been priced then.
-import { catalogueOf } from './catalogue.ts';
+import { ANYONE, catalogueOf } from './catalogue.ts';
 import type { StudioRules } from './catalogue.ts';
 import { isRunning } from './discounts.ts';
 import type { Discount } from './discounts.ts';
 import type { Currency } from './money.ts';
+import { PREPARED } from './offers.ts';
+import type { OrderedService } from './offers.ts';
+import type { PriceList, PriceRow } from './price-list.ts';
 import { quote } from './quote.ts';
 
 /** A technician's price for one service and currency from `at` on; without an `amount` it was not offered. */
@@ -21,6 +24,13 @@ export interface PriceChange {
 export interface DiscountChange {
   at: number;
   discount: Discount;
+}
+
+/** Everything that was, in the order it changed. */
+export interface Past {
+  prices: readonly PriceChange[];
+  discounts: ReadonlyMap<string, readonly DiscountChange[]>;
+  rules: StudioRules;
 }
 
 export const LOOK_BACK = 30 * 24 * 3_600_000;
@@ -51,7 +61,7 @@ export function startedAt(changes: readonly DiscountChange[], now: number): numb
  * figure may only err to the low side.
  */
 export function lowestBefore(
-  { prices, discounts, rules }: { prices: readonly PriceChange[]; discounts: ReadonlyMap<string, readonly DiscountChange[]>; rules: StudioRules },
+  { prices, discounts, rules }: Past,
   { technician, service, currency, start }: { technician: string; service: string; currency: Currency; start: number },
 ): number | undefined {
   const own = prices.filter((change) => change.technician === technician && change.service === service);
@@ -70,4 +80,33 @@ export function lowestBefore(
       return result.ok ? [result.quote.total] : [];
     });
   return lowest.length > 0 ? Math.min(...lowest) : undefined;
+}
+
+/**
+ * An order page's prices with that figure (`lowest`) on each that a public discount has reduced: before the earliest
+ * of its discounts began. For the price before a technician is chosen it is the lowest of them all.
+ */
+export function withLowest(list: PriceList, name: OrderedService, past: Past, now: number): PriceList {
+  const starts = new Map(list.discounts.filter(isPublic).map(({ id }) => [id, startedAt(past.discounts.get(id) ?? [], now)]));
+  const known = new Map<string, number | undefined>();
+  const before = (technician: string, service: string, start: number): number | undefined => {
+    const key = `${technician} ${service} ${start}`;
+    if (!known.has(key)) known.set(key, lowestBefore(past, { technician, service, currency: list.currency, start }));
+    return known.get(key);
+  };
+  const marked = (rows: Record<string, PriceRow[]>, service: string | undefined): Record<string, PriceRow[]> => {
+    const technicians = Object.keys(rows).filter((id) => id !== ANYONE);
+    return Object.fromEntries(
+      Object.entries(rows).map(([id, own]) => [
+        id,
+        own.map((row) => {
+          const start = Math.min(...row.discounts.flatMap((discount) => starts.get(discount.id) ?? []));
+          if (service === undefined || !Number.isFinite(start)) return row;
+          const lowest = Math.min(...(id === ANYONE ? technicians : [id]).flatMap((technician) => before(technician, service, start) ?? []));
+          return Number.isFinite(lowest) ? { ...row, lowest } : row;
+        }),
+      ]),
+    );
+  };
+  return { ...list, rows: marked(list.rows, name), prepared: marked(list.prepared, PREPARED[name]) };
 }

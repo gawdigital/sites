@@ -5,7 +5,7 @@
 
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 </script>
 
-<Action name="mix" {how} image={quote} offer={data.offer} />
+<Action name="mix" {how} image={quote} order={data} refused={form?.code} />

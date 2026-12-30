@@ -1,11 +1,13 @@
 import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 
-import { CatalogueRepository } from './db/index.ts';
+import { CatalogueRepository, DiscountRepository } from './db/index.ts';
+import type { DiscountDetails } from './db/index.ts';
 import { memoryD1 } from './db/testing.ts';
 import type { MemoryD1 } from './db/testing.ts';
+import type { OrderPageData } from './order-page.ts';
 
 // The Worker's bindings, as the routes get them; a test sets the database.
-const env: { DB?: unknown } = {};
+const env: { DB?: unknown; CODE_LIMITER?: unknown } = {};
 mock.module('cloudflare:workers', () => ({ env }));
 
 // The routes themselves, not only what they call.
@@ -15,9 +17,17 @@ const mastering = await import('../../routes/[[lang=locale]]/mastering/order/+pa
 const failures = spyOn(console, 'error').mockImplementation(() => {});
 afterAll(() => failures.mockRestore());
 
+/** A browser's cookies, and how each was set. */
+const jar = () => {
+  const values = new Map<string, string>();
+  const options: Record<string, unknown> = {};
+  return { values, options, get: (name: string) => values.get(name), set: (name: string, value: string, how: object) => void (values.set(name, value), Object.assign(options, how)) };
+};
+let cookies = jar();
+
 const load = async (route: typeof mix | typeof mastering) => {
   const headers: Record<string, string> = {};
-  const data = await route.load({ setHeaders: (more: Record<string, string>) => Object.assign(headers, more) } as never);
+  const data = await route.load({ cookies, setHeaders: (more: Record<string, string>) => Object.assign(headers, more) } as never);
   return { ...(data as { offer: { engineers: { id: string; name: string; price: number }[]; from?: number } }), headers };
 };
 
@@ -25,6 +35,8 @@ let db: MemoryD1;
 beforeEach(() => {
   db = memoryD1();
   env.DB = db;
+  env.CODE_LIMITER = undefined;
+  cookies = jar();
 });
 
 describe('the order pages', () => {
@@ -64,4 +76,129 @@ describe('the order pages', () => {
     env.DB = { prepare: () => ({}), batch: () => Promise.reject(new Error('D1_ERROR')) };
     await expect(load(mastering)).rejects.toMatchObject({ status: 503 });
   });
+});
+
+const NOW = Date.now();
+const DAY = 24 * 3_600_000;
+const terms = (over: Partial<DiscountDetails> = {}): DiscountDetails => ({
+  names: { en: 'Sale', de: 'Aktion', cs: 'Akce' },
+  value: { kind: 'percent', rateBp: 2000 },
+  application: 'automatic',
+  audience: 'everyone',
+  validFrom: NOW - DAY,
+  services: ['mix'],
+  requires: [],
+  firstOrder: false,
+  stackable: true,
+  customers: [],
+  ...over,
+});
+const add = async (over: Partial<DiscountDetails> = {}): Promise<string> => {
+  const result = await new DiscountRepository(db, () => NOW - DAY).add(terms(over));
+  if (!result.ok) throw new Error(JSON.stringify(result.problems));
+  return result.id;
+};
+const page = async (route: typeof mix | typeof mastering) => (await load(route)) as unknown as OrderPageData & { headers: Record<string, string> };
+
+describe('the prices of an order page', () => {
+  test('are with VAT for every engineer and number of songs, the quantity discount in them', async () => {
+    const { prices } = await page(mix);
+    expect(Object.keys(prices.rows)).toEqual(['libor', 'nero', 'anyone']);
+    expect(prices.rows.libor![0]).toEqual({ total: 24_200, net: 20_000, vat: 4_200, each: 24_200, discounts: [] });
+    expect(prices.rows.libor![5]).toEqual({ total: 137_940, net: 114_000, vat: 23_940, each: 24_200, before: 145_200, discounts: [{ id: 'quantity-5', amount: 7_260 }] });
+    expect(prices.rows.anyone).toEqual(prices.rows.libor!);
+    expect(prices.discounts.map((d) => d.id)).toEqual(['quantity-5']);
+  });
+
+  test('take a public discount after the quantity one, and name the lowest price before it', async () => {
+    const id = await add();
+    const { rows } = (await page(mix)).prices;
+    // 5 % and 20 % make 24 %.
+    expect(rows.libor![4]).toMatchObject({ before: 121_000, total: 91_960, lowest: 24_200, discounts: [{ id: 'quantity-5' }, { id }] });
+    expect(rows.nero![0]).toMatchObject({ total: 29_040, lowest: 36_300 });
+    expect(rows.anyone![0]).toMatchObject({ lowest: 24_200 });
+    // It is not for the mastering.
+    expect((await page(mastering)).prices.rows.libor![0]).not.toHaveProperty('before');
+  });
+
+  test('are the visitor’s own once they have taken the offer, and then kept by no cache', async () => {
+    cookies.values.set('__Host-discounts', 'first-order.');
+    const { prices, taken, headers } = await page(mix);
+    expect(prices.rows.libor![0]).toMatchObject({ before: 24_200, total: 21_780, discounts: [{ id: 'first-order', amount: 2_420 }] });
+    // For new customers only, so it is no price reduction announced to everybody.
+    expect(prices.rows.libor![0]).not.toHaveProperty('lowest');
+    expect(taken.map((d) => d.id)).toEqual(['first-order']);
+    expect(headers).toEqual({ 'cache-control': 'private, no-store' });
+  });
+
+  test('do not follow a cookie made up by hand', async () => {
+    const secret = await add({ application: 'code', code: 'SECRET-1' });
+    const plain = JSON.stringify((await page(mix)).prices);
+    for (const value of ['SECRET-1', '.SECRET-1', 'nobody.nobody', '../..', '{}', 'x'.repeat(5000), '__proto__.constructor']) {
+      cookies.values.set('__Host-discounts', value);
+      expect(JSON.stringify((await page(mix)).prices)).toBe(plain);
+    }
+    expect(plain).not.toContain(secret);
+  });
+});
+
+describe('the code field', () => {
+  const type = async (code: string | undefined, route: typeof mix | typeof mastering = mix) => {
+    const request = new Request('https://studio.example/cs/mix/order?/code', { method: 'POST', headers: { 'cf-connecting-ip': '192.0.2.1' }, body: new URLSearchParams(code === undefined ? {} : { code }) });
+    return Promise.resolve(route.actions.code!({ request, cookies, url: new URL(request.url) } as never)).then(
+      (value) => value as unknown as { status: number; data: unknown; location?: string },
+      (thrown: unknown) => thrown as { status: number; data?: unknown; location: string },
+    );
+  };
+  const keys: string[] = [];
+  beforeEach(() => {
+    keys.length = 0;
+    env.CODE_LIMITER = { limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) };
+  });
+
+  test('takes the discount, tells the browser only its id, and the page then has it', async () => {
+    const id = await add({ application: 'code', code: 'SPRING-26' });
+    expect(await type(' spring-26 ')).toMatchObject({ status: 303, location: '/cs/mix/order#discounts' });
+    expect(cookies.values.get('__Host-discounts')).toBe(`.${id}`);
+    expect(cookies.options).toEqual({ path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 2_592_000 });
+    expect(keys).toEqual(['192.0.2.1']);
+    const data = await page(mix);
+    expect(data.prices.rows.libor![0]).toMatchObject({ before: 24_200, total: 19_360 });
+    expect(JSON.stringify(data)).not.toContain('SPRING');
+    // The other page says it was taken, though it takes nothing off there.
+    expect(await page(mastering)).toMatchObject({ taken: [{ id }], prices: { discounts: [{ id: 'quantity-5' }] } });
+  });
+
+  test('keeps the offer taken before', async () => {
+    cookies.values.set('__Host-discounts', 'first-order.');
+    const id = await add({ application: 'code', code: 'SPRING-26' });
+    await type('SPRING-26');
+    expect(cookies.values.get('__Host-discounts')).toBe(`first-order.${id}`);
+  });
+
+  test('answers a wrong code and one that no longer applies alike', async () => {
+    await add({ application: 'code', code: 'ENDED-1', validFrom: 0, validTo: NOW - 1 });
+    await add({ application: 'code', code: 'LATER-1', validFrom: NOW + DAY });
+    const off = await add({ application: 'code', code: 'OFF-123' });
+    await new DiscountRepository(db).setActive(off, 0, false);
+    for (const code of ['NOTHING-1', 'ENDED-1', 'LATER-1', 'OFF-123', 'first-order', '', undefined]) expect(await type(code)).toMatchObject({ status: 400, data: { code: 'unknown' } });
+    expect(cookies.values.size).toBe(0);
+  });
+
+  test('limits the tries, before the database is asked, and takes no code without the limit', async () => {
+    await add({ application: 'code', code: 'SPRING-26' });
+    env.CODE_LIMITER = { limit: async () => ({ success: false }) };
+    env.DB = undefined;
+    expect(await type('SPRING-26')).toMatchObject({ status: 429, data: { code: 'rate' } });
+    env.DB = db;
+    env.CODE_LIMITER = undefined;
+    expect(await type('SPRING-26')).toMatchObject({ status: 503, data: { code: 'failed' } });
+    expect(cookies.values.size).toBe(0);
+  });
+});
+
+test('the limit has a namespace of its own, in the previews too', async () => {
+  const config = await Bun.file(new URL('../../../wrangler.jsonc', import.meta.url)).text();
+  const ids = [...config.matchAll(/"name": "(\w+)",\s*"namespace_id": "(\d+)"/g)].map(([, name, id]) => `${name} ${id}`);
+  expect(ids).toEqual(['CONTACT_LIMITER 1003', 'CODE_LIMITER 1005', 'CONTACT_LIMITER 1004', 'CODE_LIMITER 1006']);
 });

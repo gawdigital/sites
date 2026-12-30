@@ -1,26 +1,68 @@
-// The `load` of the two order pages: what the service offers right now, read from the database on every request, so
-// a change in the admin shows at once and the page and the checkout go by one list.
-import { error } from '@sveltejs/kit';
+// The two order pages: what the service offers right now and what it comes to for this visitor, read from the
+// database on every request, so a change in the admin shows at once and the page and the checkout go by one
+// calculation; and the action of the field for a discount's code.
+import { fail, redirect } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 
-import { CatalogueRepository } from './db/index.ts';
-import { offerOf } from './orders/index.ts';
-import type { Offer, OrderedService } from './orders/index.ts';
-import { database } from './platform.ts';
+import { DiscountRepository } from './db/index.ts';
+import { take } from './discount-cookie.ts';
+import { isOpenTo, isPublic, offerOf, priceListOf, STUDIO_RULES, withLowest } from './orders/index.ts';
+import type { Discount, Offer, OrderedService, PriceList } from './orders/index.ts';
+import { codeLimiter } from './platform.ts';
+import { keptAs, reading, visitorOf } from './visitor.ts';
 
 /** The pages show euros, as the design does. */
 const CURRENCY = 'EUR';
 
+export interface OrderPageData {
+  offer: Offer;
+  prices: PriceList;
+  /** The discounts the visitor has taken that still run, for another service too. */
+  taken: Discount[];
+}
+
 export const orderPage =
   (service: OrderedService) =>
-  async ({ setHeaders }: { setHeaders(headers: Record<string, string>): void }): Promise<{ offer: Offer }> => {
-    let offer: Offer;
-    try {
-      offer = offerOf(await new CatalogueRepository(await database()).read(), service, CURRENCY);
-    } catch (cause) {
-      // No price is better than one that may be wrong: the page fails rather than show an old or made-up one.
-      console.error('order page: the catalogue could not be read', cause);
-      error(503, 'The catalogue could not be read');
-    }
-    setHeaders({ 'cache-control': 'no-cache' });
-    return { offer };
+  async ({ setHeaders, cookies }: Pick<RequestEvent, 'setHeaders' | 'cookies'>): Promise<OrderPageData> => {
+    const data = await reading(async (db): Promise<OrderPageData> => {
+      const { catalogue, buyer } = await visitorOf(db, cookies);
+      const prices = priceListOf(catalogue, service, CURRENCY, buyer);
+      return {
+        offer: offerOf(catalogue, service, CURRENCY),
+        // What was before is read only when there is a discount to compare with it.
+        prices: prices.discounts.some(isPublic) ? withLowest(prices, service, { ...(await new DiscountRepository(db).past(CURRENCY)), rules: STUDIO_RULES }, buyer.now) : prices,
+        taken: catalogue.discounts.filter((discount) => buyer.unlocked?.includes(discount.id) && isOpenTo(discount, buyer)),
+      };
+    });
+    setHeaders(keptAs(cookies));
+    return data;
   };
+
+/** Why a code was not taken. One answer for a code that is wrong and one that no longer applies: a guess learns nothing. */
+export interface CodeFailure {
+  code: 'unknown' | 'rate' | 'failed';
+}
+
+/** Takes the discount a typed code stands for. The code itself goes no further than this. */
+export async function codeAction({ request, cookies, url }: Pick<RequestEvent, 'request' | 'cookies' | 'url'>) {
+  const no = (status: 400 | 429 | 503, code: CodeFailure['code']) => fail(status, { code } satisfies CodeFailure);
+  const limiter = await codeLimiter();
+  if (!limiter) {
+    // Without the limit a code could be guessed: none is taken.
+    console.error('order page: the Worker has no rate limit binding "CODE_LIMITER"');
+    return no(503, 'failed');
+  }
+  if (!(await limiter.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return no(429, 'rate');
+
+  const typed = (await request.formData()).get('code');
+  const id = await reading(async (db) => {
+    const found = typeof typed === 'string' ? await new DiscountRepository(db).byCode(typed) : undefined;
+    if (found === undefined) return undefined;
+    const { catalogue, buyer } = await visitorOf(db, cookies);
+    const discount = catalogue.discounts.find((each) => each.id === found);
+    return discount && isOpenTo(discount, { ...buyer, unlocked: [found] }) ? found : undefined;
+  });
+  if (id === undefined) return no(400, 'unknown');
+  take(cookies, { code: id });
+  redirect(303, `${url.pathname}#discounts`);
+}

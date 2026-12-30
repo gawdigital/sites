@@ -20,6 +20,7 @@ export const NAMESPACES = [
   { namespace: 'mix', routes: [page('/mix(?:/order)?')] },
   { namespace: 'mastering', routes: [page('/mastering(?:/order)?')] },
   { namespace: 'contact', routes: [page('/contact(?:/[a-z]+)?')] },
+  { namespace: 'offer', routes: [page('/offer')] },
   { namespace: 'admin', routes: [ADMIN] },
 ];
 
