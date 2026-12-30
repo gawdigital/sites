@@ -3,6 +3,7 @@
 import type { PriceEntry, TechnicianDetails, TechnicianProblem, TechnicianRecord } from '../db/index.ts';
 import { STUDIO_RULES } from '../orders/index.ts';
 import type { Currency } from '../orders/index.ts';
+import { grossOfNet, netOfGross } from '../shared/money.ts';
 
 /** The form as typed, by field name. */
 export type Values = Record<string, string>;
@@ -19,7 +20,10 @@ export const PRICE_FIELDS: readonly { service: string; currency: Currency; field
   (['EUR', 'CZK'] as const satisfies readonly Currency[]).map((currency) => ({ service: id, currency, field: priceField(id, currency) })),
 );
 
-const FIELDS = ['id', 'name', 'capacity', 'position', ...PRICE_FIELDS.map(({ field }) => field)];
+/** The switch: whether the prices are typed with VAT. One for the whole form, kept with each price. */
+export const VAT = 'vat';
+
+const FIELDS = ['id', 'name', 'capacity', 'position', VAT, ...PRICE_FIELDS.map(({ field }) => field)];
 
 /** The known fields of a posted form, as typed. Anything else, a file too, is left out. */
 export function valuesOf(form: FormData): Values {
@@ -52,22 +56,41 @@ export function textOf(units: number, decimals: number): string {
 export function detailsOf(values: Values): TechnicianDetails {
   const prices = PRICE_FIELDS.flatMap(({ service, currency, field }): PriceEntry[] => {
     const text = values[field] ?? '';
-    return text.trim() === '' ? [] : [{ service, currency, amount: unitsOf(text, 7, 2) }];
+    return text.trim() === '' ? [] : [{ service, currency, amount: unitsOf(text, 7, 2), ...(values[VAT] ? { withVat: true } : {}) }];
   });
   return { name: values.name ?? '', weeklyCapacity: unitsOf(values.capacity ?? '', 4, 3), position: unitsOf(values.position ?? '', 4, 0), prices };
 }
 
-/** A stored technician as the form shows them. */
+/** What a price typed without VAT is with it, and the other way round, as the order pages round it. */
+export const otherOf = (amount: number, withVat: boolean): number => (withVat ? netOfGross : grossOfNet)(amount, STUDIO_RULES.vatRateBp);
+
+/** The other amount of every price in the form, by its field; none for one that is empty or cannot be read. */
+export function othersOf(values: Values): Record<string, number> {
+  return Object.fromEntries(
+    PRICE_FIELDS.flatMap(({ field }) => {
+      const amount = unitsOf(values[field] ?? '', 7, 2);
+      return amount > 0 ? [[field, otherOf(amount, Boolean(values[VAT]))]] : [];
+    }),
+  );
+}
+
+/**
+ * A stored technician as the form shows them. The form writes all their prices one way; were they stored both ways
+ * (by hand, in the database), it shows them all with VAT.
+ */
 export function valuesFrom(technician: TechnicianRecord): Values {
+  const isGross = (service: string, currency: Currency) => technician.withVat?.[service]?.includes(currency) ?? false;
+  const withVat = PRICE_FIELDS.some(({ service, currency }) => isGross(service, currency));
   return {
     id: technician.id,
     name: technician.name,
     capacity: textOf(technician.weeklyCapacity, 3),
     position: `${technician.position}`,
+    ...(withVat ? { [VAT]: 'on' } : {}),
     ...Object.fromEntries(
       PRICE_FIELDS.map(({ service, currency, field }) => {
         const amount = technician.prices[service]?.[currency];
-        return [field, amount === undefined ? '' : textOf(amount, 2)];
+        return [field, amount === undefined ? '' : textOf(withVat && !isGross(service, currency) ? otherOf(amount, false) : amount, 2)];
       }),
     ),
   };

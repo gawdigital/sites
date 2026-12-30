@@ -1,0 +1,5 @@
+// The admin's price fields: beside each typed price, what it is with VAT or, once the switch says it is typed with
+// VAT, without it. The server writes the same texts, so without a script they are right from the next save on. The
+// two formulas are `grossOfNet` and `netOfGross` of the server's one rounding rule, which `other-price.test.ts`
+// compares them with. `%VAT%`: the rate in basis points, the page's language and the two texts, `{}` for the amount.
+export const OTHER_PRICE = `(function(c){var f=document.querySelector('.cform'),v=f.elements.vat;function u(){[].forEach.call(f.querySelectorAll('[data-price]'),function(o){var m=/^(\\d{1,7})(?:[.,](\\d{1,2}))?$/.exec(f.elements[o.dataset.price].value.replace(/\\s/g,'')),a=m&&+(m[1]+((m[2]||'')+'00').slice(0,2)),d=v.checked?10000+c.rate:10000,n=a*(v.checked?10000:c.rate),r=Math.floor((2*n+d)/(2*d));o.textContent=a?c[v.checked?'net':'gross'].replace('{}',new Intl.NumberFormat(c.locale,{style:'currency',currency:o.dataset.currency}).format((v.checked?r:a+r)/100)):''})}f.addEventListener('input',u);f.addEventListener('change',u);u()})(%VAT%)`;

@@ -7,7 +7,7 @@ import type { Signer } from '../auth/testing.ts';
 import { CatalogueRepository } from '../db/index.ts';
 import { memoryD1 } from '../db/testing.ts';
 import type { MemoryD1 } from '../db/testing.ts';
-import { STUDIO_RULES } from '../orders/index.ts';
+import { quote, STUDIO_RULES } from '../orders/index.ts';
 import en from '../../translations/admin/en.json';
 import type { AdminData, AdminFailure } from './page.ts';
 
@@ -125,7 +125,7 @@ describe('the page', () => {
   test('lists everyone, the switched-off ones too, in human units', async () => {
     await catalogue.setActive('risto', 0, false);
     const data = await load();
-    expect(data.technicians[2]).toEqual({ id: 'risto', name: 'Risto', active: false, revision: 1, capacity: 6, prices: [{ service: 'mastering', amounts: [{ currency: 'EUR', amount: 18_000 }] }] });
+    expect(data.technicians[2]).toEqual({ id: 'risto', name: 'Risto', active: false, revision: 1, capacity: 6, prices: [{ service: 'mastering', amounts: [{ currency: 'EUR', net: 18_000, gross: 21_780, withVat: false }] }] });
     expect(data.editing).toBeUndefined();
     // The next one goes to the end of the list.
     expect(data.values).toEqual({ position: '4' });
@@ -229,6 +229,43 @@ describe('the actions', () => {
     expect((await catalogue.read()).technicians).toHaveLength(3);
     expect((await thrown(act('switch', { id: 'guest', revision: '0', active: 'off' }))).status).toBe(404);
     expect((await thrown(act('switch', { id: 'libor', revision: '2' }))).status).toBe(400);
+  });
+});
+
+describe('prices with VAT', () => {
+  const GROSS = { ...LIBOR, vat: 'on', 'price:mix:EUR': '250', 'price:mastering:EUR': '99.99' };
+
+  test('stay exactly as typed, are shown both ways, and the customer pays just that', async () => {
+    await thrown(act('save', GROSS, '/admin?edit=libor&/save'));
+    const [libor] = (await load()).technicians;
+    expect(libor!.prices).toEqual([
+      { service: 'mix', amounts: [{ currency: 'EUR', net: 20_661, gross: 25_000, withVat: true }] },
+      { service: 'mastering', amounts: [{ currency: 'EUR', net: 8_264, gross: 9_999, withVat: true }] },
+    ]);
+    const form = await load('/admin?edit=libor');
+    expect(form.values).toMatchObject({ vat: 'on', 'price:mix:EUR': '250', 'price:mastering:EUR': '99.99' });
+    expect(form.others).toEqual({ 'price:mix:EUR': 20_661, 'price:mastering:EUR': 8_264 });
+    const order = { currency: 'EUR', tracks: [{ service: 'mix', technician: 'libor', tracks: 1 }] } as const;
+    expect(quote(await catalogue.read(), order, { now: Date.now() })).toMatchObject({ ok: true, quote: { total: 25_000, vat: 4_339 } });
+  });
+
+  test('are without VAT unless the switch is on, and again once it is off', async () => {
+    expect((await load('/admin?edit=libor')).values).not.toHaveProperty('vat');
+    expect((await load('/admin?edit=libor')).others).toMatchObject({ 'price:mix:EUR': 24_200 });
+    await thrown(act('save', GROSS, '/admin?edit=libor&/save'));
+    await thrown(act('save', { ...LIBOR, revision: '1' }, '/admin?edit=libor&/save'));
+    expect((await load()).technicians[0]!.prices).toEqual([{ service: 'mix', amounts: [{ currency: 'EUR', net: 20_000, gross: 24_200, withVat: false }] }]);
+  });
+
+  test('come back with a refused form, the switch and the other amounts too', async () => {
+    const { data } = await refused(act('save', { ...GROSS, name: '', 'price:ai-mix:EUR': 'x' }, '/admin?edit=libor&/save'));
+    expect(data).toMatchObject({ values: { vat: 'on', 'price:mix:EUR': '250' }, others: { 'price:mix:EUR': 20_661, 'price:mastering:EUR': 8_264 } });
+    expect(data.others).not.toHaveProperty('price:ai-mix:EUR');
+  });
+
+  test('stored both ways by hand are all shown with VAT', async () => {
+    db.sqlite.run("UPDATE technician_prices SET includes_vat = 1, amount = 25000 WHERE technician_id = 'libor' AND service = 'mix' AND currency = 'EUR'");
+    expect((await load('/admin?edit=libor')).values).toMatchObject({ vat: 'on', 'price:mix:EUR': '250', 'price:ai-mastering:EUR': '30.25' });
   });
 });
 

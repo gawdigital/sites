@@ -10,7 +10,7 @@ import type { AccessSettings, Fetch } from '../auth/index.ts';
 import { CatalogueRepository, MAX_POSITION } from '../db/index.ts';
 import type { D1Like, TechnicianRecord } from '../db/index.ts';
 import { STUDIO_RULES } from '../orders/index.ts';
-import { detailsOf, errorsOf, PRICE_FIELDS, valuesFrom, valuesOf } from './form.ts';
+import { detailsOf, errorsOf, otherOf, othersOf, PRICE_FIELDS, valuesFrom, valuesOf } from './form.ts';
 import type { Errors, Values } from './form.ts';
 
 export interface AdminDeps {
@@ -33,7 +33,7 @@ export interface Listed {
   /** Mixes a week. */
   capacity: number;
   /** By service (its id), in the services' order; amounts in minor units. */
-  prices: { service: string; amounts: { currency: string; amount: number }[] }[];
+  prices: { service: string; amounts: { currency: string; net: number; gross: number; /** Whether it was typed with VAT. */ withVat: boolean }[] }[];
 }
 
 export interface AdminData {
@@ -42,6 +42,9 @@ export interface AdminData {
   editing?: { id: string; name: string; revision: number };
   /** What the form starts with. */
   values: Values;
+  /** What each price in `values` is with VAT, or without it when they are typed with it; minor units, by field. */
+  others: Record<string, number>;
+  vatRateBp: number;
   /** What a mastering takes of the capacity, in mixes. */
   masteringLoad: number;
   /** The form's prices: a service's id with its inputs. */
@@ -54,6 +57,7 @@ export interface AdminFailure {
   form: 'technician' | 'switch';
   reason: 'invalid' | 'conflict';
   values?: Values;
+  others?: Record<string, number>;
   errors?: Errors;
   /**
    * The revision an `invalid` form was made from, which the corrected one has to send again: the stored one may be
@@ -73,7 +77,10 @@ const listed = (technician: TechnicianRecord): Listed => ({
   prices: STUDIO_RULES.services.flatMap(({ id }) => {
     const amounts = PRICE_FIELDS.flatMap(({ service, currency }) => {
       const amount = service === id ? technician.prices[id]?.[currency] : undefined;
-      return amount === undefined ? [] : [{ currency, amount }];
+      if (amount === undefined) return [];
+      const withVat = technician.withVat?.[id]?.includes(currency) ?? false;
+      const other = otherOf(amount, withVat);
+      return [{ currency, net: withVat ? other : amount, gross: withVat ? amount : other, withVat }];
     });
     return amounts.length ? [{ service: id, amounts }] : [];
   }),
@@ -111,10 +118,13 @@ export function adminPage(deps: AdminDeps) {
       const last = event.url.searchParams.get('done');
       const next = Math.min(MAX_POSITION, Math.max(0, ...technicians.map((technician) => technician.position)) + 1);
       const what = DONE.find((name) => name === last);
+      const values: Values = editing ? valuesFrom(editing) : { position: `${next}` };
       return {
         technicians: technicians.map(listed),
         ...(editing ? { editing: { id: editing.id, name: editing.name, revision: editing.revision } } : {}),
-        values: editing ? valuesFrom(editing) : { position: `${next}` },
+        values,
+        others: othersOf(values),
+        vatRateBp: STUDIO_RULES.vatRateBp,
         masteringLoad: (STUDIO_RULES.services.find((service) => service.id === 'mastering')?.load ?? 0) / 1000,
         services: STUDIO_RULES.services.map(({ id: service }) => ({ id: service, fields: PRICE_FIELDS.filter((price) => price.service === service).map(({ field, currency }) => ({ field, currency })) })),
         ...(what ? { done: what } : {}),
@@ -126,7 +136,7 @@ export function adminPage(deps: AdminDeps) {
         const catalogue = await admitted(event);
         const values = valuesOf(await event.request.formData());
         const result = await catalogue.add((values.id ?? '').trim(), detailsOf(values));
-        if (!result.ok) return failure(400, { form: 'technician', reason: 'invalid', values, errors: errorsOf(result.problems) });
+        if (!result.ok) return failure(400, { form: 'technician', reason: 'invalid', values, others: othersOf(values), errors: errorsOf(result.problems) });
         return done('added');
       },
 
@@ -138,9 +148,9 @@ export function adminPage(deps: AdminDeps) {
         const revision = revisionOf(form);
         const result = await catalogue.update(event.url.searchParams.get('edit') ?? '', revision, detailsOf(values));
         if (result.ok) return done('saved');
-        if (result.reason === 'invalid') return failure(400, { form: 'technician', reason: 'invalid', values, errors: errorsOf(result.problems), revision });
+        if (result.reason === 'invalid') return failure(400, { form: 'technician', reason: 'invalid', values, others: othersOf(values), errors: errorsOf(result.problems), revision });
         // The page comes back with the revision that is stored now: saved again, what was typed knowingly replaces it.
-        if (result.reason === 'conflict') return failure(409, { form: 'technician', reason: 'conflict', values });
+        if (result.reason === 'conflict') return failure(409, { form: 'technician', reason: 'conflict', values, others: othersOf(values) });
         return unknown();
       },
 

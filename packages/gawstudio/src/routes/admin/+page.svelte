@@ -9,6 +9,7 @@
   import Shell from '#lib/Shell.svelte';
   import { ADMIN_STYLES, FORM_STYLES } from '#lib/site.ts';
   import { get } from '#lib/translations/index.ts';
+  import { OTHER_PRICE } from '#lib/other-price.ts';
 
   import type { PageProps } from './$types';
 
@@ -21,11 +22,15 @@
   // A refused form comes back as it was typed.
   const typed = $derived(form?.form === 'technician' ? form : undefined);
   const values = $derived(typed?.values ?? data.values);
+  const others = $derived(typed?.others ?? data.others);
   const errors = $derived(typed?.errors ?? {});
   const money = (amount: number, currency: string) => new Intl.NumberFormat(i18n.locale, { style: 'currency', currency }).format(amount / 100);
   const number = (n: number) => new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 3 }).format(n);
   /** Every service has its words (`page.test.ts` checks it), but its id comes as a plain string. */
   const serviceName = (id: string) => t(`admin.service_${id}` as Extract<Parameters<typeof t>[0], `admin.service_${string}`>);
+  /** What a typed price is the other way; `{}` stands for the amount in the script's text. */
+  const otherText = (price: string, withVat: boolean) => t(withVat ? 'admin.other_net' : 'admin.other_gross', { price });
+  const vat = $derived({ rate: data.vatRateBp, locale: i18n.locale, net: otherText('{}', true), gross: otherText('{}', false) });
   const field = $derived((name: string) => ({ name, value: values[name] ?? '', status: empty, error: errors[name] ? `err-${name}` : undefined }));
 </script>
 
@@ -49,10 +54,11 @@
             <h3>{technician.name} <small>{technician.id}</small>{#if !technician.active}<span class="tag">{t('admin.off')}</span>{/if}</h3>
             <p>{t('admin.capacity_of', { mixes: number(technician.capacity) })}</p>
             {#if technician.prices.length}
+              <p class="basis">{t('admin.prices_basis')}</p>
               <dl>
                 {#each technician.prices as price (price.service)}
                   <dt>{serviceName(price.service)}</dt>
-                  <dd>{#each price.amounts as { amount, currency } (currency)}<span>{money(amount, currency)}</span>{/each}</dd>
+                  <dd>{#each price.amounts as { net, gross, withVat, currency } (currency)}<span>{#if withVat}{money(net, currency)} / <b>{money(gross, currency)}</b>{:else}<b>{money(net, currency)}</b> / {money(gross, currency)}{/if}</span>{/each}</dd>
                 {/each}
               </dl>
             {:else}
@@ -100,12 +106,13 @@
           <p class="help">{t('admin.capacity_help', { mastering: number(data.masteringLoad) })}</p>
           <h2>{t('admin.prices')}</h2>
           <p class="help">{t('admin.prices_help')}</p>
+          <label class="fsw"><input type="checkbox" name="vat" checked={Boolean(values.vat)} /><span class="sw" aria-hidden="true"></span><span><b>{t('admin.with_vat')}</b>{t('admin.with_vat_text', { percent: number(data.vatRateBp / 100) })}</span></label>
           {#each data.services as service (service.id)}
             {@const name = serviceName(service.id)}
             <h3>{name}</h3>
             <div class="frow">
               {#each service.fields as price (price.field)}
-                <div><Field label="{price.currency} · {name}" {...field(price.field)} required={false} inputmode="decimal" />{@render wrong(price.field)}</div>
+                <div><Field label="{price.currency} · {name}" {...field(price.field)} required={false} inputmode="decimal" />{@render wrong(price.field)}<p class="other" data-price={price.field} data-currency={price.currency}>{others[price.field] === undefined ? '' : otherText(money(others[price.field]!, price.currency), Boolean(values.vat))}</p></div>
               {/each}
             </div>
           {/each}
@@ -117,3 +124,4 @@
   {/snippet}
 </Shell>
 {@html script(FIELDS, { FILLED: t('form.filled'), INVALID: t('form.not_valid'), EMPTY: empty })}
+{@html script(OTHER_PRICE, { VAT: vat })}
