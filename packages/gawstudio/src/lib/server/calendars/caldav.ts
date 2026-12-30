@@ -408,11 +408,6 @@ export class CalDavProvider implements CalendarProvider {
     throw new CalendarError('conflict', 'The event keeps changing while it is being updated.', 412);
   }
 
-  /** Whether a booking's event is still in the calendar: somebody may have deleted it there. */
-  async has(calendar: CalendarRef, bookingId: string): Promise<boolean> {
-    return (await this.client.version(resourceUrl(calendar.id, uidInCalendar(bookingId, calendar.id)))) !== undefined;
-  }
-
   async remove(calendar: CalendarRef, bookingId: string, etag?: string): Promise<{ removed: boolean }> {
     assertOurs(calendar);
     return { removed: await this.client.delete(resourceUrl(calendar.id, uidInCalendar(bookingId, calendar.id)), etag) };

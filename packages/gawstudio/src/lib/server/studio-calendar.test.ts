@@ -144,17 +144,37 @@ describe('an event of ours', () => {
     const seen = () => studioBusy(binding, NOW, TO, NOW, fetch);
     expect(await seen()).toEqual([]);
     const calendar = studioCalendar(binding, NOW, fetch);
-    expect(await calendar.has('tour-1')).toBe(false);
     await calendar.write({ ...tour, tentative: true });
-    expect(await calendar.has('tour-1')).toBe(true);
-    expect(await seen()).toEqual([{ start: tour.start, end: tour.end, kind: 'tour', unconfirmed: true }]);
+    expect(await seen()).toEqual([{ start: tour.start, end: tour.end, kind: 'tour', unconfirmed: true, booking: 'tour-1' }]);
     await calendar.write(tour);
-    expect(await seen()).toEqual([{ start: tour.start, end: tour.end, kind: 'tour' }]);
+    expect(await seen()).toEqual([{ start: tour.start, end: tour.end, kind: 'tour', booking: 'tour-1' }]);
+    expect(await calendar.read(NOW, TO)).toEqual(await seen());
     await calendar.write({ ...tour, bookingId: 'order-1' });
     expect((await seen()).map(({ kind }) => kind)).toEqual(['tour', 'session']);
     await calendar.remove('tour-1');
     await calendar.remove('tour-1');
-    expect(await calendar.has('tour-1')).toBe(false);
+    expect((await seen()).map(({ kind }) => kind)).toEqual(['session']);
+  });
+
+  test('is removed from the calendar made again under the same name', async () => {
+    const before = icloud([['Studio - Test', []]]);
+    await studioBusy(binding, NOW, TO, NOW, before.fetch);
+    const after = icloud([['Studio - Test', []], ['Studio - Test', []]], { gone: [0] });
+    // Listed once, at its new address.
+    const calendars = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await after.fetch(input, init);
+      return String(input).endsWith('/calendars/') && response.ok ? new Response((await response.text()).replace(/<response><href>[^<]*\/0\/<\/href>.*?<\/response>/, ''), { status: 207 }) : response;
+    }) as typeof fetch;
+    const fresh = studioCalendar({ ...binding }, NOW, calendars);
+    const url = 'https://p01-caldav.icloud.com/1/calendars/1/';
+    forgetCalendar();
+    await fresh.write(tour);
+    expect([...after.written.keys()][0]).toStartWith(url);
+    // An instance that still remembers the old address.
+    forgetCalendar();
+    await studioBusy(binding, NOW, TO, NOW, before.fetch);
+    await fresh.remove('tour-1');
+    expect(after.written.size).toBe(0);
   });
 
   test('goes to the calendar with that name only', async () => {

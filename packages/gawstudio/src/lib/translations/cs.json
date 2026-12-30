@@ -103,6 +103,7 @@
     "with_engineer": "Se zvukařem",
     "without_engineer": "Bez zvukaře",
     "way_text": "Bez zvukaře máš studio i s technikou jen pro sebe a nahráváš po svém. Na místě ti ho předáme.",
+    "way_prices": "Se zvukařem od {{with}}, bez zvukaře od {{without}}.",
     "unsold": "není v nabídce"
   },
   "discount": {

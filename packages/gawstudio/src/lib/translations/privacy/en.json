@@ -23,7 +23,7 @@
   "basis_1": "<strong>Legitimate interest:</strong> answering your message, arranging a studio tour, protecting the forms and discount codes from abuse and running the site securely. <span class=\"art\">(Art. 6(1)(f) GDPR)</span>",
   "basis_2": "<strong>Contract:</strong> accepting and fulfilling your order. <span class=\"art\">(Art. 6(1)(b) GDPR)</span>",
   "basis_3": "<strong>Legal obligation:</strong> keeping accounts and tax documents. <span class=\"art\">(Art. 6(1)(c) GDPR)</span>",
-  "basis_4": "We do not use your data for marketing, and we make no automated decisions about you.",
+  "basis_4": "Apart from the one email with a link to the booking after a studio tour, we do not use your data for marketing, and we make no automated decisions about you.",
   "recipients_title": "Who processes it",
   "recipients_1": "<strong>Cloudflare:</strong> hosts the site, runs Turnstile, passes form messages on and stores the requests for a tour. Cloudflare, Inc., USA.",
   "recipients_2": "<strong>Blueboard:</strong> hosts our mailbox. Blueboard.cz Webhosting s.r.o., Czech Republic.",

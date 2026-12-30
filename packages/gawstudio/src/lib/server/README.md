@@ -293,7 +293,7 @@ credentials never go into the repository.
 
 1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
-   needs them is uploaded: without migrations 0003 to 0005 the order pages and `/recording/book` answer 503, and without 0006 `/recording/tour` sends nothing. Save no
+   needs them is uploaded: without migrations 0003 to 0005 the order pages and `/recording/book` answer 503, and without 0006 and 0007 `/recording/tour` sends nothing. Save no
    price until the version that came with 0004 is live everywhere: the one before it writes no `price_history`, so the
    lowest price of 30 days would be wrong. Likewise save no fixed discount until the version that came with 0005 is
    live everywhere: the one before it cannot read an amount in euros alone, and where there are both it changes only

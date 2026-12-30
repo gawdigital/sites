@@ -3,8 +3,8 @@
 //
 // Every entry takes its time, also a tentative one, one not yet accepted and one marked "free"; only a cancelled one
 // does not. A calendar that could not be read in full cannot vouch that a time is free, so any problem fails the
-// reading, and the page then offers nothing. What leaves this module is when, and whether
-// it is agreed already; never the entries' texts or who made them.
+// reading, and the page then offers nothing. What leaves this module is when, whether
+// it is agreed already and which booking of ours it is; never the entries' texts or who made them.
 //
 // iCloud is several requests away (whose account, where its calendars are, which of them, what is in it), so the
 // Worker's instance remembers the calendar's address, and what was in it for a minute. That is good enough to show a
@@ -49,10 +49,7 @@ async function addressOf(provider: CalDavProvider, name: string): Promise<string
 export const TOUR = 'tour-';
 
 /** An event of ours is not a rehearsal: a session keeps the sessions' distance, a tour none, and neither breaks the day. */
-const kindOf = (eventId: string | undefined): Busy['kind'] => {
-  const booking = bookingOfUid(eventId);
-  return booking === undefined ? 'calendar' : booking.startsWith(TOUR) ? 'tour' : 'session';
-};
+const kindOf = (booking: string | undefined): Busy['kind'] => (booking === undefined ? 'calendar' : booking.startsWith(TOUR) ? 'tour' : 'session');
 
 const accountOf = (binding: CalendarBinding): string => `${binding.username}\n${binding.name}`;
 const knownOf = (binding: CalendarBinding): Remembered | undefined => (remembered?.account === accountOf(binding) ? remembered : undefined);
@@ -100,7 +97,10 @@ export async function studioBusy(
       });
       throw new CalendarError('protocol', `The calendar was not read whole: ${[...new Set(kinds)].join('; ')}`);
     }
-    const busy = intervals.map(({ start, end, eventId, unconfirmed }): Busy => ({ start, end, kind: kindOf(eventId), ...(unconfirmed && { unconfirmed }) }));
+    const busy = intervals.map(({ start, end, eventId, unconfirmed }): Busy => {
+      const booking = bookingOfUid(eventId);
+      return { start, end, kind: kindOf(booking), ...(unconfirmed && { unconfirmed }), ...(booking !== undefined && { booking }) };
+    });
     remembered = { account, url, reading: { at: now, from, to, busy } };
     return busy;
   } catch (cause) {
@@ -111,11 +111,11 @@ export async function studioBusy(
   }
 }
 
-/** The studio's calendar to write to, or to look one event of ours up in. */
+/** The studio's calendar to write to, and to read as it is now. */
 export interface StudioCalendar {
   write(event: StudioEvent): Promise<void>;
   remove(bookingId: string): Promise<void>;
-  has(bookingId: string): Promise<boolean>;
+  read(from: number, to: number): Promise<Busy[]>;
 }
 
 /** What is remembered of the entries is forgotten with every write, so that the next page shows it. */
@@ -137,10 +137,17 @@ export function studioCalendar(binding: CalendarBinding, now: number, fetch: typ
     const known = knownOf(binding);
     if (known) remembered = { account: known.account, ...(known.url !== undefined && { url: known.url }) };
   };
-  const change = (work: Parameters<typeof at>[0]) => at(work).finally(forgetEntries);
+  const change = <T>(work: Parameters<typeof at<T>>[0]) => at(work).finally(forgetEntries);
   return {
     write: async (event) => void (await change((provider, calendar) => provider.write(calendar, event))),
-    remove: async (bookingId) => void (await change((provider, calendar) => provider.remove(calendar, bookingId))),
-    has: (bookingId) => at((provider, calendar) => provider.has(calendar, bookingId)),
+    remove: async (bookingId) => {
+      const work: Parameters<typeof at<{ removed: boolean }>>[0] = (provider, calendar) => provider.remove(calendar, bookingId);
+      const known = knownOf(binding)?.url !== undefined;
+      if ((await change(work)).removed || !known) return;
+      // Nothing was there. It may be the calendar that is not: one made again under the same name has another address.
+      remembered = undefined;
+      await change(work);
+    },
+    read: (from, to) => studioBusy(binding, from, to, now, fetch, { fresh: true }),
   };
 }

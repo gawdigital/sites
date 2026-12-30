@@ -154,6 +154,9 @@
                 {#each ways as value (value)}<label><input type="radio" name="rental" {value} checked={value === way} /><span>{t(value ? 'form.without_engineer' : 'form.with_engineer')}</span></label>{/each}
               </fieldset>
               <p class="help">{t('form.way_text')}</p>
+              {@const [engineer, rental] = [list?.rows[anyone]?.[0], list?.rows[`rental-${anyone}`]?.[0]]}
+              <!-- The price below follows the choice only with a script. -->
+              {#if engineer && rental}<noscript><p class="help">{t('form.way_prices', { with: money(engineer.total), without: money(rental.total) })}</p></noscript>{/if}
             {:else if way}
               <input type="hidden" name="rental" value={way} />
               <p class="help">{t('form.way_text')}</p>

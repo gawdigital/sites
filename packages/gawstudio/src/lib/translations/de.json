@@ -103,6 +103,7 @@
     "with_engineer": "Mit Tontechniker",
     "without_engineer": "Ohne Tontechniker",
     "way_text": "Ohne Tontechniker hast du das Studio samt Technik für dich und nimmst auf deine Weise auf. Vor Ort übergeben wir es dir.",
+    "way_prices": "Mit Tontechniker ab {{with}}, ohne ab {{without}}.",
     "unsold": "nicht im Angebot"
   },
   "discount": {

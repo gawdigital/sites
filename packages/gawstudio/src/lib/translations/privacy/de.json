@@ -23,7 +23,7 @@
   "basis_1": "<strong>Berechtigtes Interesse:</strong> Ihre Nachricht zu beantworten, eine Studioführung zu vereinbaren, Formulare und Rabattcodes vor Missbrauch zu schützen und die Website sicher zu betreiben. <span class=\"art\">(Art. 6 Abs. 1 lit. f DSGVO)</span>",
   "basis_2": "<strong>Vertrag:</strong> Ihre Bestellung anzunehmen und zu erfüllen. <span class=\"art\">(Art. 6 Abs. 1 lit. b DSGVO)</span>",
   "basis_3": "<strong>Rechtliche Verpflichtung:</strong> Bücher zu führen und Steuerbelege aufzubewahren. <span class=\"art\">(Art. 6 Abs. 1 lit. c DSGVO)</span>",
-  "basis_4": "Wir nutzen Ihre Daten nicht für Werbung und treffen keine automatisierten Entscheidungen über Sie.",
+  "basis_4": "Abgesehen von der einen <span class=\"nw\">E-Mail</span> mit dem Link zur Buchung nach einer Studioführung nutzen wir Ihre Daten nicht für Werbung und treffen keine automatisierten Entscheidungen über Sie.",
   "recipients_title": "Empfänger",
   "recipients_1": "<strong>Cloudflare:</strong> hostet die Website, betreibt Turnstile, leitet Nachrichten aus den Formularen weiter und speichert die Anfragen für eine Führung. Cloudflare, Inc., USA.",
   "recipients_2": "<strong>Blueboard:</strong> hostet unser Postfach. Blueboard.cz Webhosting s.r.o., Tschechische Republik.",

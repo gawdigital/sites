@@ -37,7 +37,7 @@ export async function tourPage({ url }: Pick<RequestEvent, 'url'>): Promise<Tour
   }
 }
 
-const STATUS = { invalid: 400, verification: 400, taken: 409, rate: 429, failed: 502 } as const;
+const STATUS = { invalid: 400, verification: 400, taken: 409, processing: 409, many: 429, rate: 429, failed: 502 } as const;
 export type TourFailure = keyof typeof STATUS;
 /** What was filled in, to be shown again. */
 export type TourValues = Record<'date' | 'time' | 'name' | 'email' | 'message', string>;
@@ -49,6 +49,21 @@ function readWish(values: TourValues, locale: string): TourWish | undefined {
   // A line break in the address is an attempt at header injection, not a typo.
   if (!slot || !name || name.length > MAX_NAME || /[\r\n]/.test(values.email) || !isEmail(email) || message.length > MAX_MESSAGE) return undefined;
   return { ...slot, name, email, message, locale: locale as Tour['locale'] };
+}
+
+/** How often, and how many times, the second of two same requests looks how the first one ends: for about as long as that can take. */
+const LOOK_AGAIN = 300;
+const LOOKS = 60;
+
+/** How a request just sent by the same visitor for the same time ends; `undefined` when there is none. */
+async function sameRequest(tours: TourRepository, { email, start }: TourWish, now: number): Promise<'sent' | 'processing' | 'failed' | undefined> {
+  for (let look = 0; look < LOOKS; look++) {
+    const state = await tours.justAsked(email, start, now);
+    if (state === 'announced') return 'sent';
+    if (state === undefined) return look === 0 ? undefined : 'failed';
+    await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN));
+  }
+  return 'processing';
 }
 
 export async function askForTour({ request, url }: Pick<RequestEvent, 'request' | 'url'>): Promise<ActionFailure<{ code: TourFailure; values: TourValues }>> {
@@ -63,14 +78,15 @@ export async function askForTour({ request, url }: Pick<RequestEvent, 'request' 
   const env = await bindings();
   if (env.CONTACT_LIMITER && !(await env.CONTACT_LIMITER.limit({ key: ip ?? 'unknown' })).success) return refuse('rate');
   const secrets = await mailSecrets();
-  let outcome: Awaited<ReturnType<typeof requestTour>>;
+  let outcome: Awaited<ReturnType<typeof requestTour | typeof sameRequest>>;
   try {
     const db = await database();
-    // The same form sent twice: its verification holds only once, and the first one has taken the time already.
-    if (!(await new TourRepository(db).justAsked(wish.email, wish.start, now))) {
+    // The same form sent twice: its verification holds only once, and the first one has taken the time already. Its end is this one's.
+    outcome = await sameRequest(new TourRepository(db), wish, now);
+    if (!outcome) {
       if (!(await verified(secrets.TURNSTILE_SECRET_KEY, field(data, 'cf-turnstile-response'), ip))) return refuse('verification');
       outcome = await toTheEnd(requestTour(wish, await tourContext(db, url.origin, secrets, env, now)));
-    } else outcome = 'sent';
+    }
   } catch (cause) {
     console.error('recording/tour: the request failed', cause);
     outcome = 'failed';
@@ -82,12 +98,12 @@ export async function askForTour({ request, url }: Pick<RequestEvent, 'request' 
 type DecisionEvent = Pick<RequestEvent, 'url'> & { params: { token: string } };
 
 /** What to say above the request: how the last press of a button ended. */
-const NOTES = ['unsent', 'failed', 'settled'] as const;
+const NOTES = ['unsent', 'failed', 'moved', 'clash', 'settled'] as const;
 export type DecisionNote = (typeof NOTES)[number];
 
 export interface DecisionPageData {
   when: string;
-  tour: Pick<Tour, 'name' | 'email' | 'message' | 'status'>;
+  tour: Pick<Tour, 'name' | 'email' | 'message' | 'status' | 'told'>;
   over: boolean;
   note?: DecisionNote;
 }
@@ -97,8 +113,8 @@ export async function decisionPage({ params, url, setHeaders }: DecisionEvent & 
   setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex', 'content-security-policy': "frame-ancestors 'none'", 'referrer-policy': 'same-origin' });
   const tour = await tourOf(await database(), params.token);
   if (!tour) error(404, 'No such request');
-  const { name, email, message, status } = tour;
-  return { when: whenText(tour, localeOf(url.pathname) as Tour['locale']), tour: { name, email, message, status }, over: isOver(tour, Date.now()), note: NOTES.find((note) => url.searchParams.has(note)) };
+  const { name, email, message, status, told } = tour;
+  return { when: whenText(tour, localeOf(url.pathname) as Tour['locale']), tour: { name, email, message, status, told }, over: isOver(tour, Date.now()), note: NOTES.find((note) => url.searchParams.has(note)) };
 }
 
 /** The link in the mail only shows the request, so that nothing that opens links by itself decides; a button does. */

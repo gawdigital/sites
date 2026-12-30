@@ -13,6 +13,8 @@
   const { t } = get();
   const pending = $derived(data.tour.status === 'pending');
   const state = $derived(pending && data.over ? 'past' : data.tour.status);
+  /** Decided, but the visitor's mail did not go out: the same button once more. */
+  const untold = $derived(!pending && !data.tour.told && !data.over);
 </script>
 
 <svelte:head>{@html FORM_STYLES}</svelte:head>
@@ -26,7 +28,7 @@
           {#if data.note}<p class={data.note === 'settled' ? undefined : 'ferr'} role="alert">{t(`tour.decide_${data.note}`)}</p>{/if}
           <p>{t(`tour.decide_${state}`)}</p>
           <dl class="facts">
-            <dt>{t('tour.decide_who')}</dt><dd>{data.tour.name}<br><a class="ln" href="mailto:{data.tour.email}">{data.tour.email}</a></dd>
+            <dt>{t('tour.decide_who')}</dt><dd>{data.tour.name}<br><a class="ln" href="mailto:{encodeURIComponent(data.tour.email)}">{data.tour.email}</a></dd>
             {#if data.tour.message}<dt>{t('tour.decide_message')}</dt><dd class="said">{data.tour.message}</dd>{/if}
           </dl>
           {#if state === 'pending'}
@@ -34,6 +36,9 @@
               <button class="btn" formaction="?/confirm">{t('tour.decide_confirm')}</button>
               <button class="btn no" formaction="?/decline">{t('tour.decide_decline')}</button>
             </div>
+          {:else if untold}
+            <p>{t('tour.decide_untold')}</p>
+            <div class="fdecide"><button class="btn" formaction="?/{state === 'confirmed' ? 'confirm' : 'decline'}">{t('tour.decide_tell')}</button></div>
           {/if}
         </form>
       </div>

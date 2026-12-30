@@ -50,6 +50,8 @@ export interface Busy extends Interval {
   kind: BusyKind;
   /** Not agreed yet. It takes its time as any other; only a page may tell the two apart. */
   unconfirmed?: true;
+  /** The booking it is, when it is an event of ours in the calendar. */
+  booking?: string;
 }
 
 /**

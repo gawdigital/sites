@@ -13,19 +13,16 @@ import { forgetCalendar } from './studio-calendar.ts';
 const env: Record<string, unknown> = {};
 const waited: Promise<unknown>[] = [];
 mock.module('cloudflare:workers', () => ({ env, waitUntil: (work: Promise<unknown>) => void waited.push(work) }));
-/** What the forms' mail and verification do: nothing leaves the tests. */
-const mails: Mail[] = [];
+/** What leaves by the `send_email` binding; Turnstile's answer comes from the mocked network. */
+const mails: (Mail & { from: string })[] = [];
 let delivers = true;
 let human = true;
-const real = await import('@gaw/contact/endpoint.ts');
-mock.module('@gaw/contact/endpoint.ts', () => ({
-  ...real,
-  deliver: async (mail: Mail) => {
-    if (delivers) mails.push(mail);
-    return delivers;
+const SEND_EMAIL = {
+  send: async (mail: (typeof mails)[number]) => {
+    if (!delivers) throw new Error('down');
+    mails.push(mail);
   },
-  verified: async () => human,
-}));
+};
 const { afterTours, decideTour, requestTour, tourAt, tourContext, tourDays, tourOf } = await import('./tours.ts');
 const { askForTour, decision, decisionPage, tourPage } = await import('./tour-page.ts');
 
@@ -72,7 +69,6 @@ describe('a tour', () => {
     failures.mockRestore();
     network.mockRestore();
     setSystemTime();
-    mock.module('@gaw/contact/endpoint.ts', () => real);
   });
   beforeEach(() => {
     setSystemTime(NOW);
@@ -81,16 +77,17 @@ describe('a tour', () => {
     account = icloud([['Test', []]]);
     failing = undefined;
     network.mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).startsWith('https://challenges.cloudflare.com/')) return Response.json({ success: human });
       if (failing?.(init?.method ?? 'GET')) return new Response(null, { status: 503 });
       return account.fetch(input, init);
     }) as typeof fetch);
     mails.length = waited.length = 0;
     delivers = human = true;
     for (const name of Object.keys(env)) delete env[name];
-    Object.assign(env, { DB: db, ICLOUD_USER: 'name@example.com', ICLOUD_APP_PASSWORD: 'abcd-efgh-ijkl-mnop', STUDIO_CALENDAR: 'Test', MAIL_TO: 'studio@example.com' });
+    Object.assign(env, { DB: db, ICLOUD_USER: 'name@example.com', ICLOUD_APP_PASSWORD: 'abcd-efgh-ijkl-mnop', STUDIO_CALENDAR: 'Test', MAIL_TO: 'studio@example.com', SMTP_USER: 'site@example.com', TURNSTILE_SECRET_KEY: 'test', SEND_EMAIL });
   });
 
-  const context = (now = NOW) => tourContext(db, ORIGIN, { MAIL_TO: 'studio@example.com' }, {}, now);
+  const context = (now = NOW) => tourContext(db, ORIGIN, { MAIL_TO: 'studio@example.com', SMTP_USER: 'site@example.com' }, { SEND_EMAIL } as never, now);
   const rows = () => db.sqlite.query('SELECT status FROM tours').all().map((row) => (row as { status: string }).status);
   const event = () => [...account.written.values()].join();
   /** The token in the link of the studio's mail. */
@@ -106,7 +103,7 @@ describe('a tour', () => {
     expect(event()).toContain('STATUS:TENTATIVE');
     for (const word of ['Jana', 'jana@', 'demo', token()]) expect(event()).not.toContain(word);
     expect(mails).toHaveLength(1);
-    expect(mails[0]!.to).toBeUndefined();
+    expect(mails[0]!.to).toBe('studio@example.com');
     expect(mails[0]!.replyTo).toBe(WISH.email);
     for (const part of ['Jana {{link}}', WISH.message, 'středa 6. ledna 2027, 10:00–10:30', `${ORIGIN}/cs/recording/tour/`]) expect(mails[0]!.text).toContain(part);
     expect(await requestTour({ ...WISH, email: 'petr@example.com' }, await context())).toBe('taken');
@@ -189,9 +186,116 @@ describe('a tour', () => {
     expect(rows()).toEqual([]);
   });
 
+  /** Somebody at the studio changes an event in the calendar app. */
+  const moveTo = (start: string, end: string) => {
+    for (const [url, ics] of account.written) account.written.set(url, ics.replace(/DTSTART[^\r]*/, `DTSTART:${start}`).replace(/DTEND[^\r]*/, `DTEND:${end}`));
+  };
+  const LATER = 10 * 60_000;
+
+  test('is not confirmed at a time that became somebody else\'s after its event was deleted', async () => {
+    const tour = await ask();
+    account.written.clear();
+    mails.length = 0;
+    expect(await requestTour({ ...WISH, email: 'petr@example.com' }, await context(NOW + LATER))).toBe('sent');
+    const other = (await tourOf(db, token()))!;
+    expect(await decideTour(tour, 'confirmed', await context(NOW + LATER))).toBe('clash');
+    expect(await decideTour(other, 'confirmed', await context(NOW + LATER))).toBe('done');
+    expect([mails.length, account.written.size, rows().sort()]).toEqual([2, 1, ['confirmed', 'pending']]);
+    expect(await decideTour(tour, 'declined', await context(NOW + LATER))).toBe('done');
+    expect(account.written.size).toBe(1);
+  });
+
+  test('two confirmed at once for one time: one has it', async () => {
+    const tour = await ask();
+    account.written.clear();
+    mails.length = 0;
+    await requestTour({ ...WISH, email: 'petr@example.com' }, await context(NOW + LATER));
+    const other = (await tourOf(db, token()))!;
+    account.written.clear();
+    mails.length = 0;
+    const both = await Promise.all([tour, other].map(async (each) => decideTour(each, 'confirmed', await context(NOW + 2 * LATER))));
+    expect(both.sort()).toEqual(['clash', 'done']);
+    expect([mails.length, account.written.size]).toEqual([1, 1]);
+  });
+
+  test('whose event was only deleted is written again when it is confirmed', async () => {
+    const tour = await ask();
+    account.written.clear();
+    expect(await decideTour(tour, 'confirmed', await context(NOW + LATER))).toBe('done');
+    expect(event()).toContain('STATUS:CONFIRMED');
+  });
+
+  test('moved in the calendar is confirmed at its new time, once the studio has seen it', async () => {
+    const tour = await ask();
+    moveTo('20270107T140000Z', '20270107T143000Z');
+    expect(await decideTour(tour, 'confirmed', await context())).toBe('moved');
+    expect([mails.length, rows()]).toEqual([1, ['pending']]);
+    const moved = (await tourOf(db, token()))!;
+    expect(moved.start).toBe(Date.parse('2027-01-07T14:00Z'));
+    expect(await decideTour(moved, 'confirmed', await context())).toBe('done');
+    expect(mails[1]!.text).toContain('čtvrtek 7. ledna 2027, 15:00–15:30');
+    expect(event()).toMatch(/DTSTART[^\r]*20270107T1[45]0000/);
+  });
+
+  test('moved after it was confirmed is followed by its mail when it is really over', async () => {
+    await decideTour(await ask(), 'confirmed', await context());
+    mails.length = 0;
+    moveTo('20270107T140000Z', '20270107T143000Z');
+    await afterTours(await context(TEN.end));
+    await afterTours(await context(TEN.end));
+    expect(mails).toHaveLength(0);
+    await afterTours(await context(Date.parse('2027-01-07T14:30Z')));
+    expect(mails).toHaveLength(1);
+  });
+
+  test('that could not be taken back leaves no time taken for good', async () => {
+    delivers = false;
+    failing = (method) => method === 'DELETE';
+    expect(await requestTour(WISH, await context())).toBe('failed');
+    expect([rows(), account.written.size]).toEqual([['pending'], 1]);
+    failing = undefined;
+    delivers = true;
+    expect(await requestTour({ ...WISH, email: 'petr@example.com' }, await context())).toBe('sent');
+    expect([rows(), account.written.size, mails.length]).toEqual([['pending'], 1, 1]);
+  });
+
+  test('cut short before the studio heard of it is removed by the hourly run', async () => {
+    await ask();
+    db.sqlite.run('UPDATE tours SET announced_at = NULL');
+    await afterTours(await context(NOW + 60_000));
+    expect(rows()).toEqual(['pending']);
+    await afterTours(await context(NOW + LATER));
+    expect([rows(), account.written.size]).toEqual([[], 0]);
+  });
+
+  test('a decision cut short, or without its mail, is finished by a press or by the hourly run', async () => {
+    const tour = await ask();
+    // The Worker stopped right after the row was decided.
+    db.sqlite.run(`UPDATE tours SET status = 'confirmed', decided_at = ${NOW}`);
+    expect(await decideTour(tour, 'confirmed', await context(NOW + 1000))).toBe('settled');
+    delivers = false;
+    expect(await decideTour(tour, 'confirmed', await context(NOW + LATER))).toBe('unsent');
+    expect(event()).toContain('STATUS:CONFIRMED');
+    expect((await tourOf(db, token()))!.told).toBe(false);
+    delivers = true;
+    await afterTours(await context(NOW + LATER + 1000));
+    await afterTours(await context(NOW + 3 * LATER));
+    expect(mails).toHaveLength(2);
+    expect((await tourOf(db, token()))!.told).toBe(true);
+  });
+
+  test('cannot be asked for without end: two to come for an address, twenty that wait', async () => {
+    const at = (i: number) => tourAt(`2027-01-${String(6 + Math.floor(i / 18)).padStart(2, '0')}`, `${String(9 + Math.floor((i % 18) / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)!;
+    expect(await requestTour({ ...WISH, ...at(0) }, await context())).toBe('sent');
+    expect(await requestTour({ ...WISH, ...at(1) }, await context())).toBe('sent');
+    expect(await requestTour({ ...WISH, ...at(2), email: WISH.email.toUpperCase() }, await context())).toBe('many');
+    for (let i = 2; i < 20; i++) expect(await requestTour({ ...WISH, ...at(i), email: `v${i}@example.com` }, await context())).toBe('sent');
+    expect(await requestTour({ ...WISH, ...at(20), email: 'petr@example.com' }, await context())).toBe('many');
+  });
+
   /** The form as it is posted. */
   const post = (fields: Record<string, string> = {}, path = '/cs/recording/tour') => {
-    const body = new URLSearchParams({ date: DAY, time: '10:00', name: ' Jana ', email: WISH.email, message: 'Ahoj', ...fields });
+    const body = new URLSearchParams({ date: DAY, time: '10:00', name: ' Jana ', email: WISH.email, message: 'Ahoj', 'cf-turnstile-response': 'token', ...fields });
     const url = new URL(ORIGIN + path);
     return askForTour({ url, request: new Request(url, { method: 'POST', body }) }).catch((thrown) => thrown);
   };
@@ -204,6 +308,23 @@ describe('a tour', () => {
     expect([mails.length, rows()]).toEqual([1, ['pending']]);
     human = true;
     expect(await post({ email: 'petr@example.com' })).toMatchObject({ status: 409, data: { code: 'taken', values: { name: ' Jana ', time: '10:00' } } });
+  });
+
+  test('the form sent again before the first one is through ends as that one does', async () => {
+    let let_go = () => {};
+    const held = new Promise<void>((resolve) => (let_go = resolve));
+    const send = spyOn(SEND_EMAIL, 'send').mockImplementation(async () => {
+      await held;
+      throw new Error('down');
+    });
+    const first = post();
+    while (rows().length === 0 || send.mock.calls.length === 0) await Bun.sleep(1);
+    const second = post();
+    await Bun.sleep(20);
+    let_go();
+    for (const each of [await first, await second]) expect(each).toMatchObject({ status: 502, data: { code: 'failed' } });
+    expect([rows(), account.written.size]).toEqual([[], 0]);
+    send.mockRestore();
   });
 
   test('the form refuses what is not filled in, not verified or sent too often', async () => {
@@ -238,7 +359,7 @@ describe('a tour', () => {
     const url = new URL(`${ORIGIN}/cs/recording/tour/${params.token}`);
     const headers: Record<string, string> = {};
     const setHeaders = (more: Record<string, string>) => void Object.assign(headers, more);
-    expect(await decisionPage({ params, url, setHeaders })).toEqual({ when: 'středa 6. ledna 2027, 10:00–10:30', tour: { name: WISH.name, email: WISH.email, message: WISH.message, status: 'pending' }, over: false, note: undefined });
+    expect(await decisionPage({ params, url, setHeaders })).toEqual({ when: 'středa 6. ledna 2027, 10:00–10:30', tour: { name: WISH.name, email: WISH.email, message: WISH.message, status: 'pending', told: false }, over: false, note: undefined });
     expect(headers).toMatchObject({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'same-origin' });
     expect(rows()).toEqual(['pending']);
     const press = (status: 'confirmed' | 'declined', params_ = params) => decision(status)({ params: params_, url }).catch((thrown) => thrown);
@@ -256,7 +377,7 @@ test('the mails are complete in every language', async () => {
   const { visitorMail } = await import('./tour-mails.ts');
   for (const locale of ['cs', 'en', 'de'] as const) {
     for (const what of ['confirmed', 'declined', 'after'] as const) {
-      const tour: Tour = { ...WISH, locale, id: 'tour-1', status: 'confirmed' };
+      const tour: Tour = { ...WISH, locale, id: 'tour-1', status: 'confirmed', told: false };
       const { subject, text } = visitorMail(tour, what, ORIGIN, 'studio@example.com');
       expect(`${subject}${text}`).not.toMatch(/\{\{|undefined/);
       expect(subject).not.toContain('\n');

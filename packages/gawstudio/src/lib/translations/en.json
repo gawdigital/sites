@@ -103,6 +103,7 @@
     "with_engineer": "With an engineer",
     "without_engineer": "Without an engineer",
     "way_text": "Without an engineer you have the studio and its equipment to yourself and record your own way. We hand it over to you on site.",
+    "way_prices": "With an engineer from {{with}}, without from {{without}}.",
     "unsold": "not on offer"
   },
   "discount": {

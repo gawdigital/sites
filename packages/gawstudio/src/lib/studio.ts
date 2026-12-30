@@ -1,5 +1,5 @@
 // What the site says of the studio and of itself, without the stylesheets `site.ts` pulls in: the Worker's scheduled run
-// (`src/worker.ts`) needs it outside a page.
+// (`worker.js`) needs it outside a page.
 
 /** The canonical origin, for canonical and hreflang links once the site is launched. */
 export const ORIGIN = 'https://gawstudio.cz';

@@ -23,7 +23,7 @@
   "basis_1": "<strong>Oprávněný zájem:</strong> odpovědět vám na zprávu, domluvit prohlídku studia, chránit formuláře a&nbsp;slevové kódy před zneužitím a&nbsp;bezpečně provozovat web. <span class=\"art\">(čl. 6 odst. 1 písm. f) GDPR)</span>",
   "basis_2": "<strong>Smlouva:</strong> přijmout a&nbsp;splnit vaši objednávku. <span class=\"art\">(čl. 6 odst. 1 písm. b) GDPR)</span>",
   "basis_3": "<strong>Zákonná povinnost:</strong> vést účetnictví a&nbsp;uchovávat daňové doklady. <span class=\"art\">(čl. 6 odst. 1 písm. c) GDPR)</span>",
-  "basis_4": "Vaše údaje nepoužíváme k&nbsp;marketingu a&nbsp;automatizovaně o&nbsp;vás nerozhodujeme.",
+  "basis_4": "Kromě jednoho <span class=\"nw\">e-mailu</span> s&nbsp;odkazem na rezervaci po prohlídce studia vaše údaje nepoužíváme k&nbsp;marketingu a&nbsp;automatizovaně o&nbsp;vás nerozhodujeme.",
   "recipients_title": "Kdo nám pomáhá",
   "recipients_1": "<strong>Cloudflare:</strong> hostuje web, provozuje Turnstile, předává zprávy z&nbsp;formulářů a&nbsp;ukládá žádosti o&nbsp;prohlídku. Cloudflare, Inc., USA.",
   "recipients_2": "<strong>Blueboard:</strong> hostuje naši schránku. Blueboard.cz Webhosting s.r.o., Česká republika.",

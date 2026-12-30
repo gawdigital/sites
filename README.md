@@ -181,9 +181,12 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
   e-mail address. The time is at once an unconfirmed event in the studio's calendar, without anything about the visitor,
   and `MAIL_TO` gets a mail with a link. The link opens a page that shows the request; only its buttons confirm or
   decline it, once, so that a mail program that opens links decides nothing. Whoever has the link can. The visitor gets a mail either way: with the address, or
-  asking them to pick another time, which is free again. When the calendar or the mail to the studio fails, nothing is
-  kept and the form says so. After a confirmed tour the visitor gets one mail with a link to the booking, unless its
-  event was deleted from the calendar; an hourly schedule of the Worker sends it and deletes requests 30 days after
+  asking them to pick another time, which is free again. When the calendar or the mail to the studio fails, the request
+  is taken back and the form says so; what an outage left behind is removed with the next request or by the schedule. A
+  request is only confirmed while its time is still its own: one whose event was deleted and the time taken is not, and
+  one moved in the calendar shows its new time first. A decision whose mail did not go out can be sent again from the
+  same page. One address can have two tours to come, and twenty requests can wait at once. After a confirmed tour the visitor gets one mail with a link to the booking, unless its
+  event was deleted from the calendar (by its time there, if it was moved); an hourly schedule of the Worker sends it and deletes requests 30 days after
   their time. The schedule does nothing until `LAUNCHED` (`src/lib/studio.ts`), and previews have none. The requests are in D1 (`tours`). Hours, lead time and
   horizon are constants (`tour-times.ts`, `DEFAULT_SETTINGS`), to be confirmed by the owner.
 - **Prices on the pages** are with VAT, with the net price, the VAT and, for songs, the price of one under them. Page, payment
@@ -240,10 +243,11 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
    and with the same consequence without it. The version before it cannot read a discount set in euros only, so **save
    no such discount until the new version is live everywhere**.
    **Migration 0006 (tours) goes before the first version that has `/recording/tour`**: without it that page sends no
-   request. The version before it does not know the table.
+   request. The version before it does not know the table. **Migration 0007 (how far a tour got) goes before the first
+   version after it** in the same way.
    On a new database, the production one before the launch included, run the prices once after the migrations:
    `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql` (`gawstudio-preview` has
-   them; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording
+   them, the rental without a technician since 30 December 2026; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording
    has none in euros and Libor's mix is still 200 EUR instead of 250. It keeps every price changed in the admin. Never
    run it after the launch: it enters its prices as if they had always been so, and the lowest price of 30 days goes by
    that.

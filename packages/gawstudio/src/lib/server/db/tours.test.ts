@@ -23,7 +23,10 @@ describe('a request', () => {
   test('is stored, found by its token and counts as a change of what is booked', async () => {
     const before = await revision();
     expect(await tours.request(asked, 'hash', before, NOW)).toBe(true);
-    expect(await tours.byToken('hash')).toEqual({ ...asked, status: 'pending' });
+    // Its link counts once the studio has it.
+    expect(await tours.byToken('hash')).toBeUndefined();
+    await tours.announce('tour-1', NOW);
+    expect(await tours.byToken('hash')).toEqual({ ...asked, status: 'pending', told: false });
     expect(await tours.byToken('other')).toBeUndefined();
     expect(await revision()).toBe(before + 1);
   });
@@ -48,15 +51,41 @@ describe('a request', () => {
 
   test('sent twice is told from a new one', async () => {
     await tours.request(asked, 'hash', await revision(), NOW);
-    expect(await tours.justAsked(asked.email, START, NOW + 1000)).toBe(true);
-    expect(await tours.justAsked('other@example.com', START, NOW + 1000)).toBe(false);
-    expect(await tours.justAsked(asked.email, START + 1, NOW + 1000)).toBe(false);
-    expect(await tours.justAsked(asked.email, START, NOW + HOUR)).toBe(false);
+    expect(await tours.justAsked(asked.email, START, NOW + 1000)).toBe('writing');
+    await tours.announce('tour-1', NOW);
+    expect(await tours.justAsked(asked.email, START, NOW + 1000)).toBe('announced');
+    expect(await tours.justAsked('other@example.com', START, NOW + 1000)).toBeUndefined();
+    expect(await tours.justAsked(asked.email, START + 1, NOW + 1000)).toBeUndefined();
+    expect(await tours.justAsked(asked.email, START, NOW + HOUR)).toBeUndefined();
+  });
+
+  test('the studio was never told of is found once its time is up, or at once when it was given up', async () => {
+    await tours.request(asked, 'hash', await revision(), NOW);
+    expect(await tours.unannounced(NOW + 1000)).toEqual([]);
+    expect(await tours.unannounced(NOW + 5 * 60_000)).toEqual(['tour-1']);
+    await tours.abandon('tour-1');
+    expect(await tours.unannounced(NOW)).toEqual(['tour-1']);
+    expect(await tours.justAsked(asked.email, START, NOW)).toBeUndefined();
+    await tours.announce('tour-1', NOW);
+    expect(await tours.unannounced(NOW + DAY)).toEqual([]);
+  });
+
+  test('counts among the open ones until it is declined or over', async () => {
+    await tours.request(asked, 'hash', await revision(), NOW);
+    expect(await tours.open('NAME@example.com', NOW)).toEqual({ own: 1, waiting: 1 });
+    expect(await tours.open('other@example.com', NOW)).toEqual({ own: 0, waiting: 1 });
+    expect(await tours.open(asked.email, START)).toEqual({ own: 0, waiting: 0 });
+    await tours.decide('tour-1', 'confirmed', NOW);
+    expect(await tours.open(asked.email, NOW)).toEqual({ own: 1, waiting: 0 });
+    await tours.undecide('tour-1');
+    await tours.decide('tour-1', 'declined', NOW);
+    expect(await tours.open(asked.email, NOW)).toEqual({ own: 0, waiting: 0 });
   });
 });
 
 test('is decided once, and can be taken back', async () => {
   await tours.request(asked, 'hash', await revision(), NOW);
+  await tours.announce('tour-1', NOW);
   const both = await Promise.all([tours.decide('tour-1', 'confirmed', NOW), tours.decide('tour-1', 'declined', NOW)]);
   expect(both).toEqual([true, false]);
   expect((await tours.byToken('hash'))?.status).toBe('confirmed');
@@ -64,6 +93,36 @@ test('is decided once, and can be taken back', async () => {
   expect(await tours.decide('tour-1', 'declined', NOW)).toBe(true);
   await tours.remove('tour-1');
   expect(await tours.byToken('hash')).toBeUndefined();
+});
+
+test('is confirmed only at the revision its time was found free at, and alone at that time', async () => {
+  await tours.request(asked, 'hash', await revision(), NOW);
+  const later = NOW + HOUR;
+  const seen = await revision();
+  expect(await tours.decide('tour-1', 'confirmed', later, seen - 1)).toBe(false);
+  // Its event was deleted, and somebody else has just asked for the time.
+  expect(await tours.request({ ...asked, id: 'tour-2' }, 'hash-2', seen, later)).toBe(true);
+  expect(await tours.decide('tour-1', 'confirmed', later, await revision())).toBe(false);
+  await tours.remove('tour-2');
+  const before = await revision();
+  expect(await tours.decide('tour-1', 'confirmed', later, before)).toBe(true);
+  expect(await revision()).toBe(before + 1);
+  // Its event may not be written yet: the row keeps the time.
+  expect(await tours.request({ ...asked, id: 'tour-3' }, 'hash-3', before + 1, later)).toBe(false);
+});
+
+test('a decision its visitor does not know of can be made again, the same way only', async () => {
+  await tours.request(asked, 'hash', await revision(), NOW);
+  await tours.decide('tour-1', 'confirmed', NOW);
+  const can = async (now: number) => [await tours.decidable('tour-1', 'confirmed', now), await tours.decidable('tour-1', 'declined', now), (await tours.unfinished(now)).length];
+  expect(await can(NOW + 1000)).toEqual([false, false, 0]);
+  expect(await can(NOW + 5 * 60_000)).toEqual([true, false, 1]);
+  await tours.untold('tour-1');
+  expect(await can(NOW + 1000)).toEqual([true, false, 1]);
+  await tours.tell('tour-1', NOW);
+  expect(await can(NOW + DAY)).toEqual([false, false, 0]);
+  await tours.undecide('tour-1');
+  expect(await can(NOW + DAY)).toEqual([false, false, 0]);
 });
 
 test('the visitor is written to once, after a confirmed tour, and within two days', async () => {
