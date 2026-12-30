@@ -111,7 +111,7 @@
     <div class="col a">{@render left()}<Hatch side="a" /></div>
     <div class="col b">{@render right()}<Hatch side="b" /></div>
   </main>
-  <Footer {langs} themeLabel={labels.theme}><span>{t('chrome.copyright')}</span><nav class="fm" aria-label={t('chrome.legal')}>{#each FOOT as id (id)}<a href={pathOf(PAGES[id].route, locale)} aria-current={id === name ? 'page' : undefined}>{t(`chrome.${id}`)}</a>{/each}</nav></Footer>
+  <Footer {langs} themeLabel={labels.theme}><span>{@html t('chrome.copyright')}</span><nav class="fm" aria-label={t('chrome.legal')}>{#each FOOT as id (id)}<a href={pathOf(PAGES[id].route, locale)} aria-current={id === name ? 'page' : undefined}>{t(`chrome.${id}`)}</a>{/each}</nav></Footer>
   <div class="noise"></div>
 </div>
 {@html inline(FIT, THEME, MENU, TILT, TOUCH, LANG)}

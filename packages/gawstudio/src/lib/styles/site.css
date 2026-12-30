@@ -34,9 +34,11 @@ html.fit .blob{--spx:calc(min(100vw,1292px)/1680/var(--fit,1))}
 /* one line, as on the group's site: the copyright, the legal links (nav.fm), the switches */
 .footer .fl{display:contents}
 .footer .fm{display:flex;flex-wrap:wrap;gap:8px 28px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+/* its links, the group's in the copyright among them, are as quiet as its text */
+.footer a.ln{color:inherit}
 .footer .fm a{transition:color .2s}
-@media (hover:hover){.footer .fm a:hover{color:var(--xt)}}
-.footer .fm :is(a:active,[aria-current]){color:var(--xt)}
+@media (hover:hover){.footer .fl a:hover{color:var(--xt)}}
+.footer :is(.fl a:active,.fm [aria-current]){color:var(--xt)}
 /* the cart at the menu's end */
 .icons{display:contents}
 .ico{display:block;width:26px}
@@ -97,7 +99,7 @@ h2 em{color:var(--green)}
 .card :is(.art,.nw){white-space:nowrap}
 .card .art{opacity:.7}
 .card p{overflow-wrap:break-word}
-a.ln{color:var(--orange)}
+.card a.ln{color:var(--orange)}
 .draft{max-width:none}
 /* an address (`Address.svelte`): a line each, never broken inside */
 .adr>*{display:block;white-space:nowrap}
@@ -157,9 +159,9 @@ a.ln{color:var(--orange)}
   .blob{top:130px;left:-25%;width:185%;height:calc(2207*var(--px))}
   :root[data-theme="light"] .blob{top:150px}
   .cols{display:flex;flex-direction:column;gap:28px;margin-bottom:60px}
-  .footer .fm{justify-content:center;gap:8px 20px}
-  /* level with the three dots, whose middle is 45px down */
-  .mcart{display:block;position:absolute;right:72px;top:45px;width:24px;translate:0 -50%;z-index:5}
+  .footer .fm{justify-content:center}
+  /* level with the three dots, whose middle is 45px down, and as far from them as the footer's links are apart: 28px */
+  .mcart{display:block;position:absolute;right:80px;top:45px;width:24px;translate:0 -50%;z-index:5}
   .col{display:contents}
   .card{order:var(--o)}
   .head{order:-1;min-height:0;margin:0 0 4px;gap:20px}
