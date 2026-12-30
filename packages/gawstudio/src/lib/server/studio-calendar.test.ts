@@ -23,7 +23,18 @@ describe('the studio’s calendar', () => {
       event('1300', '1400', 'STATUS:CANCELLED'),
     ]);
     expect(busy.map(span)).toEqual(['09:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00']);
+    expect(busy.map(({ unconfirmed }) => unconfirmed ?? false)).toEqual([false, true, true, false]);
     expect(new Set(busy.map(({ kind }) => kind))).toEqual(new Set(['calendar']));
+  });
+
+  test('an invitation is agreed once everybody invited has answered; whoever invites need not', async () => {
+    const who = (name: string, answer = '') => `ATTENDEE${answer && `;PARTSTAT=${answer}`}:mailto:${name}@example.com`;
+    const busy = await read([
+      event('0900', '1000', 'ORGANIZER:mailto:a@example.com', who('a'), who('b', 'ACCEPTED'), who('c', 'DECLINED')),
+      event('1000', '1100', 'ORGANIZER:mailto:a@example.com', who('b', 'ACCEPTED'), who('c')),
+      event('1100', '1200', who('b', 'TENTATIVE')),
+    ]);
+    expect(busy.map(({ unconfirmed }) => unconfirmed ?? false)).toEqual([false, true, true]);
   });
 
   test('gives times only, never what an entry says', async () => {

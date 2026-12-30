@@ -2,7 +2,8 @@
 //
 // Every entry takes its time, also a tentative one, one not yet accepted and one marked "free"; only a cancelled one
 // does not. A calendar that could not be read in full cannot vouch that a time is free, so any problem fails the
-// reading, and the page then offers nothing. Neither the entries' texts nor who made them leave this module.
+// reading, and the page then offers nothing. What leaves this module is when, and whether
+// it is agreed already; never the entries' texts or who made them.
 //
 // iCloud is several requests away (whose account, where its calendars are, which of them, what is in it), so the
 // Worker's instance remembers the calendar's address, and what was in it for a minute. That is good enough to show a
@@ -57,7 +58,7 @@ export async function studioBusy(binding: CalendarBinding, from: number, to: num
       throw new CalendarError('protocol', `The calendar was not read whole: ${[...new Set(kinds)].join('; ')}`);
     }
     // A session we wrote is a session, not a rehearsal: it keeps the sessions' distance and does not break the day.
-    const busy = intervals.map(({ start, end, eventId }): Busy => ({ start, end, kind: isOurUid(eventId) ? 'session' : 'calendar' }));
+    const busy = intervals.map(({ start, end, eventId, unconfirmed }): Busy => ({ start, end, kind: isOurUid(eventId) ? 'session' : 'calendar', ...(unconfirmed && { unconfirmed }) }));
     remembered = { account, url, reading: { at: now, from, to, busy } };
     return busy;
   } catch (cause) {

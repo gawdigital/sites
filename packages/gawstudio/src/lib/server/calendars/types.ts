@@ -27,6 +27,8 @@ export interface BusyInterval {
    * recognisable with `isOurUid`), absent from Google's free/busy answers. Opaque otherwise.
    */
   eventId?: string;
+  /** Not agreed yet: a tentative entry, or an invitation somebody has not accepted. It takes its time all the same. */
+  unconfirmed?: true;
 }
 
 /**

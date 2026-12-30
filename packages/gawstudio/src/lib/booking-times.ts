@@ -8,13 +8,16 @@ export type BookingTime = 'morning' | 'afternoon' | 'day';
 const SOLD_AS = { morning: 'block', afternoon: 'block', day: 'day' } as const satisfies Record<BookingTime, (typeof BOOKED_KINDS)[number]>;
 const TIMES = Object.keys(SOLD_AS) as BookingTime[];
 
+/** Why a time cannot be booked: it is not free, or somebody has it and it is not confirmed yet. */
+export type Taken = 'taken' | 'pending';
+
 /** The days a recording can be booked on, as the page gets them. Dates are the studio's, `YYYY-MM-DD`. */
 export interface BookableDays {
   /** The first and the last day with a free time; absent when there is none. */
   from?: string;
   to?: string;
-  /** Between them, the days on which some times cannot be booked, and which. */
-  taken: Record<string, BookingTime[]>;
+  /** Between them, the days on which some times cannot be booked, which, and why. */
+  taken: Record<string, Partial<Record<BookingTime, Taken>>>;
 }
 
 type Rows = Readonly<Record<string, PriceRow[]>>;

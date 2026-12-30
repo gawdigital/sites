@@ -2,7 +2,7 @@
 // is free when neither the studio's calendar, nor a confirmed session, nor a slot somebody is paying for right now
 // takes it, by the rules of `booking/availability.ts`. When any of the three cannot be read the page says so and offers
 // no time: one that turns out to be taken is worse than none.
-import type { BookableDays, BookingTime } from '../booking-times.ts';
+import type { BookableDays, BookingTime, Taken } from '../booking-times.ts';
 import { addDays, availability, blocksOn, busyOf, DEFAULT_SETTINGS, instantOf, localDateOf } from './booking/index.ts';
 import type { BookingSettings, Busy, DayAvailability } from './booking/index.ts';
 import { BookingRepository } from './db/index.ts';
@@ -34,11 +34,17 @@ export function timesOffered({ date, slots }: DayAvailability, settings: Booking
   });
 }
 
-/** The days that can be booked at `now`, and what on them cannot; no `from` and `to` when nothing at all is free. */
+/**
+ * The days that can be booked at `now`, and what on them cannot; no `from` and `to` when nothing at all is free. A time is
+ * `pending` when it would be free but for what is not confirmed yet: a tentative entry, or a slot somebody is paying for.
+ */
 export function bookableDays(busy: readonly Busy[], settings: BookingSettings, now: number): BookableDays {
   const today = localDateOf(now, settings.timeZone);
   // Who would record it is not asked here: the studio's technicians have no calendar of their own yet.
-  const days = availability({ from: today, to: addDays(today, settings.horizonDays) }, settings, busy, [], now).map((day) => ({ date: day.date, free: timesOffered(day, settings) }));
+  const offered = (taking: readonly Busy[]) =>
+    availability({ from: today, to: addDays(today, settings.horizonDays) }, settings, taking, [], now).map((day) => ({ date: day.date, free: timesOffered(day, settings) }));
+  const days = offered(busy);
+  const agreed = new Map(offered(busy.filter(({ kind, unconfirmed }) => kind !== 'hold' && !unconfirmed)).map(({ date, free }) => [date, free]));
   const first = days.findIndex(({ free }) => free.length > 0);
   const last = days.findLastIndex(({ free }) => free.length > 0);
   if (first < 0) return { taken: {} };
@@ -46,7 +52,7 @@ export function bookableDays(busy: readonly Busy[], settings: BookingSettings, n
   return {
     from: open[0]!.date,
     to: open.at(-1)!.date,
-    taken: Object.fromEntries(open.filter(({ free }) => free.length < TIMES.length).map(({ date, free }) => [date, TIMES.filter((time) => !free.includes(time))])),
+    taken: Object.fromEntries(open.filter(({ free }) => free.length < TIMES.length).map(({ date, free }) => [date, Object.fromEntries(TIMES.filter((time) => !free.includes(time)).map((time): [BookingTime, Taken] => [time, agreed.get(date)?.includes(time) ? 'pending' : 'taken']))])),
   };
 }
 

@@ -48,9 +48,9 @@
   const takenText = $derived(
     Object.entries(open?.taken ?? {})
       .map(([date, taken]) => {
-        const free = times.filter(({ value }) => !taken.includes(value));
+        const free = times.filter(({ value }) => !taken[value]);
         const short = dayText(date, { day: 'numeric', month: 'numeric' });
-        return free.length === 0 ? short : `${short} (${times.filter(({ value }) => taken.includes(value)).map(({ label }) => label).join(', ')})`;
+        return free.length === 0 ? short : `${short} (${times.filter(({ value }) => taken[value]).map(({ label }) => label).join(', ')})`;
       })
       .join('; '),
   );
@@ -77,7 +77,7 @@
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
         each: t('form.each', { price: '{}' }),
         lowest: t(lowest, { price: '{}' }),
-        ...(open && { days: open, taken: t('form.taken'), full: t('form.day_full', { day: '{}' }), none: t('form.no_dates'), range: t('form.day_range', { from: dayText(open.from), to: dayText(open.to) }) }),
+        ...(open && { days: open, taken: t('form.taken'), pending: t('form.pending'), full: t('form.day_full', { day: '{}' }), none: t('form.no_dates'), range: t('form.day_range', { from: dayText(open.from), to: dayText(open.to) }) }),
       }).replace(/</g, '\\u003c'),
   );
 </script>
@@ -144,11 +144,13 @@
           {:else if first}
             <h2>{t('form.when')}</h2>
             {#if open}
-              <div class="frow">
-                <Field label={t('form.date')} name="date" type="date" min={open.from} max={open.to} status={empty} />
-                <Select label={t('form.time')} name="time" options={times} placeholder={t('form.choose_time')} status={empty} />
-              </div>
+              <Field label={t('form.date')} name="date" type="date" min={open.from} max={open.to} status={empty} />
               <p class="help fday" aria-live="polite" hidden></p>
+              <!-- All three stay in sight: one that is taken says so, one not confirmed yet is hatched. -->
+              <fieldset class="ftimes">
+                <legend>{t('form.time')}</legend>
+                {#each times as { value, label } (value)}<label><input type="radio" name="time" {value} required /><span><b>{label}</b> <small></small></span></label>{/each}
+              </fieldset>
               {#if takenText}<noscript><p class="help">{t('form.taken_list', { list: takenText })}</p></noscript>{/if}
             {:else}
               <!-- Nothing to choose from. Once the form is wired, its button stays disabled here. -->

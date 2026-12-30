@@ -23,19 +23,26 @@ describe('the days to choose from', () => {
   });
 
   test('less than a day ahead is not offered', () => {
-    expect(bookableDays([], DEFAULT_SETTINGS, at('2027-01-04', '10:00'))).toMatchObject({ from: '2027-01-05', taken: { '2027-01-05': ['morning', 'day'] } });
+    expect(bookableDays([], DEFAULT_SETTINGS, at('2027-01-04', '10:00'))).toMatchObject({ from: '2027-01-05', taken: { '2027-01-05': { morning: 'taken', day: 'taken' } } });
   });
 
   test('an entry takes the block it touches, the distance around it included, and the whole day', () => {
-    expect(days(busy('calendar', DAY, '10:00', '11:00')).taken).toEqual({ [DAY]: ['morning', 'day'] });
-    expect(days(busy('calendar', DAY, '18:15', '22:00')).taken).toEqual({ [DAY]: ['afternoon', 'day'] });
+    expect(days(busy('calendar', DAY, '10:00', '11:00')).taken).toEqual({ [DAY]: { morning: 'taken', day: 'taken' } });
+    expect(days(busy('calendar', DAY, '18:15', '22:00')).taken).toEqual({ [DAY]: { afternoon: 'taken', day: 'taken' } });
     expect(days(busy('calendar', DAY, '18:30', '22:00')).taken).toEqual({});
-    expect(days(busy('calendar', DAY, '12:00', '15:00')).taken).toEqual({ [DAY]: ['morning', 'afternoon', 'day'] });
+    expect(days(busy('calendar', DAY, '12:00', '15:00')).taken).toEqual({ [DAY]: { morning: 'taken', afternoon: 'taken', day: 'taken' } });
   });
 
   test('a session and a slot somebody is paying for take theirs', () => {
-    expect(days(busy('session', DAY, '09:00', '13:00')).taken).toEqual({ [DAY]: ['morning', 'day'] });
-    expect(days(busy('hold', DAY, '14:00', '18:00')).taken).toEqual({ [DAY]: ['afternoon', 'day'] });
+    expect(days(busy('session', DAY, '09:00', '13:00')).taken).toEqual({ [DAY]: { morning: 'taken', day: 'taken' } });
+    expect(days(busy('hold', DAY, '14:00', '18:00')).taken).toEqual({ [DAY]: { afternoon: 'pending', day: 'pending' } });
+  });
+
+  test('a time is pending while only what is not confirmed takes it, and taken once anything confirmed does', () => {
+    const tentative: Busy = { ...busy('calendar', DAY, '10:00', '11:00'), unconfirmed: true };
+    expect(days(tentative).taken).toEqual({ [DAY]: { morning: 'pending', day: 'pending' } });
+    expect(days(tentative, busy('calendar', DAY, '15:00', '16:00')).taken).toEqual({ [DAY]: { morning: 'pending', afternoon: 'taken', day: 'taken' } });
+    expect(days(tentative, busy('calendar', DAY, '09:00', '10:00')).taken).toEqual({ [DAY]: { morning: 'taken', day: 'taken' } });
   });
 
   test('the range begins with the first day that has something free; with none there is no range', () => {
@@ -72,7 +79,7 @@ describe('the page', () => {
     row('booking_holds', '2027-01-08', NOW);
     row('booking_sessions', '2027-01-09', NOW);
     const page = await load();
-    expect(page.days?.taken).toEqual({ '2027-01-06': ['morning', 'day'], '2027-01-07': ['afternoon', 'day'], '2027-01-09': ['afternoon', 'day'] });
+    expect(page.days?.taken).toEqual({ '2027-01-06': { morning: 'pending', day: 'pending' }, '2027-01-07': { afternoon: 'pending', day: 'pending' }, '2027-01-09': { afternoon: 'taken', day: 'taken' } });
     expect(JSON.stringify(page)).not.toContain('Secret');
   });
 

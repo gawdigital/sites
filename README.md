@@ -171,7 +171,7 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
   (`src/lib/server/README.md`).
 - **Free times** at `/recording/book` are what the studio's iCloud calendar, the confirmed sessions and the slots being
   paid for leave of the two blocks of a day, from a day ahead to 90 days. Every entry in the calendar takes its time, a
-  tentative one too, with half an hour around it. The page is up to a minute behind the calendar; when it cannot read
+  tentative one too, with half an hour around it; a time that only something unconfirmed takes is shown hatched. The page is up to a minute behind the calendar; when it cannot read
   it whole within six seconds, it says so and offers no time. The previews read the test calendar only.
 - **Prices on the pages** are with VAT, with the net price, the VAT and, for songs, the price of one under them. Page, payment
   and invoice compute them with the same functions; the rate is written once, `vatRateBp` in

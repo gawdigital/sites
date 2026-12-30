@@ -48,6 +48,8 @@ export interface VEvent {
   startWall: number;
   endWall: number;
   cancelled: boolean;
+  /** Tentative, or somebody invited has not said yes yet; one who declined has answered. */
+  unconfirmed: boolean;
   transparent: boolean;
   rrules: string[];
   exdates: When[];
@@ -171,6 +173,16 @@ function wallIn(when: When, zone: string): number {
 
 // Events
 
+/** An invitation without PARTSTAT is an unanswered one (RFC 5545, 3.2.12). Whoever invites need not answer. */
+function isUnconfirmed(lines: readonly ContentLine[]): boolean {
+  const value = (name: string): string | undefined => lines.find((l) => l.name === name)?.value.trim().toUpperCase();
+  const organizer = value('ORGANIZER');
+  return (
+    value('STATUS') === 'TENTATIVE' ||
+    lines.some((l) => l.name === 'ATTENDEE' && l.value.trim().toUpperCase() !== organizer && ['NEEDS-ACTION', 'TENTATIVE'].includes(l.params.PARTSTAT?.toUpperCase() ?? 'NEEDS-ACTION'))
+  );
+}
+
 function readEvent(lines: ContentLine[], studioZone: string): VEvent | BusyProblem {
   const first = (name: string): ContentLine | undefined => lines.find((l) => l.name === name);
   const uid = first('UID')?.value.trim() ?? '';
@@ -227,6 +239,7 @@ function readEvent(lines: ContentLine[], studioZone: string): VEvent | BusyProbl
     startWall,
     endWall,
     cancelled: first('STATUS')?.value.trim().toUpperCase() === 'CANCELLED',
+    unconfirmed: isUnconfirmed(lines),
     transparent: first('TRANSP')?.value.trim().toUpperCase() === 'TRANSPARENT',
     rrules: lines.filter((l) => l.name === 'RRULE').map((l) => l.value.trim()),
     exdates,
@@ -481,7 +494,7 @@ export function busyFromICalendar(
       problems.push({ kind: 'unreadable-event', ...(event.uid === '' ? {} : { eventId: event.uid }), reason: 'the change of the clocks leaves it no time' });
     }
     if (end > start && start < to && end > from) {
-      intervals.push({ start, end, allDay: event.allDay, ...(event.uid === '' ? {} : { eventId: event.uid }) });
+      intervals.push({ start, end, allDay: event.allDay, ...(event.unconfirmed ? { unconfirmed: true as const } : {}), ...(event.uid === '' ? {} : { eventId: event.uid }) });
     }
   };
 
