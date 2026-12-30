@@ -57,12 +57,20 @@ describe('the offer page', () => {
   });
 
   test('is never about an amount in crowns for what is sold in euros, and names only the services that have it', async () => {
-    const value = { kind: 'amount', amount: 20_000 } as const;
+    const value = { kind: 'amount', amounts: { CZK: 20_000 } } as const;
     const dead = await add({ value });
     expect(await load()).toMatchObject({ id: 'first-order' });
     expect(await take(dead)).toMatchObject({ status: 409 });
     const recording = await add({ value, services: ['mix', 'recording'] });
     expect(await load()).toMatchObject({ id: recording, data: { offer: { services: ['recording'] } } });
+  });
+
+  test('is about an amount in crowns once somebody has a price in crowns', async () => {
+    const id = await add({ value: { kind: 'amount', amounts: { CZK: 20_000 } } });
+    expect(await load()).toMatchObject({ id: 'first-order' });
+    db.sqlite.run("INSERT INTO technician_prices (technician_id, service, currency, amount) VALUES ('libor', 'mix', 'CZK', 400000)");
+    expect(await load()).toMatchObject({ id });
+    expect(await take(id)).toMatchObject({ status: 303 });
   });
 
   test('takes no other than the current one', async () => {

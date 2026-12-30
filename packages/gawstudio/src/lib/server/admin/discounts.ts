@@ -3,9 +3,9 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 
 import { DISCOUNTS } from '../../admin.ts';
-import { DiscountRepository } from '../db/index.ts';
+import { CatalogueRepository, DiscountRepository } from '../db/index.ts';
 import type { DiscountRecord } from '../db/index.ts';
-import { APPLICATIONS, AUDIENCES, currentOffer, DISCOUNTED_SERVICES } from '../orders/index.ts';
+import { APPLICATIONS, AUDIENCES, currentOffer, DISCOUNTED_SERVICES, soldIn } from '../orders/index.ts';
 import type { Discount } from '../orders/index.ts';
 import { admitted as checked, revisionOf } from './access.ts';
 import type { AdminDeps, AdminEvent as Event } from './access.ts';
@@ -70,15 +70,16 @@ export function discountsPage(deps: AdminDeps) {
 
   return {
     async load(event: Event): Promise<DiscountsData> {
-      const repository = await admitted(event);
-      const [stored, history] = await Promise.all([repository.all(), repository.history()]);
+      const db = await checked(deps, event);
+      const repository = new DiscountRepository(db, deps.now);
+      const [stored, history, catalogue] = await Promise.all([repository.all(), repository.history(), new CatalogueRepository(db).read()]);
       const now = deps.now();
       const id = event.url.searchParams.get('edit');
       const editing = id === null ? undefined : stored.find((discount) => discount.id === id);
       if (id !== null && !editing) unknown();
       const template = editing ? undefined : (TEMPLATES.find((name) => name === event.url.searchParams.get('new')) ?? undefined);
       const what = DONE.find((name) => name === event.url.searchParams.get('done'));
-      const offered = currentOffer(stored, { now, history })?.id;
+      const offered = currentOffer(stored, soldIn(catalogue), { now, history })?.id;
       return {
         discounts: stored.map((record) => ({ ...record, customers: record.customers.length, state: stateOf(record, now), offered: record.id === offered })),
         ...(editing ? { editing: { id: editing.id, revision: editing.revision, active: editing.active, used: editing.used } } : {}),

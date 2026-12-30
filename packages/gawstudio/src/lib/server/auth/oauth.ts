@@ -23,7 +23,7 @@ import type { AuthSettings } from './settings.ts';
 import type { Account, AuthStore, ProviderId } from './store.ts';
 
 /** The part of `fetch` used here, so tests (and a caching wrapper) can stand in for the network. */
-export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<Response>;
+export type Fetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<Response>;
 
 /** An OpenID Connect provider, as far as signing in needs to know it. */
 export interface OidcProvider {

@@ -1,6 +1,6 @@
 // The studio's catalogue: services, technicians, prices, add-ons, discounts, the VAT rate and the queue weights as
 // data of one shape, passed into `quote` and the queue. Nothing here is logic but putting it together: the
-// technicians, their prices and the discounts are rows of the database (`../db`), everything else is still code
+// technicians, every price and the discounts are rows of the database (`../db`), everything else is still code
 // (`rules.ts`), and `catalogueOf` makes one catalogue of the two. `example.ts` has a catalogue without a database.
 import type { TechnicianId, TechnicianRef } from '../shared/technician.ts';
 import type { Discount } from './discounts.ts';
@@ -69,6 +69,18 @@ export interface RecordingPrices {
   hour: Prices;
   /** A free window is a positive multiple of this many minutes. */
   windowStepMinutes: number;
+  /** The currencies in which a price was set with VAT; the others follow `pricesIncludeVat`. */
+  withVat?: Partial<Record<RecordingKind, readonly Currency[]>>;
+}
+
+/** What recording is sold by, each with a price of its own. */
+export const RECORDING_KINDS = ['block', 'day', 'hour'] as const;
+export type RecordingKind = (typeof RECORDING_KINDS)[number];
+
+/** The recording prices as they are set; a kind without one in a currency is not sold in it. */
+export interface RecordingAsked {
+  prices: Readonly<Partial<Record<RecordingKind, Prices>>>;
+  withVat?: RecordingPrices['withVat'];
 }
 
 export interface Catalogue {
@@ -91,8 +103,10 @@ export interface Catalogue {
 /** A service without its prices, which belong to the technicians. */
 export type ServiceDefinition = Omit<TrackService, 'prices'>;
 
-/** What the studio sells and how it counts, whoever does the work: the catalogue less its technicians, their prices and the discounts. */
-export interface StudioRules extends Omit<Catalogue, 'technicians' | 'services' | 'discounts'> {
+/** What the studio sells and how it counts, whoever does the work: the catalogue less its technicians, the prices and the discounts. */
+export interface StudioRules extends Omit<Catalogue, 'technicians' | 'services' | 'discounts' | 'recording'> {
+  /** The hours recording is sold by. */
+  recording?: { block: { hours: number }; day: { hours: number }; windowStepMinutes: number };
   services: readonly ServiceDefinition[];
 }
 
@@ -107,9 +121,22 @@ export interface PricedTechnician extends Technician {
  * The catalogue of these technicians under these rules, in the order given. Whoever is left out is in no price, so
  * neither "anyone" nor a lowest price can come from them.
  */
-export function catalogueOf(rules: StudioRules, technicians: readonly PricedTechnician[], discounts: readonly Discount[] = []): Catalogue {
+export function catalogueOf(rules: StudioRules, technicians: readonly PricedTechnician[], discounts: readonly Discount[] = [], asked: RecordingAsked = { prices: {} }): Catalogue {
+  const { recording, ...rest } = rules;
+  const { prices: sold, withVat: soldWithVat } = asked;
   return {
-    ...rules,
+    ...rest,
+    ...(recording
+      ? {
+          recording: {
+            block: { ...recording.block, prices: sold.block ?? {} },
+            day: { ...recording.day, prices: sold.day ?? {} },
+            hour: sold.hour ?? {},
+            windowStepMinutes: recording.windowStepMinutes,
+            ...(soldWithVat ? { withVat: soldWithVat } : {}),
+          },
+        }
+      : {}),
     discounts,
     technicians: technicians.map(({ id, name, weeklyCapacity }) => ({ id, name, weeklyCapacity })),
     services: rules.services.map((service) => {

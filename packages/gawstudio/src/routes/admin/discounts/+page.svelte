@@ -129,7 +129,10 @@
           <h2>{t('discounts.value')}</h2>
           <Select label={t('discounts.kind')} {...choice('kind', data.choices.kinds)} />
           <div class="only-percent"><Field label={t('discounts.rate')} {...field('rate')} required={false} inputmode="decimal" />{@render wrong('rate')}</div>
-          <div class="only-amount"><Field label={t('discounts.amount')} {...field('amount')} required={false} inputmode="decimal" />{@render wrong('amount')}</div>
+          <div class="frow only-amount">
+            <div><Field label={t('discounts.amount', { currency: 'CZK' })} {...field('amount_czk')} required={false} inputmode="decimal" />{@render wrong('amount_czk')}</div>
+            <div><Field label={t('discounts.amount', { currency: 'EUR' })} {...field('amount_eur')} required={false} inputmode="decimal" />{@render wrong('amount_eur')}</div>
+          </div>
           <p class="help only-amount">{t('discounts.amount_help')}</p>
           <div class="only-tiers">
             <div class="tiers">

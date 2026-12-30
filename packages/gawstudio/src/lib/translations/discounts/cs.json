@@ -10,7 +10,7 @@
   "offered": "Na stránce nabídky",
   "kind_percent": "Procenta",
   "kind_tiers": "Procenta podle počtu skladeb",
-  "kind_amount": "Pevná částka v Kč",
+  "kind_amount": "Pevná částka",
   "application_automatic": "Platí sama",
   "application_offer": "Návštěvník si ji aktivuje na stránce nabídky",
   "application_code": "Na kód",
@@ -51,8 +51,8 @@
   "value": "Kolik jde dolů",
   "kind": "Druh",
   "rate": "Procenta",
-  "amount": "Částka v Kč, s DPH",
-  "amount_help": "Jen pro objednávky v korunách, zatím tedy pro nahrávání: mixy a mastery se prodávají v eurech, slevu nedostanou a žádná stránka ji u nich nenabízí. K zaplacení vždy zůstane aspoň 1 Kč.",
+  "amount": "Částka v {{currency}}, s DPH",
+  "amount_help": "Objednávka dostane částku ve své měně, nic se nepřepočítává. Když vyplníte jen jednu, objednávky v té druhé měně slevu nedostanou. K zaplacení vždy zůstane aspoň 1 Kč nebo 0,10 €.",
   "tier": "Od {{count}}, %",
   "tiers_help": "Procenta od daného počtu skladeb. Ostatní nechte prázdné: 5 od 5 skladeb znamená, že je má i šest skladeb.",
   "services": "Služby, na které platí",
@@ -70,7 +70,7 @@
   "conditions_help": "Všechno, co vyplníte, musí být splněno. Na čem nezáleží, nechte prázdné.",
   "min_tracks": "Nejmenší počet skladeb",
   "min_amount": "Nejméně, {{currency}}",
-  "min_amount_help": "Nejmenší částka objednávky: s DPH, před slevami, za služby, na které platí. Když vyplníte jen jednu měnu, objednávky v té druhé slevu nedostanou: mixy a mastery se prodávají v eurech, nahrávání v korunách.",
+  "min_amount_help": "Nejmenší částka objednávky: s DPH, před slevami, za služby, na které platí. Když vyplníte jen jednu měnu, objednávky v té druhé slevu nedostanou.",
   "requires": "Musí se objednat dohromady",
   "first_order": "Jen první objednávka",
   "first_order_text": "Jen pro zákazníka, který podle e-mailové adresy nemá žádnou jinou objednávku.",
@@ -106,5 +106,5 @@
   "error_first_automatic": "Sleva na první objednávku nemůže platit sama: dokud zákazník nezadá svou adresu, žádná stránka ji do ceny nezapočítá. Nechte ji aktivovat na stránce nabídky, nebo jí dejte kód.",
   "error_requires_never": "Tohle žádná objednávka nesplní. Jedna objednávka je buď mix a mastering, nebo služby AI, nebo nahrávání: zaškrtněte jen služby z jedné z těchto skupin, a to z té, na kterou sleva platí.",
   "error_songs_never": "Nahrávání nemá počet skladeb, takže by sleva nikdy neplatila. Podmínku na skladby vynechte, nebo přidejte službu, která je má.",
-  "error_czk_missing": "Pevná částka platí jen pro objednávky v korunách, takže samotné minimum v eurech by vyřadilo každou objednávku. Vyplňte ho i tady, nebo nechte obě pole prázdná."
+  "error_min_missing": "Sleva má v této měně částku, ale minimum jen v té druhé, takže by ji žádná objednávka v této měně nedostala. Vyplňte minimum i tady, nebo částku v této měně smažte."
 }

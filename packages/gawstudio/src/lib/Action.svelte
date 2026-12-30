@@ -5,8 +5,9 @@
   // with the form given no method or action: sent, it would put the name, e-mail and note in the page's URL and
   // look as if something had gone out. Wiring the form means dropping `disabled` and giving it its endpoint.
   // An order page's engineers, prices and discounts come from the database (`order`), with the request. Every price it
-  // can show is worked out there, for each engineer and number of songs, by what charges the order; the script here
-  // only looks one up.
+  // can show is worked out there, for each currency, engineer and number of songs, by what charges the order; the script
+  // here only looks one up. Crowns and euros are two price lists, never converted: the visitor chooses one of them, and
+  // the choice is kept in this browser for the next page.
   import { localeOf } from '@gaw/i18n/locale.ts';
   import Field from '@gaw/ui/Field.svelte';
   import Select from '@gaw/ui/Select.svelte';
@@ -32,29 +33,32 @@
   const anyone: typeof ANYONE = 'anyone';
   const locale = $derived(localeOf(page.url.pathname));
   const ordered = $derived(name === 'recording' ? undefined : name);
-  const offer = $derived(order?.offer);
-  const action = $derived(t(offer ? 'common.order_now' : 'common.book_now'));
+  const action = $derived(t(order ? 'common.order_now' : 'common.book_now'));
   const empty = $derived(t('form.required_empty'));
   const times = $derived((['morning', 'afternoon'] as const).map((value) => ({ value, label: t(`form.${value}`) })));
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
+  /** The price list the page starts with; none when nobody offers the service. */
+  const list = $derived(order?.lists.find(({ currency }) => currency === order.currency));
   /** The lowest price of one song, which the page starts with. */
-  const first = $derived(order?.prices.rows[anyone]?.[0]);
-  const money = (amount: number) => moneyText(amount, order?.prices.currency ?? 'EUR', locale);
-  const rate = $derived(rateText(order?.prices.vatRateBp ?? 0, locale));
+  const first = $derived(list?.rows[anyone]?.[0]);
+  const money = (amount: number) => moneyText(amount, list?.currency ?? 'EUR', locale);
+  const rate = $derived(rateText(list?.vatRateBp ?? 0, locale));
   /** The discounts beside the order: those open to the visitor here, and any other they have taken. */
-  const discounts = $derived(order ? [...order.prices.discounts, ...order.taken.filter(({ id }) => !order.prices.discounts.some((each) => each.id === id))] : []);
-  // Without a script the price stays the lowest one; with it, it follows the engineer, the switch and the songs, and
-  // the switch can be used only with an engineer who prepares the tracks too. `{}` stands for an amount in a text.
-  const PRICE = `(function(c){var f=document.querySelector('.cform'),e=f.elements,s=f.querySelector('.fsum'),n=new Intl.NumberFormat(c.locale,{style:'currency',currency:c.currency});function m(a){return n.format(a/100)}function q(k){return s.querySelector(k)}function put(k,t){q(k).textContent=t}function u(){var id=e.engineer.value||c.anyone,p=e.preprocess;if(p){p.disabled=!c.prepared[id];if(p.disabled)p.checked=false}var r=(p&&p.checked?c.prepared:c.rows)[id][e.tracks.value-1];put('.fprice',e.engineer.value?m(r.total):c.from.replace('{}',m(r.total)));put('.fvat',c.vat.replace('{}',m(r.net)).replace('{}',m(r.vat)));put('.feach',c.each.replace('{}',m(r.each)));q('.fwas').hidden=r.before===undefined;put('.fwas s',m(r.before||0));[].forEach.call(s.querySelectorAll('.fcuts li'),function(l){var d=r.discounts.filter(function(x){return x.id===l.dataset.id})[0];l.hidden=!d;l.lastElementChild.textContent=d?'\u2212'+m(d.amount):''});q('.flow').hidden=r.lowest===undefined;put('.flow',c.lowest.replace('{}',m(r.lowest||0)))}f.addEventListener('change',u);u()})`;
+  const discounts = $derived(order ? [...order.discounts, ...order.taken.filter(({ id }) => !order.discounts.some((each) => each.id === id))] : []);
+  // Without a script the price stays the lowest one in the page's currency; with it, it follows the currency, the
+  // engineer, the switch and the songs. An engineer without a price in the chosen currency cannot be chosen, and the
+  // switch can be used only with one who prepares the tracks too. `{}` stands for an amount in a text.
+  const PRICE = `(function(c){var f=document.querySelector('.cform'),e=f.elements,s=f.querySelector('.fsum'),g=e.engineer,z=e.currency,n={};function k(){return z?z.value:c.currency}function m(a){var y=k();n[y]=n[y]||new Intl.NumberFormat(c.locale,{style:'currency',currency:y});return n[y].format(a/100)}function q(k){return s.querySelector(k)}function put(k,t){q(k).textContent=t}function o(){var l=c.lists[k()],b=g.value;[].forEach.call(g.options,function(x){if(!x.value)return;var w=x.dataset.name=x.dataset.name||x.text,h=!!l.rows[x.value];x.disabled=!h;x.text=h?w:w+' · '+c.only[k()]});if(b&&!l.rows[b]){g.value='';g.dispatchEvent(new Event('change'))}}function u(){var l=c.lists[k()],id=g.value||c.anyone,p=e.preprocess;if(p){p.disabled=!l.prepared[id];if(p.disabled)p.checked=false}var r=(p&&p.checked?l.prepared:l.rows)[id][e.tracks.value-1];put('.fprice',g.value?m(r.total):c.from.replace('{}',m(r.total)));put('.fvat',c.vat.replace('{}',m(r.net)).replace('{}',m(r.vat)));put('.feach',c.each.replace('{}',m(r.each)));q('.fwas').hidden=r.before===undefined;put('.fwas s',m(r.before||0));[].forEach.call(s.querySelectorAll('.fcuts li'),function(l){var d=r.discounts.filter(function(x){return x.id===l.dataset.id})[0];l.hidden=!d;l.lastElementChild.textContent=d?'\u2212'+m(d.amount):''});q('.flow').hidden=r.lowest===undefined;put('.flow',c.lowest.replace('{}',m(r.lowest||0)))}if(z){try{var y=localStorage.getItem('currency');if(c.lists[y])z.value=y}catch(x){}}f.addEventListener('change',function(v){if(v.target.name==='currency'){try{localStorage.setItem('currency',k())}catch(x){}o()}u()});o();u()})`;
+  const only = (currency: string) => t('form.only_in', { currency });
   const config = $derived(
     order &&
       first &&
       JSON.stringify({
         locale,
-        currency: order.prices.currency,
+        currency: order.currency,
         anyone,
-        rows: order.prices.rows,
-        prepared: order.prices.prepared,
+        lists: Object.fromEntries(order.lists.map(({ currency, rows, prepared }) => [currency, { rows, prepared }])),
+        only: { CZK: only('EUR'), EUR: only('CZK') },
         from: t('form.from', { price: '{}' }),
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
         each: t('form.each', { price: '{}' }),
@@ -82,12 +86,18 @@
       <!-- The fields' script finds the form by this id. -->
       <div class="fg" id="contact" style="align-self:stretch">
         <form class="cform">
-          {#if order && offer}
+          {#if order}
             <h2 class="big">{t('form.order')}</h2>
             <p>{t(`common.${name}_text`)}</p>
             {#if first}
-              <Select label={t('form.engineer')} name="engineer" options={offer.engineers.map((e) => ({ value: e.id, label: e.name }))} placeholder={t('form.choose_option')} status={empty} />
-              {#if offer.engineers.some((e) => e.prepared !== undefined)}
+              {#if order.lists.length > 1}
+                <fieldset class="fcur">
+                  <legend>{t('form.currency')}</legend>
+                  {#each order.lists as { currency } (currency)}<label><input type="radio" name="currency" value={currency} checked={currency === order.currency} /><span>{currency}</span></label>{/each}
+                </fieldset>
+              {/if}
+              <Select label={t('form.engineer')} name="engineer" options={order.engineers.map((e) => ({ value: e.id, label: e.name }))} placeholder={t('form.choose_option')} status={empty} />
+              {#if order.engineers.some((e) => e.prepares)}
                 <label class="fsw"><input type="checkbox" name="preprocess" /><span class="sw" aria-hidden="true"></span><span><b>{t('form.preprocess')}</b>{t('form.preprocess_text')}</span></label>
               {/if}
               <Select label={t('form.tracks')} name="tracks" options={songs} placeholder="–" value="1" status={empty} />
@@ -98,7 +108,7 @@
               <div class="fsum" aria-live="polite" aria-atomic="true">
                 <p class="fwas" hidden={first.before === undefined}>{t('form.before')} <s>{first.before === undefined ? '' : money(first.before)}</s></p>
                 <ul class="fcuts">
-                  {#each order.prices.discounts as { id, names } (id)}
+                  {#each order.discounts as { id, names } (id)}
                     {@const cut = first.discounts.find((each) => each.id === id)}
                     <li data-id={id} hidden={!cut}><span>{names[locale as 'en']}</span> <span>{cut ? `−${money(cut.amount)}` : ''}</span></li>
                   {/each}
@@ -127,7 +137,7 @@
             <TextArea label={t('form.note')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
           {/if}
           <!-- Disabled until the form is wired (issue #29): nothing can be sent, by the button or by Enter. -->
-          {#if !offer || first}<button class="btn" type="submit" disabled>{offer ? t('form.add_to_cart') : action}</button>{/if}
+          {#if !order || first}<button class="btn" type="submit" disabled>{order ? t('form.add_to_cart') : action}</button>{/if}
         </form>
       </div>
     </Card>

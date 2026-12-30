@@ -6,8 +6,8 @@ import { instantOf, isLocalDate, isWallTime, localDateOf, MINUTE, minutesOf, wal
 import { normaliseCode } from '../db/index.ts';
 import type { DiscountDetails, DiscountProblem, DiscountRecord } from '../db/index.ts';
 import { TIME_ZONE } from '../orders/dates.ts';
-import { APPLICATIONS, AUDIENCES, DISCOUNTED_SERVICES, MOST_TRACKS } from '../orders/index.ts';
-import type { DiscountValue } from '../orders/index.ts';
+import { APPLICATIONS, AUDIENCES, CURRENCIES, DISCOUNTED_SERVICES, MOST_TRACKS } from '../orders/index.ts';
+import type { Currency, DiscountValue } from '../orders/index.ts';
 import { textOf, unitsOf } from './form.ts';
 import type { Values } from './form.ts';
 
@@ -18,9 +18,11 @@ export const TIERS: readonly { tracks: number; field: string }[] = Array.from({ 
 
 export const serviceField = (service: string): string => `service:${service}`;
 export const requiredField = (service: string): string => `requires:${service}`;
+/** The input of an amount in one currency: `amount_czk`. */
+const currencyField = (name: string, currency: string): string => `${name}_${currency.toLowerCase()}`;
 
 const FIELDS = [
-  ...['name_cs', 'name_en', 'name_de', 'kind', 'rate', 'amount', 'application', 'code', 'audience', 'customers', 'from', 'to'],
+  ...['name_cs', 'name_en', 'name_de', 'kind', 'rate', 'amount_czk', 'amount_eur', 'application', 'code', 'audience', 'customers', 'from', 'to'],
   ...['min_tracks', 'min_czk', 'min_eur', 'first_order', 'customer_limit', 'total_limit', 'stackable'],
   ...TIERS.map(({ field }) => field),
   ...DISCOUNTED_SERVICES.flatMap((service) => [serviceField(service), requiredField(service)]),
@@ -28,7 +30,7 @@ const FIELDS = [
 
 /** What is wrong with a field; the page words it (`discounts.error_…`). `at` is the part of it that is wrong. */
 export interface FieldProblem {
-  error: 'name_empty' | 'name_long' | 'rate' | 'amount' | 'tiers_empty' | 'tiers' | 'code_format' | 'code_taken' | 'application_fixed' | 'offer_chosen' | 'customers_empty' | 'customers_long' | 'customers_format' | 'time' | 'order' | 'services' | 'count' | 'first_automatic' | 'requires_never' | 'songs_never' | 'czk_missing';
+  error: 'name_empty' | 'name_long' | 'rate' | 'amount' | 'tiers_empty' | 'tiers' | 'code_format' | 'code_taken' | 'application_fixed' | 'offer_chosen' | 'customers_empty' | 'customers_long' | 'customers_format' | 'time' | 'order' | 'services' | 'count' | 'first_automatic' | 'requires_never' | 'songs_never' | 'min_missing';
   at?: string;
 }
 export type FieldProblems = Record<string, FieldProblem>;
@@ -73,6 +75,8 @@ export function discountDetailsOf(values: Values): DiscountDetails | undefined {
   const optional = <T>(field: string, read: (typed: string) => T): T | undefined => (text(field) === '' ? undefined : read(text(field)));
   const count = (typed: string) => unitsOf(typed, 7, 0);
   const price = (typed: string) => unitsOf(typed, 7, 2);
+  const perCurrency = (name: string): Partial<Record<Currency, number>> =>
+    Object.fromEntries(CURRENCIES.flatMap((currency) => (text(currencyField(name, currency)) === '' ? [] : [[currency, price(text(currencyField(name, currency)))]])));
   const kind = oneOf(KINDS, text('kind'));
   const application = oneOf(APPLICATIONS, text('application'));
   const audience = oneOf(AUDIENCES, text('audience'));
@@ -82,11 +86,11 @@ export function discountDetailsOf(values: Values): DiscountDetails | undefined {
     kind === 'percent'
       ? { kind, rateBp: unitsOf(text('rate'), 3, 2) }
       : kind === 'amount'
-        ? { kind, amount: price(text('amount')) }
+        ? { kind, amounts: perCurrency('amount') }
         : { kind, tiers: TIERS.flatMap(({ tracks, field }) => (text(field) === '' ? [] : [{ minTracks: tracks, rateBp: unitsOf(text(field), 3, 2) }])) };
   const validTo = optional('to', momentOf);
-  const [minTracks, czk, eur, customerLimit, totalLimit] = [optional('min_tracks', count), optional('min_czk', price), optional('min_eur', price), optional('customer_limit', count), optional('total_limit', count)];
-  const minAmount = { ...(czk === undefined ? {} : { CZK: czk }), ...(eur === undefined ? {} : { EUR: eur }) };
+  const [minTracks, customerLimit, totalLimit] = [optional('min_tracks', count), optional('customer_limit', count), optional('total_limit', count)];
+  const minAmount = perCurrency('min');
   return {
     names: { cs: text('name_cs'), en: text('name_en'), de: text('name_de') },
     value,
@@ -121,7 +125,7 @@ export function discountValuesFrom(discount: DiscountDetails | DiscountRecord): 
     name_de: names.de,
     kind: value.kind,
     ...(value.kind === 'percent' ? { rate: rate(value.rateBp) } : {}),
-    ...(value.kind === 'amount' ? { amount: price(value.amount) } : {}),
+    ...(value.kind === 'amount' ? { amount_czk: price(value.amounts.CZK), amount_eur: price(value.amounts.EUR) } : {}),
     ...(value.kind === 'tiers' ? Object.fromEntries(value.tiers.map((tier) => [`tier:${tier.minTracks}`, rate(tier.rateBp)])) : {}),
     application: discount.application,
     code: discount.code ?? '',
@@ -150,8 +154,10 @@ export function fieldProblemsOf(problems: readonly DiscountProblem[]): FieldProb
         case 'names':
           return [`name_${at}`, code === 'long' ? 'name_long' : 'name_empty'];
         case 'rate':
+          return ['rate', 'rate'];
+        // None at all is said at the first.
         case 'amount':
-          return [field, field];
+          return [currencyField('amount', at ?? 'CZK'), 'amount'];
         case 'tiers':
           return ['tiers', code === 'empty' ? 'tiers_empty' : code === 'never' ? 'songs_never' : 'tiers'];
         case 'code':
@@ -173,7 +179,7 @@ export function fieldProblemsOf(problems: readonly DiscountProblem[]): FieldProb
         case 'minTracks':
           return ['min_tracks', code === 'never' ? 'songs_never' : 'count'];
         case 'minAmount':
-          return [`min_${at?.toLowerCase()}`, code === 'never' ? 'czk_missing' : 'amount'];
+          return [currencyField('min', at ?? 'CZK'), code === 'never' ? 'min_missing' : 'amount'];
         case 'customerLimit':
           return ['customer_limit', 'count'];
         case 'totalLimit':

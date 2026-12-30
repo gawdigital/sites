@@ -15,3 +15,6 @@ export const isAdmin = (pathname: string): boolean => {
 
 /** The admin's page of the discounts. */
 export const DISCOUNTS = `${ADMIN}/discounts`;
+
+/** The admin's page of the recording prices. */
+export const RECORDING = `${ADMIN}/recording`;

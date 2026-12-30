@@ -1,8 +1,8 @@
-// A catalogue without a database: the tests' fixture, and nothing the site shows or charges. Its technicians and
-// discounts are the ones the database starts with (migrations 0003 and 0004; `../db/catalogue.test.ts` holds the two to
+// A catalogue without a database: the tests' fixture, and nothing the site shows or charges. Its technicians,
+// discounts and recording prices are the ones the database starts with (migrations 0003 to 0005; `../db/catalogue.test.ts` holds the two to
 // each other). From then on the admin changes them, and this does not follow.
 import { catalogueOf, LOAD_UNIT } from './catalogue.ts';
-import type { Catalogue, PricedTechnician } from './catalogue.ts';
+import type { Catalogue, PricedTechnician, RecordingAsked } from './catalogue.ts';
 import type { Discount } from './discounts.ts';
 import { STUDIO_RULES } from './rules.ts';
 
@@ -61,4 +61,7 @@ export const EXAMPLE_DISCOUNTS: readonly Discount[] = [
   },
 ];
 
-export const EXAMPLE_CATALOGUE: Catalogue = catalogueOf(STUDIO_RULES, EXAMPLE_TECHNICIANS, EXAMPLE_DISCOUNTS);
+/** 800 Kč an hour net, so a 4 h block is 3,200 Kč and a day 6,400 Kč. */
+export const EXAMPLE_RECORDING: RecordingAsked = { prices: { block: { CZK: 320_000 }, day: { CZK: 640_000 }, hour: { CZK: 80_000 } } };
+
+export const EXAMPLE_CATALOGUE: Catalogue = catalogueOf(STUDIO_RULES, EXAMPLE_TECHNICIANS, EXAMPLE_DISCOUNTS, EXAMPLE_RECORDING);

@@ -3,7 +3,7 @@ import { defineI18n } from 'sveltekit-i18n/kit';
 
 import { LOCALES, localeOf } from '@gaw/i18n/locale.ts';
 
-import { ADMIN, DISCOUNTS, isAdmin } from '../admin.ts';
+import { ADMIN, DISCOUNTS, isAdmin, RECORDING } from '../admin.ts';
 import cs from './cs.json';
 import de from './de.json';
 import en from './en.json';
@@ -23,7 +23,7 @@ export const NAMESPACES = [
   { namespace: 'offer', routes: [page('/offer')] },
   { namespace: 'terms', routes: [page('/terms')] },
   { namespace: 'privacy', routes: [page('/privacy')] },
-  { namespace: 'admin', routes: [ADMIN, DISCOUNTS] },
+  { namespace: 'admin', routes: [ADMIN, RECORDING, DISCOUNTS] },
   { namespace: 'discounts', routes: [DISCOUNTS] },
 ];
 

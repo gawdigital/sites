@@ -38,7 +38,7 @@ export type DiscountField = 'names' | 'rate' | 'tiers' | 'amount' | 'application
 export interface DiscountProblem {
   field: DiscountField;
   code: 'empty' | 'long' | 'number' | 'format' | 'taken' | 'order' | 'fixed' | 'automatic' | 'never';
-  /** The language of a name, the currency of a least amount, or an address that is none. */
+  /** The language of a name, the currency of an amount or a least amount, or an address that is none. */
   at?: string;
 }
 
@@ -71,7 +71,11 @@ export function discountProblems(details: DiscountDetails): DiscountProblem[] {
   }
   const { value } = details;
   if (value.kind === 'percent' && !between(value.rateBp, 1, BASIS_POINTS)) bad('rate', 'number');
-  if (value.kind === 'amount' && !between(value.amount, 1, MAX_AMOUNT)) bad('amount', 'number');
+  if (value.kind === 'amount') {
+    const amounts = Object.entries(value.amounts);
+    if (amounts.length === 0) bad('amount', 'empty');
+    for (const [currency, amount] of amounts) if (!between(amount, 1, MAX_AMOUNT)) bad('amount', 'number', currency);
+  }
   if (value.kind === 'tiers') {
     if (value.tiers.length === 0) bad('tiers', 'empty');
     else if (!value.tiers.every((tier) => between(tier.minTracks, 1, MOST_TRACKS) && between(tier.rateBp, 1, BASIS_POINTS))) bad('tiers', 'number');
@@ -105,7 +109,8 @@ export function discountProblems(details: DiscountDetails): DiscountProblem[] {
     if (details.minTracks !== undefined) bad('minTracks', 'never');
     if (value.kind === 'tiers') bad('tiers', 'never');
   }
-  if (value.kind === 'amount' && details.minAmount && details.minAmount.CZK === undefined) bad('minAmount', 'never', 'CZK');
+  // With a least amount in some currency, an order in one without is out: the amount set in it would never come off.
+  if (value.kind === 'amount' && details.minAmount) for (const currency of CURRENCIES) if (value.amounts[currency] !== undefined && details.minAmount[currency] === undefined) bad('minAmount', 'never', currency);
   return problems;
 }
 
@@ -117,6 +122,7 @@ interface DiscountRow {
   kind: string;
   rate_bp: number | null;
   amount_czk: number | null;
+  amount_eur: number | null;
   application: string;
   code: string | null;
   audience: string;
@@ -135,7 +141,7 @@ interface DiscountRow {
 
 /** The columns of a discount but its code: what a price is computed from. */
 const TERMS =
-  'id, name_en, name_de, name_cs, kind, rate_bp, amount_czk, application, audience, valid_from, valid_to, min_tracks, min_czk, min_eur, first_order, customer_limit, total_limit, stackable, active, revision';
+  'id, name_en, name_de, name_cs, kind, rate_bp, amount_czk, amount_eur, application, audience, valid_from, valid_to, min_tracks, min_czk, min_eur, first_order, customer_limit, total_limit, stackable, active, revision';
 
 /** An order whose uses do not count: it was never paid, or its money went back. */
 const ENDED = "('cancelled', 'refunded')";
@@ -150,11 +156,14 @@ export const termsStatements = (db: D1Like): D1StatementLike[] => [
   db.prepare('SELECT * FROM discount_services ORDER BY rowid'),
 ];
 
+/** The amounts of a row's two columns, by currency. */
+const perCurrency = (czk: number | null, eur: number | null): Partial<Record<Currency, number>> => ({ ...(czk === null ? {} : { CZK: czk }), ...(eur === null ? {} : { EUR: eur }) });
+
 function valueOf(row: DiscountRow, tiers: DiscountTier[]): DiscountValue {
   const kind = oneOf(['percent', 'tiers', 'amount'], row.kind, 'discounts.kind');
   if (kind === 'tiers') return { kind, tiers };
   if (kind === 'percent' && row.rate_bp !== null) return { kind, rateBp: row.rate_bp };
-  if (kind === 'amount' && row.amount_czk !== null) return { kind, amount: row.amount_czk };
+  if (kind === 'amount' && (row.amount_czk !== null || row.amount_eur !== null)) return { kind, amounts: perCurrency(row.amount_czk, row.amount_eur) };
   throw new RangeError(`db: the discount ${JSON.stringify(row.id)} is a ${kind} without a value`);
 }
 
@@ -165,7 +174,7 @@ export function termsOf(results: readonly D1ResultLike[]): (Discount & { revisio
   return rowsOf<DiscountRow>(results[0]).map((row) => {
     const inRole = (role: string): DiscountedService[] =>
       services.filter((each) => each.discount_id === row.id && oneOf(['discounted', 'required'], each.role, 'discount_services.role') === role).map((each) => oneOf(DISCOUNTED_SERVICES, each.service, 'discount_services.service'));
-    const minAmount: Partial<Record<Currency, number>> = { ...(row.min_czk === null ? {} : { CZK: row.min_czk }), ...(row.min_eur === null ? {} : { EUR: row.min_eur }) };
+    const minAmount = perCurrency(row.min_czk, row.min_eur);
     return {
       id: row.id,
       names: { en: row.name_en, de: row.name_de, cs: row.name_cs },
@@ -371,7 +380,7 @@ export class DiscountRepository {
     ]);
     const discounts = new Map<string, DiscountChange[]>();
     for (const { discount_id, data, at } of rowsOf<{ discount_id: string; data: string; at: number }>(writes))
-      discounts.set(discount_id, [...(discounts.get(discount_id) ?? []), { at, discount: JSON.parse(data) as Discount }]);
+      discounts.set(discount_id, [...(discounts.get(discount_id) ?? []), { at, discount: writtenAs(data) }]);
     return {
       prices: rowsOf<{ technician_id: string; service: string; amount: number | null; includes_vat: number; at: number }>(prices).map((row) => ({
         technician: row.technician_id,
@@ -391,7 +400,8 @@ export class DiscountRepository {
       name_cs: names.cs.trim(),
       kind: value.kind,
       rate_bp: value.kind === 'percent' ? value.rateBp : null,
-      amount_czk: value.kind === 'amount' ? value.amount : null,
+      amount_czk: value.kind === 'amount' ? (value.amounts.CZK ?? null) : null,
+      amount_eur: value.kind === 'amount' ? (value.amounts.EUR ?? null) : null,
       application,
       code: application === 'code' ? (code ?? null) : null,
       audience,
@@ -433,6 +443,13 @@ export class DiscountRepository {
   async #refusal(id: string): Promise<'conflict' | 'not-found'> {
     return (await this.#db.prepare('SELECT 1 AS found FROM discounts WHERE id = ?').bind(id).first()) === null ? 'not-found' : 'conflict';
   }
+}
+
+/** A discount from its history. A fixed amount from before migration 0005 is one number, in crowns. */
+function writtenAs(data: string): Discount {
+  const discount = JSON.parse(data) as Omit<Discount, 'value'> & { value: DiscountValue | { kind: 'amount'; amount: number } };
+  const { value } = discount;
+  return { ...discount, value: 'amount' in value ? { kind: 'amount', amounts: { CZK: value.amount } } : value };
 }
 
 /** The terms among the details: neither the code nor the customers. */

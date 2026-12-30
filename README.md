@@ -165,13 +165,15 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
   D1 database (binding `DB`), edited at `/admin` without a deploy. `/mix/order` and `/mastering/order` show them on
   the next request; when the database cannot be read they answer 503, never an old price. A price is typed without
   or with VAT (a switch in the form) and the form shows the other one; the typed one is kept, so a round price with
-  VAT stays round. What the services are, the VAT rate, add-ons and the recording prices are still code
+  VAT stays round. Every price is
+  set twice, in crowns and in euros, and nothing converts one to the other; the recording prices are at
+  `/admin/recording`. What the services are, the VAT rate and add-ons are still code
   (`src/lib/server/README.md`).
 - **Prices on the pages** are with VAT, with the net price, the VAT and the price per song under them. Page, payment
   and invoice compute them with the same functions; the rate is written once, `vatRateBp` in
   `src/lib/server/orders/rules.ts`.
 - **Discounts** are rows in the same database, edited at `/admin/discounts` without a deploy: per cent, per cent by
-  the number of songs, or an amount in CZK; applied by itself, taken by the visitor, or by a code; for everyone or for
+  the number of songs, or an amount set in crowns, in euros or both; applied by itself, taken by the visitor, or by a code; for everyone or for
   chosen e-mail addresses; with a period, services, conditions and limits. One that was ever used is switched off,
   never deleted. How several of them meet is in `src/lib/server/README.md`.
 - **The offer**: the sale card on the prerendered pages names no discount, so it cannot go stale. It leads to `/offer`
@@ -217,6 +219,9 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
    without it the order pages and `/offer` answer 503 and the admin fails. The version before it goes on working with
    it, but takes every price as one without VAT and notes no change in `price_history`, from which the lowest price of
    30 days is worked out: **save no price in the admin until the new version is live everywhere**, previews included.
+   **Migration 0005 (two price lists, recording prices) goes before the first version that has them** in the same way,
+   and with the same consequence without it. The version before it cannot read a discount set in euros only, so **save
+   no such discount until the new version is live everywhere**.
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
    the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
    `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several

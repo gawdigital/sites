@@ -1,5 +1,5 @@
 // The technicians on D1: who works for the studio, how much they get through in a week and what they ask per track.
-// Read as a `Catalogue` (active technicians only, with the discounts of `discounts.ts`) for the order pages and the
+// Read as a `Catalogue` (active technicians only, with the recording prices of `recording.ts` and the discounts of `discounts.ts`) for the order pages and the
 // checkout, and as whole records for the admin, which writes them back. The rest of the catalogue is code
 // (`../orders/rules.ts`). A change of a price also adds a row to its history, which is never rewritten.
 //
@@ -14,6 +14,7 @@ import { STUDIO_RULES } from '../orders/rules.ts';
 import { changesOf, oneOf, rowsOf } from './d1.ts';
 import type { D1Like, D1ResultLike, D1StatementLike } from './d1.ts';
 import { termsOf, termsStatements } from './discounts.ts';
+import { recordingOf, recordingStatement } from './recording.ts';
 
 /** A technician as stored, a switched-off one included. Fits the queue's `QueueTechnician`. */
 export interface TechnicianRecord extends PricedTechnician {
@@ -121,14 +122,14 @@ export class CatalogueRepository {
   }
 
   /**
-   * The catalogue the pages show and the server charges by: the active technicians, in their order, and every
-   * discount, of which `quote` applies those open to its buyer. A switched-off technician is in no list and no price.
+   * The catalogue the pages show and the server charges by: the active technicians, in their order, the recording
+   * prices and every discount, of which `quote` applies those open to its buyer. A switched-off technician is in no list and no price.
    * Throws when the database cannot be read: there is nothing to fall back on.
    */
   async read(): Promise<Catalogue> {
-    const results = await this.#db.batch([...this.#statements(), ...termsStatements(this.#db)]);
-    const discounts = termsOf(results.slice(2)).map(({ revision: _, ...discount }) => discount);
-    return catalogueOf(this.#rules, this.#records(results).filter((technician) => technician.active), discounts);
+    const results = await this.#db.batch([...this.#statements(), recordingStatement(this.#db), ...termsStatements(this.#db)]);
+    const discounts = termsOf(results.slice(3)).map(({ revision: _, ...discount }) => discount);
+    return catalogueOf(this.#rules, this.#records(results).filter((technician) => technician.active), discounts, recordingOf(results[2]));
   }
 
   /** Every technician, the switched-off ones too: for the admin, and to name and schedule what they still have. */

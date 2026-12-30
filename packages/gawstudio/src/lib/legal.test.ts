@@ -45,13 +45,14 @@ test('the privacy page names what the site really stores', async () => {
     expect(storage_2).toContain(`<strong>${name}:`);
     expect(storage_2).toMatch(new RegExp(`\\b${days}\\b`));
   }
-  // The shared scripts' localStorage keys, each with a paragraph of its own.
+  // The localStorage keys of the shared scripts and of the order pages' own, each with a paragraph of its own.
   const scripts = await Promise.all(['ui/src/scripts/theme.js', 'ui/src/scripts/theme-head.js', 'i18n/src/scripts/choice.js', 'i18n/src/scripts/redirect.js'].map((path) => read(`../../../../common/${path}`)));
+  scripts.push(await read('./Action.svelte'));
   const kept = new Set(scripts.flatMap((code) => [...code.matchAll(/localStorage\.[gs]etItem\(['"](\w+)/g)].map((m) => m[1]!)));
-  expect([...kept].sort()).toEqual(['lang', 'theme']);
+  expect([...kept].sort()).toEqual(['currency', 'lang', 'theme']);
   for (const locale of ['en', 'de', 'cs']) {
     const copy = await copyOf('privacy', locale);
-    for (const key of kept) expect([copy.storage_3, copy.storage_4].some((text) => text!.startsWith(`<strong>${key}:`))).toBe(true);
+    for (const key of kept) expect([copy.storage_3, copy.storage_4, copy.storage_5].some((text) => text!.startsWith(`<strong>${key}:`))).toBe(true);
   }
 });
 

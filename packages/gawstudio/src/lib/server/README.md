@@ -22,8 +22,8 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | `auth`      | Accounts without passwords: magic links, Google and Apple sign-in, sessions in an HttpOnly cookie, behind `AuthStore`; for the admin, Cloudflare Access's token (`accessFailure`).                                                                                       |
 | `files`     | Order files on R2: presigned multipart uploads and downloads, the upload plan, pasted links, retention and the deletion plan.                                                                                |
 | `checkout`  | The use cases that put the above together: `startCheckout`, `handlePaymentNotification`, `sweep`, and `checkoutReport`. Side effects leave as data (`Effect`).                                               |
-| `admin`     | The admin's two pages, load and actions (`adminPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
-| `db`        | D1: the schema (`migrations/`), `CatalogueRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
+| `admin`     | The admin's three pages, load and actions (`adminPage`, `recordingPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
+| `db`        | D1: the schema (`migrations/`), `CatalogueRepository`, `RecordingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
 
 Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the order pages' load and the code's action),
 `offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
@@ -37,9 +37,17 @@ Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the or
   and currency, in minor units, as it was typed: `includes_vat` (migration 0004) says whether with VAT.
   `CatalogueRepository` reads and writes them, notes every change in `price_history`, and the admin is their only
   editor.
-- **Data, in D1** (`discounts` and the tables named after it; migration 0004): see below.
+- **Data, in D1** (`recording_prices`; migration 0005): what a block, a day and an hour of a free window cost, in each
+  currency. One list with one `revision` (`price_lists`), its changes in `recording_price_history`;
+  `RecordingRepository` reads and writes it for the admin.
+- **Data, in D1** (`discounts` and the tables named after it; migrations 0004 and 0005): see below.
 - **Code, in `orders/rules.ts`** (`STUDIO_RULES`): the services and their weights in the queue, the VAT rate, add-ons
-  and the recording prices. Changing them is a deploy.
+  and how many hours a block and a day are. Changing them is a deploy.
+
+There are two price lists, one in crowns and one in euros, and nothing converts between them: each price is set by
+hand in both, and what has none in a currency cannot be ordered in it. The order pages carry both lists and show one;
+the visitor chooses it, the address's language decides before that (Czech crowns, otherwise euros), and the browser
+remembers the choice (`localStorage`, `currency`).
 
 `CatalogueRepository.read()` holds active technicians only, so nobody who is switched off can be ordered, be
 "anyone's" choice or set a "from" price. A row is never deleted: orders and queued work name it by its id, which is
@@ -51,7 +59,7 @@ the row has moved on. The preparation surcharge an order page shows is the diffe
 
 ### Discounts
 
-A `Discount` is what it takes off (per cent, per cent by the number of tracks of a line, or an amount in CZK), how it
+A `Discount` is what it takes off (per cent, per cent by the number of tracks of a line, or an amount set for each currency), how it
 comes to apply (`automatic`, `offer`: the visitor takes it, `code`), for whom, when, for which services, under which
 conditions and within which limits. `quote(catalogue, request, buyer)` is the only place that prices them; the order
 pages call it for each number of songs (`priceListOf`), the checkout for the order.
@@ -62,12 +70,13 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
   discount that is not `stackable`, or all those that are; the lowest total wins.
 - **Conditions.** `minTracks` and `requires` look at the whole order, `minAmount` at the discounted services' price
   with VAT before discounts, in the order's currency (a discount with none in that currency does not apply). An
-  amount in CZK applies to orders in CZK only. The order pages are in EUR and recording is sold in CZK (`SOLD_IN`), so
-  a discount that can take nothing from any of its services as they are sold is on no page, `/offer` included, and its
-  code is answered as an unknown one; one that can take from some of them names only those (`asSold`).
+  amount applies to orders in the currencies it is set in. What is sold in which currency follows from the prices
+  (`soldIn`), so a discount that can take nothing from any of its services as they are sold is on no page, `/offer`
+  included, and its code is answered as an unknown one; one that can take from some of them names only those (`asSold`),
+  and one that applies in a single currency says so.
 - **What cannot be stored.** `discountProblems` refuses a discount no order could have: one that needs services never
-  ordered together (`ORDERED_TOGETHER`), counts the songs of a recording, or is an amount in CZK with a least order in
-  EUR only. It also refuses one for a first order that applies by itself: a page does not know whose order it is, so
+  ordered together (`ORDERED_TOGETHER`), counts the songs of a recording, or is an amount with no currency in common
+  with its least order. It also refuses one for a first order that applies by itself: a page does not know whose order it is, so
   the offer page would promise what no order page shows. And one on the offer page for chosen customers: that page shows
   only what everyone can have.
 - **Price with VAT.** When any price was typed with VAT, or an amount comes off, the whole quote is counted from
@@ -90,12 +99,16 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
 
 ### The admin
 
-`/admin` lists the technicians, adds, edits and switches them off and on, with plain forms; `/admin/discounts` does the
-same for the discounts, starts a new one from a template (`admin/templates.ts`), and deletes one that no order has. Cloudflare Access is in
+`/admin` lists the technicians, adds, edits and switches them off and on, with plain forms; `/admin/recording` sets the
+recording prices; `/admin/discounts` does the same for the discounts, starts a new one from a template (`admin/templates.ts`), and deletes one that no order has. Cloudflare Access is in
 front of it, and `accessFailure` checks its `Cf-Access-Jwt-Assertion` again on every load and every action: the
 signature against the team's certs, audience, issuer, expiry and start. Anything short of that is a 403 with no data:
 a missing setting, certs that cannot be fetched, a cookie without the header. The certs are fetched for each request,
 since the keys rotate and an admin is used rarely.
+
+Beside every price stand its fields in both currencies, and the lists mark a price that one of them lacks. What the
+other currency would be by the Czech National Bank's rate is a hint only (`admin/cnb.ts`): the rate is asked for once
+an hour, with a short timeout, and when the bank does not answer the hint is missing and all else works.
 
 ### Where the modules meet
 
@@ -210,8 +223,9 @@ discount (`discount_customers`) is not touched: it is taken off in the admin.
 
 ## Owner decisions
 
-- **Prices.** The seed of migration 0003 and `STUDIO_RULES` are a starting point: recording 800 Kč an hour net, the old store's EUR prices
-  taken as net, no add-on prices. The two AI services (`ai-mix`, `ai-mastering`) are placeholders: prices, queue
+- **Prices.** The seeds of migrations 0003 and 0005 are a starting point: recording 800 Kč an hour net, the old store's EUR
+  prices taken as net, no add-on prices. Still to be set in the admin: every technician's prices in CZK and the recording
+  prices in EUR. Until then mix and mastering cannot be ordered in crowns, nor recording in euros. The two AI services (`ai-mix`, `ai-mastering`) are placeholders: prices, queue
   weights and who curates them.
 - **Discounts.** The seed of migration 0004 is a starting point too: 5 % from 5 songs, and 10 % for a first order. How
   the lowest price of 30 days is worded and when it is shown should be checked by whoever advises on consumer law.
@@ -268,10 +282,10 @@ credentials never go into the repository.
 
 1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
-   needs them is uploaded: without migrations 0003 and 0004 the order pages answer 503. Save no
+   needs them is uploaded: without migrations 0003 to 0005 the order pages answer 503. Save no
    price until the version that came with 0004 is live everywhere: the one before it writes no `price_history`, so the
    lowest price of 30 days would be wrong. Migrations are append-only: add
-   `0005_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
+   `0006_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`
    jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's

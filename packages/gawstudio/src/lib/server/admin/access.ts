@@ -1,4 +1,4 @@
-// What both pages of the admin start with: the request is let in by Cloudflare Access or refused, for the page and
+// What every page of the admin starts with: the request is let in by Cloudflare Access or refused, for the page and
 // for every action alike.
 import { error } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';

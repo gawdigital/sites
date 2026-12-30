@@ -11,9 +11,11 @@
 //   all of those that do. Whichever of these comes to the lowest total wins, and at equal totals the one that uses up
 //   fewer discounts.
 // - Something always stays to pay: `LEAST_TO_PAY`, with VAT.
+import { appliesIn } from '../../discount-currencies.ts';
 import { QUEUE_KINDS } from './catalogue.ts';
-import { percentOf, totals } from './money.ts';
-import type { Currency } from './money.ts';
+import type { Catalogue } from './catalogue.ts';
+import { CURRENCIES, percentOf, totals } from './money.ts';
+import type { Currency, Prices } from './money.ts';
 
 /** What a discount can be for: the kinds of work a technician does, and recording. */
 export const DISCOUNTED_SERVICES = [...QUEUE_KINDS, 'recording'] as const;
@@ -42,8 +44,8 @@ export type DiscountValue =
   | { kind: 'percent'; rateBp: number }
   /** The rate of the highest tier the line reaches. Ascending by `minTracks`. */
   | { kind: 'tiers'; tiers: readonly DiscountTier[] }
-  /** Off the price with VAT, in haléře. An order in another currency does not get it: nothing is converted. */
-  | { kind: 'amount'; amount: number };
+  /** Off the price with VAT, per currency, in minor units. An order in one without an amount does not get it: nothing is converted. */
+  | { kind: 'amount'; amounts: Readonly<Partial<Record<Currency, number>>> };
 
 /**
  * A discount as prices are computed with it. Its code and its customers' addresses are not here: whether the visitor
@@ -119,18 +121,26 @@ export function isOpenTo(discount: Discount, { now, unlocked = [], history }: Bu
 }
 
 /** Whether the discount can take anything from a service sold in a currency, given an order that meets the rest. */
-export const canTakeFrom = ({ services, value, minAmount }: Pick<Discount, 'services' | 'value' | 'minAmount'>, service: DiscountedService, currency: Currency): boolean =>
-  services.includes(service) && (value.kind !== 'amount' || currency === 'CZK') && (!minAmount || minAmount[currency] !== undefined);
+export const canTakeFrom = (discount: Pick<Discount, 'services' | 'value' | 'minAmount'>, service: DiscountedService, currency: Currency): boolean =>
+  discount.services.includes(service) && appliesIn(discount).includes(currency);
 
-/** What the site sells each service in: the order pages show euros, and recording has a price in crowns only. */
-export const SOLD_IN: Readonly<Record<DiscountedService, Currency>> = { mix: 'EUR', mastering: 'EUR', 'ai-mix': 'EUR', 'ai-mastering': 'EUR', recording: 'CZK' };
+/** The currencies each service has a price in. */
+export type SoldIn = Readonly<Record<DiscountedService, readonly Currency[]>>;
+
+/** What the catalogue sells each service in: for the work of technicians, what any of them has a price in. */
+export function soldIn({ services, recording }: Pick<Catalogue, 'services' | 'recording'>): SoldIn {
+  const pricedIn = (prices: readonly (Prices | undefined)[]): Currency[] => CURRENCIES.filter((currency) => prices.some((price) => price?.[currency] !== undefined));
+  const ofKind = (kind: DiscountedService): (Prices | undefined)[] =>
+    kind === 'recording' ? [recording?.block.prices, recording?.day.prices, recording?.hour] : services.filter((service) => service.kind === kind).flatMap((service) => Object.values(service.prices));
+  return Object.fromEntries(DISCOUNTED_SERVICES.map((service) => [service, pricedIn(ofKind(service))])) as unknown as SoldIn;
+}
 
 /** The services with a page of their own: the AI ones have none yet, so an offer for them alone would lead nowhere. */
 const ON_PAGES: readonly DiscountedService[] = ['mix', 'mastering', 'recording'];
 
-/** The discount for those of its services that it can take from as they are sold; `undefined` when there is none, so that no page promises it. */
-export function asSold<T extends Discount>(discount: T): T | undefined {
-  const services = discount.services.filter((service) => canTakeFrom(discount, service, SOLD_IN[service]));
+/** The discount for those of its services that it can take from in a currency they are sold in; `undefined` when there is none, so that no page promises it. */
+export function asSold<T extends Discount>(discount: T, sold: SoldIn): T | undefined {
+  const services = discount.services.filter((service) => sold[service].some((currency) => canTakeFrom(discount, service, currency)));
   return services.length > 0 ? { ...discount, services } : undefined;
 }
 
@@ -209,7 +219,7 @@ export function reductionsOf(discounts: readonly Discount[], lines: readonly Dis
       continue;
     }
     const base = own.reduce((sum, i) => sum + left[i]!, 0);
-    const taken = take({ discount, amount: value.kind === 'percent' ? percentOf(base, value.rateBp) : Math.min(value.amount, base) });
+    const taken = take({ discount, amount: value.kind === 'percent' ? percentOf(base, value.rateBp) : Math.min(value.amounts[basis.currency] ?? 0, base) });
     // Spread over its lines in proportion, to the last unit, so that a discount on some of them counts from what is left.
     let [passed, spread] = [0, 0];
     for (const i of taken > 0 ? own : []) {
@@ -233,11 +243,11 @@ export function combinationsOf(discounts: readonly Discount[]): Discount[][] {
 /**
  * The discount the offer card stands for: a running campaign with an end, taken or automatic, and the one that ends
  * first when there are several; else the standing offer, the one that started last. Only what everyone can have, is not
- * used up, and takes something from a service with a page, in the currency it is sold in.
+ * used up, and takes something from a service with a page, in a currency it is sold in.
  */
-export function currentOffer(discounts: readonly Discount[], { now, history }: Pick<Buyer, 'now' | 'history'>): Discount | undefined {
+export function currentOffer(discounts: readonly Discount[], sold: SoldIn, { now, history }: Pick<Buyer, 'now' | 'history'>): Discount | undefined {
   const open = discounts.filter(
-    (discount) => discount.application !== 'code' && discount.audience === 'everyone' && asSold(discount)?.services.some((service) => ON_PAGES.includes(service)) && isOpenTo(discount, { now, unlocked: [discount.id], ...(history ? { history } : {}) }),
+    (discount) => discount.application !== 'code' && discount.audience === 'everyone' && asSold(discount, sold)?.services.some((service) => ON_PAGES.includes(service)) && isOpenTo(discount, { now, unlocked: [discount.id], ...(history ? { history } : {}) }),
   );
   const timed = open.filter((discount) => discount.validTo !== undefined).sort((a, b) => a.validTo! - b.validTo!);
   const standing = open.filter((discount) => discount.application === 'offer').sort((a, b) => a.validFrom - b.validFrom);

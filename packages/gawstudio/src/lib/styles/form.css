@@ -45,6 +45,14 @@
 .cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}
 .fg .fbox.err:not(:focus-within){--edge:var(--fbad)}
 .fg .fbox.req.err .dot{background:var(--fbad)}
+/* the currency: two words to pick from, the picked one filled */
+.fcur{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.fcur legend{float:left;margin-right:16px;padding:0;font-size:16px;font-weight:800;text-transform:uppercase}
+.fcur label{position:relative;cursor:pointer}
+.cform .fcur input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.fcur span{display:flex;align-items:center;height:44px;padding:0 22px;border-radius:22px;background:var(--chipbg);font-size:16px;font-weight:800}
+.fcur input:checked+span{background:var(--blue);color:#fff}
+.fcur input:focus-visible+span{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--blue)}
 /* a price: with VAT and large, what it was and what came off it above, what it is made of below */
 .fsum{display:flex;flex-direction:column;gap:6px;padding-top:22px;border-top:2px solid var(--rule)}
 .fsum [hidden]{display:none}

@@ -74,6 +74,15 @@ describe('recording', () => {
     expect(q.lines).toHaveLength(2);
   });
 
+  test('is priced from the list of the order’s currency, each price with VAT or without it as it was set', () => {
+    const recording = { ...EXAMPLE_CATALOGUE.recording!, block: { hours: 4, prices: { CZK: 320_000, EUR: 15_000 } }, withVat: { block: ['EUR'] } } as const;
+    const catalogue: Catalogue = { ...EXAMPLE_CATALOGUE, recording };
+    expect(priced(catalogue, { currency: 'EUR', recording: [{ type: 'block' }] })).toMatchObject({ pricesIncludeVat: true, total: 15_000 });
+    expect(priced(catalogue, { currency: 'CZK', recording: [{ type: 'block' }] })).toMatchObject({ pricesIncludeVat: false, subtotal: 320_000, total: 387_200 });
+    // The day has no price in euros yet.
+    expect(errors(catalogue, { currency: 'EUR', recording: [{ type: 'day' }] })).toEqual([{ code: 'no-price', path: 'recording[0]' }]);
+  });
+
   test('recording has no EUR price in the example, and a catalogue may have no recording at all', () => {
     expect(errors(EXAMPLE_CATALOGUE, { currency: 'EUR', recording: [{ type: 'block' }] })).toEqual([{ code: 'no-price', path: 'recording[0]' }]);
     const { recording: _, ...without } = EXAMPLE_CATALOGUE;

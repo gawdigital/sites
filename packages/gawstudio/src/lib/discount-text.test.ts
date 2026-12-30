@@ -20,8 +20,16 @@ const base: Discount = { id: 'x', names: { en: '', de: '', cs: '' }, value: { ki
 describe('a discount in words', () => {
   test('its value', () => {
     expect(plain(valueText(base, 'cs'))).toBe('−12,5 %');
-    expect(plain(valueText({ value: { kind: 'amount', amount: 20_000 } }, 'cs'))).toBe('−200,00 Kč');
+    expect(plain(valueText({ value: { kind: 'amount', amounts: { CZK: 20_000 } } }, 'cs'))).toBe('−200,00 Kč');
+    expect(plain(valueText({ value: { kind: 'amount', amounts: { CZK: 20_000, EUR: 900 } } }, 'cs'))).toBe('−200,00 Kč / −9,00 €');
     expect(valueText({ value: { kind: 'tiers', tiers: [] } }, 'cs')).toBe('');
+  });
+
+  test('the one currency it is for, when it is not for both', () => {
+    const texts = (over: Partial<Discount>) => conditionsText({ ...base, ...over }, words(cs), 'cs').filter((text) => text.startsWith('Jen na'));
+    expect(texts({ value: { kind: 'amount', amounts: { EUR: 900 } } })).toEqual(['Jen na objednávky v EUR']);
+    expect(texts({ minAmount: { CZK: 100_000 } })).toEqual(['Jen na objednávky v CZK']);
+    expect(texts({ value: { kind: 'amount', amounts: { CZK: 20_000, EUR: 900 } } })).toEqual([]);
   });
 
   test('every condition, and only those it has', () => {

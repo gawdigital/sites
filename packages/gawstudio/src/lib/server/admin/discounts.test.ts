@@ -219,7 +219,10 @@ describe('the actions', () => {
     expect(await problems({ 'requires:recording': 'on', 'requires:mix': 'on' })).toEqual({ requires: { error: 'requires_never' } });
     expect(await problems({ 'service:mix': '', 'service:recording': 'on', min_tracks: '2' })).toEqual({ min_tracks: { error: 'songs_never' } });
     expect(await problems({ 'service:mix': '', 'service:recording': 'on', kind: 'tiers', 'tier:3': '5' })).toEqual({ tiers: { error: 'songs_never' } });
-    expect(await problems({ kind: 'amount', amount: '500', min_eur: '50' })).toEqual({ min_czk: { error: 'czk_missing' } });
+    expect(await problems({ kind: 'amount', amount_czk: '500', min_eur: '50' })).toEqual({ min_czk: { error: 'min_missing' } });
+    expect(await problems({ kind: 'amount', amount_czk: '500', amount_eur: '20', min_czk: '1000' })).toEqual({ min_eur: { error: 'min_missing' } });
+    expect(await problems({ kind: 'amount', amount_czk: '500', amount_eur: 'x' })).toEqual({ amount_eur: { error: 'amount' } });
+    expect(await problems({ kind: 'amount' })).toEqual({ amount_czk: { error: 'amount' } });
     expect(await discounts.all()).toHaveLength(2);
   });
 
@@ -262,7 +265,7 @@ describe('the actions', () => {
 
 describe('the form', () => {
   test('reads back exactly what it shows', async () => {
-    const all = [...(await discounts.all()), ...TEMPLATES.map((template) => templateOf(template, Math.floor(NOW / 60_000) * 60_000)), { ...templateOf('coupon', 0), value: { kind: 'amount', amount: 19_950 } as const, minTracks: 3, minAmount: { EUR: 1 }, totalLimit: 9 }];
+    const all = [...(await discounts.all()), ...TEMPLATES.map((template) => templateOf(template, Math.floor(NOW / 60_000) * 60_000)), { ...templateOf('coupon', 0), value: { kind: 'amount', amounts: { EUR: 19_950 } } as const, minTracks: 3, minAmount: { EUR: 1 }, totalLimit: 9 }, { ...templateOf('coupon', 0), value: { kind: 'amount', amounts: { CZK: 50_000, EUR: 2_000 } } as const }];
     for (const { id: _, active: _a, used: _u, inUse: _i, revision: _r, ...details } of all as DiscountRecord[]) expect(discountDetailsOf(discountValuesFrom(details as DiscountRecord))).toEqual(details);
   });
 
@@ -281,6 +284,7 @@ test('every problem, choice, state and outcome has its words', () => {
     ...(['rate', 'tiers', 'amount', 'minTracks', 'customerLimit', 'totalLimit'] as const).map((field) => ({ field, code: 'number' }) as const),
     { field: 'minAmount', code: 'number', at: 'CZK' },
     { field: 'tiers', code: 'empty' },
+    { field: 'amount', code: 'empty' },
     { field: 'services', code: 'empty' },
     { field: 'firstOrder', code: 'automatic' },
     ...(['requires', 'minTracks', 'tiers'] as const).map((field) => ({ field, code: 'never' }) as const),

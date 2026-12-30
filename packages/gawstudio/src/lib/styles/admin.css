@@ -19,7 +19,9 @@
 .cform .frow>div{min-width:0}
 .cform .back{align-self:center;font-size:16px}
 .techs .basis{font-size:14px;color:var(--faint)}
-.cform .other{margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.4;color:var(--soft);min-height:1.4em}
+.cform .others{margin-top:6px;padding-left:20px;font-size:15px;line-height:1.4;color:var(--soft);min-height:1.4em}
+.cform .other{margin:0;font:inherit;color:inherit}
+.techs .miss{color:var(--orange)}
 .techs .cut{white-space:nowrap;color:var(--orange)}
 .techs .tag.on{background:var(--green);color:var(--on-green)}
 .techs .code{letter-spacing:.04em;overflow-wrap:anywhere}
@@ -41,3 +43,7 @@
 .cform:not(:has([name=kind] [value=amount]:checked)) .only-amount,
 .cform:not(:has([name=application] [value=code]:checked)) .only-code,
 .cform:not(:has([name=audience] [value=customers]:checked)) .only-customers{display:none}
+/* on a phone the three pages stay on one line, and when they cannot, the card starts under the second one */
+@media (max-width:420px){nav.tabs{gap:0;height:auto;min-height:36px}nav.tabs .tag{padding:0 12px}}
+/* the narrowest phones: a price goes under its name */
+@media (max-width:359px){.techs dl{grid-template-columns:minmax(0,1fr)}.techs dd{text-align:left;margin-bottom:8px}}

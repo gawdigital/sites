@@ -9,12 +9,22 @@ import type { TechnicianRecord } from '../db/index.ts';
 import { STUDIO_RULES } from '../orders/index.ts';
 import { admitted as checked, revisionOf } from './access.ts';
 import type { AdminDeps, AdminEvent as Event } from './access.ts';
-import { detailsOf, errorsOf, otherOf, othersOf, PRICE_FIELDS, valuesFrom, valuesOf } from './form.ts';
-import type { Errors, Values } from './form.ts';
+import { cnbRate } from './cnb.ts';
+import type { CnbRate } from './cnb.ts';
+import { detailsOf, errorsOf, fieldsets, hintsOf, listedPrices, othersOf, PRICE_FIELDS, valuesFrom, valuesOf } from './form.ts';
+import type { Errors, Hints, ListedPrice, Values } from './form.ts';
 
 /** What the visitor's last action did, named in the address it is answered with. */
 const DONE = ['added', 'saved', 'on', 'off'] as const;
 export type Done = (typeof DONE)[number];
+
+/** A form as typed, with what is said beside its prices. */
+export interface Typed {
+  values: Values;
+  /** What each price in `values` is with VAT, or without it when they are typed with it; minor units, by field. */
+  others: Record<string, number>;
+  hints: Hints;
+}
 
 /** A technician as the list shows one. */
 export interface Listed {
@@ -24,8 +34,8 @@ export interface Listed {
   revision: number;
   /** Mixes a week. */
   capacity: number;
-  /** By service (its id), in the services' order; amounts in minor units. */
-  prices: { service: string; amounts: { currency: string; net: number; gross: number; /** Whether it was typed with VAT. */ withVat: boolean }[] }[];
+  /** By service (its id), in the services' order. */
+  prices: ListedPrice[];
 }
 
 export interface AdminData {
@@ -33,14 +43,14 @@ export interface AdminData {
   /** The technician whose form is open; absent when the form adds one. */
   editing?: { id: string; name: string; revision: number };
   /** What the form starts with. */
-  values: Values;
-  /** What each price in `values` is with VAT, or without it when they are typed with it; minor units, by field. */
-  others: Record<string, number>;
+  typed: Typed;
+  /** The bank's rate the hints are made with; absent when it cannot be had. */
+  rate?: CnbRate;
   vatRateBp: number;
   /** What a mastering takes of the capacity, in mixes. */
   masteringLoad: number;
   /** The form's prices: a service's id with its inputs. */
-  services: { id: string; fields: { field: string; currency: string }[] }[];
+  services: ReturnType<typeof fieldsets>;
   done?: Done;
 }
 
@@ -48,8 +58,7 @@ export interface AdminData {
 export interface AdminFailure {
   form: 'technician' | 'switch';
   reason: 'invalid' | 'conflict';
-  values?: Values;
-  others?: Record<string, number>;
+  typed?: Typed;
   errors?: Errors;
   /**
    * The revision an `invalid` form was made from, which the corrected one has to send again: the stored one may be
@@ -64,16 +73,7 @@ const listed = (technician: TechnicianRecord): Listed => ({
   active: technician.active,
   revision: technician.revision,
   capacity: technician.weeklyCapacity / 1000,
-  prices: STUDIO_RULES.services.flatMap(({ id }) => {
-    const amounts = PRICE_FIELDS.flatMap(({ service, currency }) => {
-      const amount = service === id ? technician.prices[id]?.[currency] : undefined;
-      if (amount === undefined) return [];
-      const withVat = technician.withVat?.[id]?.includes(currency) ?? false;
-      const other = otherOf(amount, withVat);
-      return [{ currency, net: withVat ? other : amount, gross: withVat ? amount : other, withVat }];
-    });
-    return amounts.length ? [{ service: id, amounts }] : [];
-  }),
+  prices: listedPrices(technician, PRICE_FIELDS),
 });
 
 const failure = (status: 400 | 409, data: AdminFailure) => fail(status, data);
@@ -83,10 +83,13 @@ const done = (what: Done): never => redirect(303, `${ADMIN}?done=${what}`);
 
 export function adminPage(deps: AdminDeps) {
   const admitted = async (event: Event) => new CatalogueRepository(await checked(deps, event));
+  const rateNow = cnbRate(deps);
+  const typedOf = async (values: Values): Promise<Typed> => ({ values, others: othersOf(values), hints: hintsOf(values, PRICE_FIELDS, await rateNow()) });
 
   return {
     async load(event: Event): Promise<AdminData> {
-      const technicians = await (await admitted(event)).technicians();
+      const catalogue = await admitted(event);
+      const [technicians, rate] = await Promise.all([catalogue.technicians(), rateNow()]);
       const id = event.url.searchParams.get('edit');
       const editing = id === null ? undefined : technicians.find((technician) => technician.id === id);
       if (id !== null && !editing) unknown();
@@ -97,11 +100,11 @@ export function adminPage(deps: AdminDeps) {
       return {
         technicians: technicians.map(listed),
         ...(editing ? { editing: { id: editing.id, name: editing.name, revision: editing.revision } } : {}),
-        values,
-        others: othersOf(values),
+        typed: await typedOf(values),
+        ...(rate ? { rate } : {}),
         vatRateBp: STUDIO_RULES.vatRateBp,
         masteringLoad: (STUDIO_RULES.services.find((service) => service.id === 'mastering')?.load ?? 0) / 1000,
-        services: STUDIO_RULES.services.map(({ id: service }) => ({ id: service, fields: PRICE_FIELDS.filter((price) => price.service === service).map(({ field, currency }) => ({ field, currency })) })),
+        services: fieldsets(PRICE_FIELDS),
         ...(what ? { done: what } : {}),
       };
     },
@@ -111,7 +114,7 @@ export function adminPage(deps: AdminDeps) {
         const catalogue = await admitted(event);
         const values = valuesOf(await event.request.formData());
         const result = await catalogue.add((values.id ?? '').trim(), detailsOf(values));
-        if (!result.ok) return failure(400, { form: 'technician', reason: 'invalid', values, others: othersOf(values), errors: errorsOf(result.problems) });
+        if (!result.ok) return failure(400, { form: 'technician', reason: 'invalid', typed: await typedOf(values), errors: errorsOf(result.problems) });
         return done('added');
       },
 
@@ -123,9 +126,9 @@ export function adminPage(deps: AdminDeps) {
         const revision = revisionOf(form);
         const result = await catalogue.update(event.url.searchParams.get('edit') ?? '', revision, detailsOf(values));
         if (result.ok) return done('saved');
-        if (result.reason === 'invalid') return failure(400, { form: 'technician', reason: 'invalid', values, others: othersOf(values), errors: errorsOf(result.problems), revision });
+        if (result.reason === 'invalid') return failure(400, { form: 'technician', reason: 'invalid', typed: await typedOf(values), errors: errorsOf(result.problems), revision });
         // The page comes back with the revision that is stored now: saved again, what was typed knowingly replaces it.
-        if (result.reason === 'conflict') return failure(409, { form: 'technician', reason: 'conflict', values, others: othersOf(values) });
+        if (result.reason === 'conflict') return failure(409, { form: 'technician', reason: 'conflict', typed: await typedOf(values) });
         return unknown();
       },
 

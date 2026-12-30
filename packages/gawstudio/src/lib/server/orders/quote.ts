@@ -16,7 +16,7 @@
 //   `../shared/money.ts`. The invoicing computes a document's total with the same two functions from the same
 //   quantities and unit prices, so an invoice made from a quote's lines has the quote's total by construction.
 import { ANYONE } from './catalogue.ts';
-import type { AddOn, Catalogue, QueueKind, TrackService } from './catalogue.ts';
+import type { AddOn, Catalogue, QueueKind, RecordingKind, TrackService } from './catalogue.ts';
 import { combinationsOf, isOpenTo, reductionsOf } from './discounts.ts';
 import type { Buyer, DiscountedService, Reduction } from './discounts.ts';
 import { formatRate, grossOfNet, lineAmount, netOfGross, totals } from './money.ts';
@@ -176,7 +176,8 @@ function priceSession(catalogue: Catalogue, session: SessionRequest, path: strin
   const recording = catalogue.recording;
   if (!recording) return void draft.errors.push({ code: 'no-recording', path });
   const on = session.date ? ` (${session.date})` : '';
-  const base = { type: 'recording', service: 'recording', withVat: draft.withVat, vatRateBp: draft.vatRateBp } as const;
+  const base = { type: 'recording', service: 'recording', vatRateBp: draft.vatRateBp } as const;
+  const withVat = (kind: RecordingKind) => draft.withVat || (recording.withVat?.[kind]?.includes(draft.currency) ?? false);
 
   if (session.type === 'window') {
     const step = recording.windowStepMinutes;
@@ -188,7 +189,7 @@ function priceSession(catalogue: Catalogue, session: SessionRequest, path: strin
     const hours = session.minutes / 60;
     // A window that is not whole hours is rounded to the minor unit, half away from zero.
     const amount = lineAmount(hours, hour);
-    draft.lines.push({ ...base, code: 'hour', description: `Recording, ${hours} h${on}`, quantity: hours, unit: 'hour', unitPrice: hour, amount });
+    draft.lines.push({ ...base, withVat: withVat('hour'), code: 'hour', description: `Recording, ${hours} h${on}`, quantity: hours, unit: 'hour', unitPrice: hour, amount });
     return;
   }
 
@@ -197,7 +198,7 @@ function priceSession(catalogue: Catalogue, session: SessionRequest, path: strin
   const price = priceIn(item.prices, draft.currency);
   if (price === undefined) return void draft.errors.push({ code: 'no-price', path });
   const what = session.type === 'block' ? `${item.hours} h block` : `whole day (${item.hours} h)`;
-  draft.lines.push({ ...base, code: session.type, description: `Recording, ${what}${on}`, quantity: 1, unit: 'session', unitPrice: price, amount: lineAmount(1, price) });
+  draft.lines.push({ ...base, withVat: withVat(session.type), code: session.type, description: `Recording, ${what}${on}`, quantity: 1, unit: 'session', unitPrice: price, amount: lineAmount(1, price) });
 }
 
 /** The add-ons of one track line, validated: their lines and load, or `undefined` once an error was noted. */

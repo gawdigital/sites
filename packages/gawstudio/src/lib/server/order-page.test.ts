@@ -25,10 +25,13 @@ const jar = () => {
 };
 let cookies = jar();
 
-const load = async (route: typeof mix | typeof mastering) => {
+const load = async (route: typeof mix | typeof mastering, path = '/mix/order') => {
   const headers: Record<string, string> = {};
-  const data = await route.load({ cookies, setHeaders: (more: Record<string, string>) => Object.assign(headers, more) } as never);
-  return { ...(data as { offer: { engineers: { id: string; name: string; price: number }[]; from?: number } }), headers };
+  const data = await route.load({ cookies, url: new URL(path, 'https://studio.example'), setHeaders: (more: Record<string, string>) => Object.assign(headers, more) } as never);
+  const page = data as OrderPageData;
+  /** The list the page starts with. */
+  const prices = page.lists.find(({ currency }) => currency === page.currency)!;
+  return { ...page, prices, headers };
 };
 
 let db: MemoryD1;
@@ -47,7 +50,10 @@ describe('the order pages', () => {
 
   test('take names and prices from the database, as it is now', async () => {
     const catalogue = new CatalogueRepository(db);
-    const names = async (route: typeof mix | typeof mastering) => (await load(route)).offer.engineers.map((e) => `${e.name} ${e.price}`);
+    const names = async (route: typeof mix | typeof mastering) => {
+      const { engineers, prices } = await load(route);
+      return engineers.map(({ id, name }) => `${name} ${prices.rows[id]![0]!.net}`);
+    };
     expect(await names(mix)).toEqual(['Libor 20000', 'Nèro 30000']);
     expect(await names(mastering)).toEqual(['Libor 10000', 'Risto 18000']);
 
@@ -59,12 +65,12 @@ describe('the order pages', () => {
     await catalogue.setActive('libor', 0, false);
     expect(await names(mix)).toEqual(['Nèro 30000', 'Dana 12345']);
     expect(await names(mastering)).toEqual(['Risto 18000', 'Dana 9900']);
-    expect((await load(mix)).offer.from).toBe(12_345);
+    expect((await load(mix)).prices.rows.anyone![0]!.net).toBe(12_345);
   });
 
   test('have no price at all when nobody offers the service', async () => {
     db.sqlite.run('UPDATE technicians SET active = 0');
-    expect((await load(mix)).offer).toEqual({ currency: 'EUR', engineers: [] } as never);
+    expect(await load(mix)).toMatchObject({ lists: [], engineers: [], discounts: [] });
   });
 
   test('fail with a 503 when the database is missing, empty of tables or broken, never with a price', async () => {
@@ -98,7 +104,7 @@ const add = async (over: Partial<DiscountDetails> = {}): Promise<string> => {
   if (!result.ok) throw new Error(JSON.stringify(result.problems));
   return result.id;
 };
-const page = async (route: typeof mix | typeof mastering) => (await load(route)) as unknown as OrderPageData & { headers: Record<string, string> };
+const page = load;
 
 describe('the prices of an order page', () => {
   test('are with VAT for every engineer and number of songs, the quantity discount in them', async () => {
@@ -132,7 +138,7 @@ describe('the prices of an order page', () => {
   });
 
   test('say nothing of a discount in crowns, taken or not: these prices are in euros', async () => {
-    const dead = await add({ value: { kind: 'amount', amount: 20_000 } });
+    const dead = await add({ value: { kind: 'amount', amounts: { CZK: 20_000 } } });
     cookies.values.set('__Host-discounts', `${dead}.`);
     const { prices, taken } = await page(mix);
     expect(prices.discounts.map((d) => d.id)).toEqual(['quantity-5']);
@@ -147,6 +153,59 @@ describe('the prices of an order page', () => {
       expect(JSON.stringify((await page(mix)).prices)).toBe(plain);
     }
     expect(plain).not.toContain(secret);
+  });
+});
+
+describe('the two price lists', () => {
+  const czk = (service: string, amount: number, technician = 'libor') => void db.sqlite.run('INSERT INTO technician_prices (technician_id, service, currency, amount) VALUES (?, ?, ?, ?)', [technician, service, 'CZK', amount]);
+
+  test('the Czech page starts in crowns, the others in euros, and both have both', async () => {
+    czk('mix', 400_000);
+    for (const [path, currency] of [['/cs/mix/order', 'CZK'], ['/mix/order', 'EUR'], ['/de/mix/order', 'EUR']] as const) {
+      const data = await page(mix, path);
+      expect(data.currency).toBe(currency);
+      expect(data.lists.map((list) => list.currency)).toEqual(['CZK', 'EUR']);
+      expect(data.lists.map((list) => list.rows.libor![0]!.net)).toEqual([400_000, 20_000]);
+    }
+  });
+
+  test('a page starts in the currency there is when nobody has a price in its own, and gives no other', async () => {
+    const czech = await page(mix, '/cs/mix/order');
+    expect([czech.currency, czech.lists.length]).toEqual(['EUR', 1]);
+    db.sqlite.run("DELETE FROM technician_prices WHERE service <> 'mix'");
+    db.sqlite.run("UPDATE technician_prices SET currency = 'CZK'");
+    expect((await page(mix, '/mix/order')).currency).toBe('CZK');
+  });
+
+  test('an engineer with a price in one of them is there, and in that list only', async () => {
+    czk('mix', 400_000);
+    czk('mix-preprocess', 500_000);
+    const { engineers, lists } = await page(mix);
+    expect(engineers).toEqual([{ id: 'libor', name: 'Libor', prepares: true }, { id: 'nero', name: 'Nèro', prepares: true }]);
+    expect(lists.map(({ rows }) => Object.keys(rows))).toEqual([['libor', 'anyone'], ['libor', 'nero', 'anyone']]);
+    expect(lists.map(({ prepared }) => Object.keys(prepared))).toEqual([['libor', 'anyone'], ['libor', 'nero', 'anyone']]);
+  });
+
+  test('a fixed discount takes each list’s own amount, is shown once, and each has its own lowest price before', async () => {
+    czk('mix', 400_000);
+    db.sqlite.run("INSERT INTO price_history (technician_id, service, currency, amount, includes_vat, at) VALUES ('libor', 'mix', 'CZK', 400000, 0, 0)");
+    const id = await add({ value: { kind: 'amount', amounts: { CZK: 20_000, EUR: 900 } } });
+    const { lists, discounts } = await page(mix);
+    expect(lists.map(({ rows }) => rows.libor![0])).toMatchObject([
+      { before: 484_000, total: 464_000, lowest: 484_000 },
+      { before: 24_200, total: 23_300, lowest: 24_200 },
+    ]);
+    expect(discounts.map((d) => d.id)).toEqual(['quantity-5', id]);
+  });
+
+  test('a discount in one currency is told on the page, and takes nothing in the other', async () => {
+    czk('mix', 400_000);
+    const id = await add({ value: { kind: 'amount', amounts: { CZK: 20_000 } }, application: 'offer' });
+    cookies.values.set('__Host-discounts', `${id}.`);
+    const { lists, discounts, taken } = await page(mix);
+    expect(lists.map(({ rows }) => rows.libor![0]!.discounts.length)).toEqual([1, 0]);
+    expect(discounts.map((d) => d.id)).toContain(id);
+    expect(taken.map((d) => d.id)).toEqual([id]);
   });
 });
 
@@ -178,7 +237,7 @@ describe('the code field', () => {
   });
 
   test('takes none that no order can use', async () => {
-    await add({ application: 'code', code: 'CROWNS-1', value: { kind: 'amount', amount: 20_000 } });
+    await add({ application: 'code', code: 'CROWNS-1', value: { kind: 'amount', amounts: { CZK: 20_000 } } });
     expect(await type('CROWNS-1')).toMatchObject({ status: 400, data: { code: 'unknown' } });
     expect(cookies.values.size).toBe(0);
   });

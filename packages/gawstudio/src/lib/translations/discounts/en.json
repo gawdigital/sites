@@ -10,7 +10,7 @@
   "offered": "On the offer page",
   "kind_percent": "A percentage",
   "kind_tiers": "A percentage by the number of songs",
-  "kind_amount": "A fixed amount in CZK",
+  "kind_amount": "A fixed amount",
   "application_automatic": "Applies by itself",
   "application_offer": "The visitor activates it on the offer page",
   "application_code": "With a code",
@@ -51,8 +51,8 @@
   "value": "What comes off",
   "kind": "Kind",
   "rate": "Percent",
-  "amount": "Amount in CZK, with VAT",
-  "amount_help": "Only for orders in Czech crowns, so for now for recording: mixes and masters are sold in euros and do not get it, and no page offers it for them. At least 1 CZK always stays to pay.",
+  "amount": "Amount in {{currency}}, with VAT",
+  "amount_help": "An order gets the amount in its own currency; nothing is converted. With only one filled in, orders in the other currency do not get the discount. At least 1 CZK or €0.10 always stays to pay.",
   "tier": "From {{count}}, %",
   "tiers_help": "The percentage from that number of songs on. Leave the rest empty: 5 from 5 songs means that six songs have it too.",
   "services": "Services it is for",
@@ -70,7 +70,7 @@
   "conditions_help": "All that you fill in must be met. Leave empty what does not matter.",
   "min_tracks": "Least number of songs",
   "min_amount": "At least, {{currency}}",
-  "min_amount_help": "The least the order must come to: with VAT, before discounts, for the services it is for. With only one currency filled in, orders in the other do not get it: mixes and masters are sold in euros, recording in Czech crowns.",
+  "min_amount_help": "The least the order must come to: with VAT, before discounts, for the services it is for. With only one currency filled in, orders in the other do not get the discount.",
   "requires": "Must be ordered together",
   "first_order": "First order only",
   "first_order_text": "Only for a customer who has no other order, by e-mail address.",
@@ -106,5 +106,5 @@
   "error_first_automatic": "A first order cannot get a discount by itself: until the customer gives their address, no page can count it into the price. Let the visitor activate it on the offer page, or give it a code.",
   "error_requires_never": "No order can meet this. One order is either mix and mastering, or the AI services, or recording: tick services from one of these only, the same one the discount is for.",
   "error_songs_never": "A recording has no number of songs, so the discount would never apply. Leave the songs out, or add a service that has them.",
-  "error_czk_missing": "A fixed amount applies to orders in Czech crowns only, so the least amount in euros alone would rule out every order. Fill it in here too, or leave both empty."
+  "error_min_missing": "The discount has an amount in this currency, but a least amount only in the other one, so no order in this currency would get it. Fill it in here too, or remove the amount in this currency."
 }

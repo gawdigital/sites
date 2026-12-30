@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
+import { appliesIn } from '../../discount-currencies.ts';
 import { catalogueOf } from './catalogue.ts';
 import type { Catalogue, PricedTechnician } from './catalogue.ts';
-import { asSold, currentOffer, isOpenTo, LEAST_TO_PAY, SOLD_IN, tierRate } from './discounts.ts';
+import { asSold, currentOffer, isOpenTo, LEAST_TO_PAY, soldIn, tierRate } from './discounts.ts';
 import type { Buyer, Discount } from './discounts.ts';
-import { EXAMPLE_CATALOGUE, EXAMPLE_DISCOUNTS } from './example.ts';
+import { EXAMPLE_CATALOGUE, EXAMPLE_DISCOUNTS, EXAMPLE_RECORDING } from './example.ts';
 import { documentTotals } from './money.ts';
 import { priceListOf } from './price-list.ts';
 import { quote } from './quote.ts';
@@ -34,7 +35,7 @@ const discount = (over: Partial<Discount> = {}): Discount => ({
 /** One technician with round prices in both currencies. */
 const DANA: PricedTechnician = { id: 'dana', name: 'Dana', weeklyCapacity: 6000, prices: { mix: { CZK: 100_000, EUR: 10_000 }, mastering: { CZK: 50_000, EUR: 4_000 } } };
 const withDiscounts = (...discounts: Discount[]): Catalogue => ({
-  ...catalogueOf(STUDIO_RULES, [DANA], discounts),
+  ...catalogueOf(STUDIO_RULES, [DANA], discounts, EXAMPLE_RECORDING),
   addOns: [{ id: 'post', name: 'Post-production', kinds: ['mix'], prices: { CZK: 20_000, EUR: 2_000 }, load: 500 }],
 });
 const tracks = (n: number, service = 'mix', addOns: TrackRequest['addOns'] = []): TrackRequest => ({ service, technician: 'dana', tracks: n, addOns });
@@ -66,7 +67,7 @@ describe('what applies together', () => {
   });
 
   test('the quantity discount also goes with one that does not stack', () => {
-    for (const other of [discount({ id: 'alone' }), discount({ id: 'fixed', value: { kind: 'amount', amount: 20_000 } })]) {
+    for (const other of [discount({ id: 'alone' }), discount({ id: 'fixed', value: { kind: 'amount', amounts: { CZK: 20_000 } } })]) {
       expect(off(priced([other, five], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['quantity-5', other.id]);
     }
     expect(priced([five, discount({ id: 'alone' })], { tracks: [tracks(5)] }).subtotal).toBe(500_000 * 0.76);
@@ -90,7 +91,7 @@ describe('what applies together', () => {
   });
 
   test('a fixed amount goes last, so all of it is off', () => {
-    const fixed = discount({ id: 'fixed', value: { kind: 'amount', amount: 20_000 }, stackable: true });
+    const fixed = discount({ id: 'fixed', value: { kind: 'amount', amounts: { CZK: 20_000 } }, stackable: true });
     const q = priced([fixed, twenty], { tracks: [tracks(1)] });
     // 1,210 Kč with VAT, less 20 %, less 200 Kč.
     expect(off(q)).toEqual([['twenty', -24_200], ['fixed', -20_000]]);
@@ -124,10 +125,10 @@ describe('what a discount takes from', () => {
       const q = priced([discount({ value: { kind: 'percent', rateBp: 10_000 } })], { currency, tracks: [tracks(1)] });
       expect(q.total).toBe(LEAST_TO_PAY[currency]);
     }
-    const fixed = priced([discount({ value: { kind: 'amount', amount: 99_999_900 } })], { tracks: [tracks(1)] });
+    const fixed = priced([discount({ value: { kind: 'amount', amounts: { CZK: 99_999_900 } } })], { tracks: [tracks(1)] });
     expect(fixed).toMatchObject({ pricesIncludeVat: true, total: 100 });
     // Together they leave as much.
-    const both = priced([discount({ id: 'a', stackable: true, value: { kind: 'percent', rateBp: 9900 } }), discount({ id: 'b', stackable: true, value: { kind: 'amount', amount: 5_000 } })], { tracks: [tracks(1)] });
+    const both = priced([discount({ id: 'a', stackable: true, value: { kind: 'percent', rateBp: 9900 } }), discount({ id: 'b', stackable: true, value: { kind: 'amount', amounts: { CZK: 5_000 } } })], { tracks: [tracks(1)] });
     expect(both.total).toBe(100);
   });
 });
@@ -156,8 +157,8 @@ describe('the conditions on the order', () => {
     expect(applies(over, { tracks: [tracks(3), tracks(3, 'mastering')] })).toBe(true);
   });
 
-  test('a fixed amount is in korunas only', () => {
-    const over: Partial<Discount> = { value: { kind: 'amount', amount: 10_000 } };
+  test('a fixed amount in crowns is for orders in crowns only', () => {
+    const over: Partial<Discount> = { value: { kind: 'amount', amounts: { CZK: 10_000 } } };
     expect(applies(over, { tracks: [tracks(1)] })).toBe(true);
     expect(applies(over, { currency: 'EUR', tracks: [tracks(1)] })).toBe(false);
   });
@@ -203,42 +204,45 @@ describe('whom a discount is open to', () => {
   });
 });
 
+/** The example: mixes and masters in euros, recording in crowns. */
+const SOLD = soldIn(EXAMPLE_CATALOGUE);
+
 describe('the current offer', () => {
   const timed = discount({ id: 'spring', validFrom: NOW - HOUR, validTo: NOW + 2 * HOUR });
 
   test('is the standing one, until a campaign with an end runs', () => {
-    expect(currentOffer(EXAMPLE_DISCOUNTS, { now: NOW })?.id).toBe('first-order');
-    expect(currentOffer([...EXAMPLE_DISCOUNTS, timed], { now: NOW })?.id).toBe('spring');
-    expect(currentOffer([...EXAMPLE_DISCOUNTS, timed], { now: NOW + 2 * HOUR })?.id).toBe('first-order');
-    expect(currentOffer([...EXAMPLE_DISCOUNTS, timed, { ...timed, id: 'sooner', application: 'offer', validTo: NOW + HOUR }], { now: NOW })?.id).toBe('sooner');
+    expect(currentOffer(EXAMPLE_DISCOUNTS, SOLD, { now: NOW })?.id).toBe('first-order');
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, timed], SOLD, { now: NOW })?.id).toBe('spring');
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, timed], SOLD, { now: NOW + 2 * HOUR })?.id).toBe('first-order');
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, timed, { ...timed, id: 'sooner', application: 'offer', validTo: NOW + HOUR }], SOLD, { now: NOW })?.id).toBe('sooner');
   });
 
   test('is the standing one that started last, so that a new one replaces the old', () => {
     const newer = discount({ id: 'newer', application: 'offer', validFrom: NOW - HOUR });
-    for (const discounts of [[...EXAMPLE_DISCOUNTS, newer], [newer, ...EXAMPLE_DISCOUNTS]]) expect(currentOffer(discounts, { now: NOW })?.id).toBe('newer');
-    expect(currentOffer([...EXAMPLE_DISCOUNTS, { ...newer, validFrom: NOW + HOUR }], { now: NOW })?.id).toBe('first-order');
+    for (const discounts of [[...EXAMPLE_DISCOUNTS, newer], [newer, ...EXAMPLE_DISCOUNTS]]) expect(currentOffer(discounts, SOLD, { now: NOW })?.id).toBe('newer');
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, { ...newer, validFrom: NOW + HOUR }], SOLD, { now: NOW })?.id).toBe('first-order');
   });
 
   test('is never for the AI services alone, which have no page to go on to', () => {
-    expect(currentOffer([...EXAMPLE_DISCOUNTS, { ...timed, services: ['ai-mix', 'ai-mastering'] }], { now: NOW })?.id).toBe('first-order');
-    expect(currentOffer([{ ...timed, services: ['ai-mix', 'mix'] }], { now: NOW })?.id).toBe('spring');
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, { ...timed, services: ['ai-mix', 'ai-mastering'] }], SOLD, { now: NOW })?.id).toBe('first-order');
+    expect(currentOffer([{ ...timed, services: ['ai-mix', 'mix'] }], SOLD, { now: NOW })?.id).toBe('spring');
   });
 
   test('is never one with a code, for chosen customers or used up, nor an automatic one without an end', () => {
-    for (const over of [{ application: 'code' }, { audience: 'customers' }] as const) expect(currentOffer([{ ...timed, ...over }], { now: NOW })).toBeUndefined();
-    expect(currentOffer([{ ...timed, totalLimit: 1 }], { now: NOW, history: { uses: { spring: { total: 1 } } } })).toBeUndefined();
-    expect(currentOffer([QUANTITY], { now: NOW })).toBeUndefined();
-    expect(currentOffer([], { now: NOW })).toBeUndefined();
+    for (const over of [{ application: 'code' }, { audience: 'customers' }] as const) expect(currentOffer([{ ...timed, ...over }], SOLD, { now: NOW })).toBeUndefined();
+    expect(currentOffer([{ ...timed, totalLimit: 1 }], SOLD, { now: NOW, history: { uses: { spring: { total: 1 } } } })).toBeUndefined();
+    expect(currentOffer([QUANTITY], SOLD, { now: NOW })).toBeUndefined();
+    expect(currentOffer([], SOLD, { now: NOW })).toBeUndefined();
   });
 });
 
 describe('a discount in a currency its services are not sold in', () => {
-  const crowns: Partial<Discount> = { validTo: NOW + HOUR, value: { kind: 'amount', amount: 20_000 } };
+  const crowns: Partial<Discount> = { validTo: NOW + HOUR, value: { kind: 'amount', amounts: { CZK: 20_000 } } };
 
   test('is not on offer, nor on an order page, since nobody would get it', () => {
     for (const over of [crowns, { validTo: NOW + HOUR, minAmount: { CZK: 100_000 } }]) {
       const dead = discount({ ...over, services: ['mix', 'mastering'] });
-      expect(currentOffer([...EXAMPLE_DISCOUNTS, dead], { now: NOW })?.id).toBe('first-order');
+      expect(currentOffer([...EXAMPLE_DISCOUNTS, dead], SOLD, { now: NOW })?.id).toBe('first-order');
       expect(priceListOf({ ...EXAMPLE_CATALOGUE, discounts: [dead] }, 'mix', 'EUR', { now: NOW }).discounts).toEqual([]);
       expect(priceListOf(withDiscounts(dead), 'mix', 'CZK', { now: NOW }).discounts).toHaveLength(1);
     }
@@ -246,15 +250,40 @@ describe('a discount in a currency its services are not sold in', () => {
 
   test('is on offer for the recording, which is sold in crowns, and for nothing else', () => {
     const d = discount({ ...crowns, services: ['mix', 'recording'] });
-    expect(currentOffer([d], { now: NOW })?.id).toBe('d');
-    expect(asSold(d)?.services).toEqual(['recording']);
-    expect(asSold(discount({ ...crowns, services: ['mix'] }))).toBeUndefined();
-    expect(asSold(FIRST)).toEqual(FIRST);
+    expect(currentOffer([d], SOLD, { now: NOW })?.id).toBe('d');
+    expect(asSold(d, SOLD)?.services).toEqual(['recording']);
+    expect(asSold(discount({ ...crowns, services: ['mix'] }), SOLD)).toBeUndefined();
+    expect(asSold(FIRST, SOLD)).toEqual(FIRST);
   });
 
-  test('the recording has no price in another', () => {
-    const { block, day, hour } = STUDIO_RULES.recording!;
-    for (const prices of [block.prices, day.prices, hour]) expect(Object.keys(prices)).toEqual([SOLD_IN.recording]);
+  test('goes by the prices there are: one price in crowns, and the same discount is on offer', () => {
+    const d = discount({ ...crowns, services: ['mix'] });
+    const catalogue = catalogueOf(STUDIO_RULES, [{ id: 'dana', name: 'Dana', weeklyCapacity: 1000, prices: { mix: { CZK: 100_000 } } }], [d]);
+    expect(soldIn(catalogue)).toMatchObject({ mix: ['CZK'], mastering: [], recording: [] });
+    expect(currentOffer([d], soldIn(catalogue), { now: NOW })?.id).toBe('d');
+  });
+});
+
+describe('a fixed amount in two currencies', () => {
+  const both = discount({ value: { kind: 'amount', amounts: { CZK: 20_000, EUR: 900 } } });
+
+  test('takes the amount of the order’s own currency, never a converted one', () => {
+    expect(off(priced([both], { tracks: [tracks(1)] }))).toEqual([['d', -20_000]]);
+    expect(off(priced([both], { currency: 'EUR', tracks: [tracks(1)] }))).toEqual([['d', -900]]);
+  });
+
+  test('is on the order pages of both, and one in euros alone only on theirs', () => {
+    const on = (d: Discount, currency: 'CZK' | 'EUR') => priceListOf(withDiscounts(d), 'mix', currency, { now: NOW }).discounts.length;
+    expect([on(both, 'CZK'), on(both, 'EUR')]).toEqual([1, 1]);
+    const euros = discount({ value: { kind: 'amount', amounts: { EUR: 900 } } });
+    expect([on(euros, 'CZK'), on(euros, 'EUR')]).toEqual([0, 1]);
+  });
+
+  test('with a least order in one of them applies in that one', () => {
+    const d = { ...both, minAmount: { CZK: 1 } };
+    expect(appliesIn(both)).toEqual(['CZK', 'EUR']);
+    expect(appliesIn(d)).toEqual(['CZK']);
+    expect(off(priced([d], { currency: 'EUR', tracks: [tracks(1)] }))).toEqual([]);
   });
 });
 

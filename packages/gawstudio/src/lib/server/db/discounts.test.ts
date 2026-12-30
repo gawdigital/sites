@@ -90,15 +90,24 @@ describe('writing a discount', () => {
   test('replaces the terms, and only from the revision that was read', async () => {
     const { discounts } = onD1();
     const id = await added(discounts, every);
-    expect(await discounts.update(id, 0, details({ value: { kind: 'amount', amount: 20_000 }, application: 'code', code: 'OTHER-1' }))).toEqual({ ok: true });
+    expect(await discounts.update(id, 0, details({ value: { kind: 'amount', amounts: { CZK: 20_000 } }, application: 'code', code: 'OTHER-1' }))).toEqual({ ok: true });
     const stored = await only(discounts, id);
-    expect(stored).toEqual({ ...details({ value: { kind: 'amount', amount: 20_000 }, application: 'code', code: 'OTHER-1' }), id, active: true, used: 0, inUse: 0, revision: 1 });
+    expect(stored).toEqual({ ...details({ value: { kind: 'amount', amounts: { CZK: 20_000 } }, application: 'code', code: 'OTHER-1' }), id, active: true, used: 0, inUse: 0, revision: 1 });
     expect(await discounts.update(id, 0, every)).toEqual({ ok: false, reason: 'conflict' });
     expect(await discounts.setActive(id, 0, false)).toEqual({ ok: false, reason: 'conflict' });
     expect(await discounts.remove(id, 0)).toEqual({ ok: false, reason: 'conflict' });
     expect(await only(discounts, id)).toEqual(stored);
     expect(await discounts.update('nobody', 0, every)).toEqual({ ok: false, reason: 'not-found' });
     expect(await discounts.setActive('nobody', 0, true)).toEqual({ ok: false, reason: 'not-found' });
+  });
+
+  test('keeps an amount in each currency it was given one in', async () => {
+    const { discounts, catalogue } = onD1();
+    for (const amounts of [{ CZK: 20_000, EUR: 900 }, { EUR: 900 }, { CZK: 20_000 }]) {
+      const id = await added(discounts, { value: { kind: 'amount', amounts } });
+      expect((await only(discounts, id)).value).toEqual({ kind: 'amount', amounts });
+      expect((await catalogue.read()).discounts.find((d) => d.id === id)!.value).toEqual({ kind: 'amount', amounts });
+    }
   });
 
   test('a code is one discount’s, a switched-off one’s too, however it is typed', async () => {
@@ -124,7 +133,8 @@ describe('writing a discount', () => {
     const problems = (over: Partial<DiscountDetails>) => discountProblems(details(over)).map(({ field, code, at }) => [field, code, at].filter(Boolean).join(' '));
     expect(problems({ names: { en: ' ', de: 'x'.repeat(81), cs: 'a\nb' } })).toEqual(['names empty en', 'names long de', 'names empty cs']);
     for (const rateBp of [0, 10_001, 1.5, Number.NaN]) expect(problems({ value: { kind: 'percent', rateBp } })).toEqual(['rate number']);
-    for (const amount of [0, 1e12, Number.NaN]) expect(problems({ value: { kind: 'amount', amount } })).toEqual(['amount number']);
+    for (const amount of [0, 1e12, Number.NaN]) expect(problems({ value: { kind: 'amount', amounts: { CZK: amount, EUR: 900 } } })).toEqual(['amount number CZK']);
+    expect(problems({ value: { kind: 'amount', amounts: {} } })).toEqual(['amount empty']);
     expect(problems({ value: { kind: 'tiers', tiers: [] } })).toEqual(['tiers empty']);
     expect(problems({ value: { kind: 'tiers', tiers: [{ minTracks: 11, rateBp: 100 }] } })).toEqual(['tiers number']);
     for (const code of [undefined, '', 'ABC', 'abcdef', 'ABC DEF', '-ABCDEF']) expect(problems({ application: 'code', ...(code === undefined ? {} : { code }) })).toEqual(['code format']);
@@ -170,8 +180,15 @@ describe('a discount that contradicts itself is refused', () => {
     expect(problems({ services: ['recording', 'mix'], value: tiers, minTracks: 2 })).toEqual([]);
   });
 
+  test('an amount in both whose least order is in one of them only', () => {
+    const value = { kind: 'amount', amounts: { CZK: 50_000, EUR: 2_000 } } as const;
+    expect(problems({ value, minAmount: { EUR: 5_000 } })).toEqual(['minAmount never CZK']);
+    expect(problems({ value, minAmount: { CZK: 100_000 } })).toEqual(['minAmount never EUR']);
+    expect(problems({ value, minAmount: { CZK: 100_000, EUR: 5_000 } })).toEqual([]);
+  });
+
   test('an amount in crowns whose least order is in euros only', () => {
-    const value = { kind: 'amount', amount: 50_000 } as const;
+    const value = { kind: 'amount', amounts: { CZK: 50_000 } } as const;
     expect(problems({ value, minAmount: { EUR: 5_000 } })).toEqual(['minAmount never CZK']);
     for (const minAmount of [{ CZK: 100_000 }, { CZK: 100_000, EUR: 5_000 }]) expect(problems({ value, minAmount })).toEqual([]);
     expect(problems({ minAmount: { EUR: 5_000 } })).toEqual([]);
@@ -352,9 +369,18 @@ describe('what was before', () => {
       expect(await shown(base)).toBe(24_200);
     });
 
+    test('a fixed amount written before there were two lists is one in crowns', async () => {
+      const base = onD1();
+      const id = await added(base.discounts, { value: { kind: 'amount', amounts: { CZK: 20_000 } } });
+      const { data } = base.db.sqlite.query('SELECT data FROM discount_history WHERE discount_id = ?').get(id) as { data: string };
+      base.db.sqlite.run('UPDATE discount_history SET data = ? WHERE discount_id = ?', [JSON.stringify({ ...JSON.parse(data), value: { kind: 'amount', amount: 20_000 } }), id]);
+      const past = await base.discounts.past('CZK');
+      expect(past.discounts.get(id)!.map(({ discount }) => discount?.value)).toEqual([{ kind: 'amount', amounts: { CZK: 20_000 } }]);
+    });
+
     test('nor one in crowns, which no price in euros had', async () => {
       const base = onD1();
-      const id = await added(base.discounts, { value: { kind: 'amount', amount: 20_000 } });
+      const id = await added(base.discounts, { value: { kind: 'amount', amounts: { CZK: 20_000 } } });
       await cheaper(base);
       await base.discounts.update(id, 0, details());
       expect(await shown(base)).toBe(12_100);
