@@ -17,7 +17,7 @@ import type { CheckoutStore } from './store.ts';
 import { sweep } from './sweep.ts';
 import { HOUR, NOW, recordingCart, STORES, studio, tracksCart } from './testing.ts';
 import type { Studio, StoreKind } from './testing.ts';
-import type { CheckoutRequest } from './types.ts';
+import type { Checkout, CheckoutRequest, StartResult } from './types.ts';
 
 const terms = (over: Partial<DiscountDetails> = {}): DiscountDetails => ({
   names: { en: 'Sale', de: 'Aktion', cs: 'Sleva' },
@@ -171,6 +171,48 @@ for (const kind of STORES) {
       const s = await shop(kind);
       const results = await Promise.all([1, 2].map((i) => startCheckout(s.deps, { ...tracksCart(`order-mix-${i}`), unlocked: ['first-order'], expectedTotal: 43_560 })));
       expect(results.map((result) => result.ok).sort()).toEqual([false, true]);
+    });
+
+    test('the same form sent twice at once gets the order it has placed, never a new price for it', async () => {
+      const cart: CheckoutRequest = { ...tracksCart('order-mix-1'), unlocked: ['first-order'], expectedTotal: 43_560 };
+      // The other one is through just after this one found no order: before the price is made, or in place of the insert.
+      for (const at of ['history', 'insert'] as const) {
+        const s = await shop(kind);
+        const { store } = s.deps;
+        let first: StartResult | undefined;
+        const between = async () => void (first ??= await startCheckout({ ...s.deps, store }, cart));
+        const slow = Object.assign(Object.create(store) as CheckoutStore, {
+          history: async (email: string) => (at === 'history' && (await between()), store.history(email)),
+          insert: async (...given: Parameters<CheckoutStore['insert']>) => {
+            if (at === 'history') return store.insert(...given);
+            await between();
+            throw new DiscountSpent();
+          },
+          get: (id: string) => store.get(id),
+          save: (checkout: Checkout) => store.save(checkout),
+        });
+        const second = await startCheckout({ ...s.deps, store: slow }, cart);
+        expect(first).toMatchObject({ ok: true, resumed: false });
+        expect(second).toEqual({ ...first!, resumed: true } as StartResult);
+        // A changed cart is still another one.
+        expect(await startCheckout(s.deps, { ...cart, unlocked: [] })).toEqual({ ok: false, error: 'order-exists' });
+      }
+    });
+
+    test('and while the payment of that order is being opened, is told to wait', async () => {
+      const s = await shop(kind);
+      const cart: CheckoutRequest = { ...tracksCart('order-mix-1'), unlocked: ['first-order'], expectedTotal: 43_560 };
+      const open = s.payments.createPayment.bind(s.payments);
+      let second: StartResult | undefined;
+      s.payments.createPayment = async (input) => {
+        let asked = 0;
+        // It read the order before it was stored, and the customer's orders after.
+        const early = Object.assign(Object.create(s.store) as CheckoutStore, { get: async (id: string) => (asked++ === 0 ? undefined : s.store.get(id)), history: (email: string) => s.store.history(email) });
+        second = await startCheckout({ ...s.deps, store: early }, cart);
+        return open(input);
+      };
+      expect(await startCheckout(s.deps, cart)).toMatchObject({ ok: true });
+      expect(second).toEqual({ ok: false, error: 'busy' });
     });
 
     test('the store refuses a use past its limit by itself, and stores nothing of the order', async () => {

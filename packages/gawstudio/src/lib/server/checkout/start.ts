@@ -218,7 +218,10 @@ export async function startCheckout(deps: CheckoutDeps, request: CheckoutRequest
       const flow = flowOf(priced.quote, choice !== undefined);
       if (!flow) return { ok: false, error: 'invalid', problems: [{ code: 'mixed-cart', path: 'tracks' }] };
       if (!(priced.quote.total > 0)) return { ok: false, error: 'invalid', problems: [{ code: 'nothing-to-pay', path: '' }] };
-      if (request.expectedTotal !== undefined && priced.quote.total > request.expectedTotal) return { ok: false, error: 'price-changed', quote: priced.quote };
+      // The same form may have placed the order since it was looked for above, and its own order is then among what
+      // raised the price (it is no first order any more). The answer is that order, never a new price for it.
+      const placedMeanwhile = async (): Promise<StartResult | undefined> => ((await deps.store.get(orderId)) ? startCheckout(deps, request) : undefined);
+      if (request.expectedTotal !== undefined && priced.quote.total > request.expectedTotal) return (await placedMeanwhile()) ?? { ok: false, error: 'price-changed', quote: priced.quote };
 
       let slot: HeldSlot | undefined;
       if (choice && kind) {
@@ -240,6 +243,8 @@ export async function startCheckout(deps: CheckoutDeps, request: CheckoutRequest
         if (!(error instanceof DiscountSpent)) throw error;
         // Another order took the last use since the price was made. A slot stays held for the customer's answer.
         const again = quote(deps.catalogue, cart, await buyer());
+        const placed = await placedMeanwhile();
+        if (placed) return placed;
         return again.ok ? { ok: false, error: 'price-changed', quote: again.quote } : { ok: false, error: 'invalid', problems: again.errors };
       }
       checkout = fresh;
