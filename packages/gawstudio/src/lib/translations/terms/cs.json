@@ -16,7 +16,7 @@
   "order_2": "Smlouva je uzavřena zaplacením objednávky.",
   "price_title": "Ceny a platba",
   "price_1": "Ceny jsou uvedené včetně DPH. Konečnou cenu po odečtení slev uvidíte v&nbsp;objednávce ještě před zaplacením.",
-  "price_2": "Platí se předem, v&nbsp;českých korunách, online na tomto webu.",
+  "price_2": "Platí se předem, online na tomto webu, v&nbsp;českých korunách nebo v&nbsp;eurech. Měnu si zvolíte v&nbsp;objednávce.",
   "price_3": "Online platby zajišťuje platební brána Comgate. Poskytovatel služby, společnost Comgate a.s., je licencovaná platební instituce pod dohledem České národní banky. Platby přes platební bránu jsou plně zabezpečené a&nbsp;všechny informace jsou šifrované. Více informací a&nbsp;kontakty: <a class=\"ln\" href=\"https://www.comgate.eu/cs\" target=\"_blank\" rel=\"noopener\">www.comgate.eu<span class=\"arr ext\" aria-hidden=\"true\">{{ext}}</span><span class=\"sr\">(otevře se v&nbsp;nové záložce)</span></a>.",
   "discount_title": "Slevy",
   "discount_1": "Podmínky slevy jsou uvedené přímo u&nbsp;ní. Sleva se odečte, jen když je objednávka splní.",

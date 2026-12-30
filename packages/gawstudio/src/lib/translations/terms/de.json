@@ -16,7 +16,7 @@
   "order_2": "Der Vertrag kommt mit der Bezahlung der Bestellung zustande.",
   "price_title": "Preise und Zahlung",
   "price_1": "Die Preise verstehen sich inklusive Mehrwertsteuer. Den Endpreis nach Abzug der Rabatte sehen Sie in der Bestellung, bevor Sie bezahlen.",
-  "price_2": "Bezahlt wird im Voraus, in tschechischen Kronen, online auf dieser Website.",
+  "price_2": "Bezahlt wird im Voraus, online auf dieser Website, in tschechischen Kronen oder in Euro. Die Währung wählen Sie in der Bestellung.",
   "price_3": "Online-Zahlungen laufen über das Zahlungsgateway Comgate. Der Anbieter, die Comgate a.s., ist ein lizenziertes Zahlungsinstitut unter der Aufsicht der Tschechischen Nationalbank. Zahlungen über das Gateway sind vollständig gesichert und alle Informationen verschlüsselt. Weitere Informationen und Kontakte: <a class=\"ln\" href=\"https://www.comgate.eu\" target=\"_blank\" rel=\"noopener\">www.comgate.eu<span class=\"arr ext\" aria-hidden=\"true\">{{ext}}</span><span class=\"sr\">(öffnet in einem neuen Tab)</span></a>.",
   "discount_title": "Rabatte",
   "discount_1": "Die Bedingungen eines Rabatts stehen direkt bei ihm. Er wird nur abgezogen, wenn die Bestellung sie erfüllt.",

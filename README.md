@@ -253,7 +253,8 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
 9. Before launch, have a lawyer check `/terms` and `/privacy`, then put the day they are in force from into `LEGAL_FROM`.
    They promise what the orders must bring with them: a function on the site for withdrawing from the contract, there for
    the whole period and confirmed by e-mail (Civil Code § 1830a, from 1 January 2027), the customer's express request to
-   start within that period, prices and payment in CZK, deletion of the files 30 days after handover, and for a recording
+   start within that period, payment in CZK or EUR as the customer
+   chooses, deletion of the files 30 days after handover, and for a recording
    slot: moving it free of charge up to 48 hours before, all money back when cancelled more than 7 days before, half up to
    48 hours before, nothing after that. Ask the lawyer whether these cancellation terms hold towards a consumer.
 

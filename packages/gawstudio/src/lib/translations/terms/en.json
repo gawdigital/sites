@@ -16,7 +16,7 @@
   "order_2": "The contract is concluded when the order is paid.",
   "price_title": "Prices and payment",
   "price_1": "Prices include VAT. You see the final price, after discounts, in the order before you pay.",
-  "price_2": "You pay in advance, in Czech crowns, online on this website.",
+  "price_2": "You pay in advance, online on this website, in Czech crowns or in euros. You choose the currency in the order.",
   "price_3": "Online payments are provided by the Comgate payment gateway. The service provider, Comgate a.s., is a licensed payment institution operating under the supervision of the Czech National Bank. Payments made through the payment gateway are fully secured and all information is encrypted. More information and contacts: <a class=\"ln\" href=\"https://www.comgate.eu\" target=\"_blank\" rel=\"noopener\">www.comgate.eu<span class=\"arr ext\" aria-hidden=\"true\">{{ext}}</span><span class=\"sr\">(opens in a new tab)</span></a>.",
   "discount_title": "Discounts",
   "discount_1": "A discount’s conditions are stated beside it. It is deducted only if the order meets them.",
