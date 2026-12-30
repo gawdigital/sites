@@ -260,6 +260,9 @@ describe('a discount in a currency its services are not sold in', () => {
     const d = discount({ ...crowns, services: ['mix'] });
     const catalogue = catalogueOf(STUDIO_RULES, [{ id: 'dana', name: 'Dana', weeklyCapacity: 1000, prices: { mix: { CZK: 100_000 } } }], [d]);
     expect(soldIn(catalogue)).toMatchObject({ mix: ['CZK'], mastering: [], recording: [] });
+    // The booking page offers a block and a day; an hour's price alone sells nothing there.
+    expect(soldIn(catalogueOf(STUDIO_RULES, [], [], { prices: { hour: { CZK: 80_000 } } })).recording).toEqual([]);
+    expect(soldIn(catalogueOf(STUDIO_RULES, [], [], { prices: { day: { EUR: 27_000 } } })).recording).toEqual(['EUR']);
     expect(currentOffer([d], soldIn(catalogue), { now: NOW })?.id).toBe('d');
   });
 

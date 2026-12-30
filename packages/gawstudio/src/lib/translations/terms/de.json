@@ -22,7 +22,7 @@
   "discount_1": "Die Bedingungen eines Rabatts stehen direkt bei ihm. Er wird nur abgezogen, wenn die Bestellung sie erfüllt.",
   "discount_2": "Lässt sich ein Rabatt nicht frei mit anderen kombinieren, steht das bei ihm. Sind mehrere Rabatte möglich, gilt automatisch die Kombination mit dem niedrigsten Preis.",
   "recording_title": "Aufnahme",
-  "recording_1": "Aufnahmen werden in Blöcken von vier Stunden gebucht. Der Termin gehört Ihnen, sobald Sie ihn bezahlt haben.",
+  "recording_1": "Aufnahmen werden in Blöcken von vier Stunden oder für einen ganzen Tag gebucht. Der Termin gehört Ihnen, sobald Sie ihn bezahlt haben.",
   "recording_2": "Verschieben können Sie den Termin kostenlos, und zwar bis spätestens 48 Stunden vor seinem Beginn. Schreiben Sie uns an {{mail}} oder über das <a class=\"ln\" href=\"{{p}}/contact\">Kontaktformular</a>.",
   "recording_3": "Sagen Sie den Termin mehr als 7 Tage vor Beginn ab, erstatten wir Ihnen den vollen Preis. Sagen Sie ihn später, aber spätestens 48 Stunden vor Beginn ab, erstatten wir die Hälfte. Bei einer späteren Absage oder wenn Sie nicht erscheinen, erstatten wir nichts. Absagen können Sie auf demselben Weg wie verschieben. Das gesetzliche Widerrufsrecht des Verbrauchers bleibt unberührt.",
   "recording_4": "Die fertigen Aufnahmen laden Sie auf dieser Website herunter.",

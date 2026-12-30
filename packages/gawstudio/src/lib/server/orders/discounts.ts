@@ -127,11 +127,11 @@ export const canTakeFrom = (discount: Pick<Discount, 'services' | 'value' | 'min
 /** The currencies each service has a price in. */
 export type SoldIn = Readonly<Record<DiscountedService, readonly Currency[]>>;
 
-/** What the catalogue sells each service in: for the work of technicians, what any of them has a price in. */
+/** What the catalogue sells each service in: for the work of technicians, what any of them has a price in; for recording, a block or a day (an hour alone is on no page). */
 export function soldIn({ services, recording }: Pick<Catalogue, 'services' | 'recording'>): SoldIn {
   const pricedIn = (prices: readonly (Prices | undefined)[]): Currency[] => CURRENCIES.filter((currency) => prices.some((price) => price?.[currency] !== undefined));
   const ofKind = (kind: DiscountedService): (Prices | undefined)[] =>
-    kind === 'recording' ? [recording?.block.prices, recording?.day.prices, recording?.hour] : services.filter((service) => service.kind === kind).flatMap((service) => Object.values(service.prices));
+    kind === 'recording' ? [recording?.block.prices, recording?.day.prices] : services.filter((service) => service.kind === kind).flatMap((service) => Object.values(service.prices));
   return Object.fromEntries(DISCOUNTED_SERVICES.map((service) => [service, pricedIn(ofKind(service))])) as unknown as SoldIn;
 }
 

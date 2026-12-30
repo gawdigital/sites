@@ -15,6 +15,7 @@
   import { FIELDS, script } from '@gaw/ui/scripts.ts';
   import { page } from '$app/state';
 
+  import { rowsByTime, timesSold } from './booking-times.ts';
   import Card from './Card.svelte';
   import { moneyText, rateText } from './discount-text.ts';
   import DiscountCard from './DiscountCard.svelte';
@@ -23,7 +24,6 @@
   import { ORDER_PRICE } from './order-price.ts';
   import Shell from './Shell.svelte';
   import type { ANYONE } from './server/orders/catalogue.ts';
-  import type { BOOKED_KINDS } from './server/orders/offers.ts';
   import type { PriceRow } from './server/orders/price-list.ts';
   import type { CodeFailure, OrderPageData } from './server/order-page.ts';
   import { FORM_STYLES, type Service } from './site.ts';
@@ -38,12 +38,8 @@
   const ordered = $derived(name === 'recording' ? undefined : name);
   const action = $derived(t(ordered ? 'common.order_now' : 'common.book_now'));
   const empty = $derived(t('form.required_empty'));
-  /** The times a recording can be booked for, and what each is sold as. */
-  const TIMES = { morning: 'block', afternoon: 'block', day: 'day' } as const satisfies Record<string, (typeof BOOKED_KINDS)[number]>;
-  const times = $derived((['morning', 'afternoon', 'day'] as const).map((value) => ({ value, label: t(`form.${value}`) })));
-  /** A price list by what the form's choice sends: an engineer's id is that already, a time stands for a block or a day. */
-  const chosen = (rows: Record<string, PriceRow[]>): Record<string, PriceRow[] | undefined> =>
-    ordered ? rows : Object.fromEntries([...Object.entries(TIMES).map(([time, kind]) => [time, rows[kind]]), [anyone, rows[anyone]]]);
+  /** The times a recording can be booked for. */
+  const times = $derived(ordered ? [] : timesSold(order.lists).map((value) => ({ value, label: t(`form.${value}`) })));
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
   /** The price list the page starts with; none when nobody offers the service. */
   const list = $derived(order.lists.find(({ currency }) => currency === order.currency));
@@ -62,7 +58,7 @@
         locale,
         currency: order.currency,
         anyone,
-        lists: Object.fromEntries(order.lists.map(({ currency, rows, prepared }) => [currency, { rows: chosen(rows), prepared }])),
+        lists: Object.fromEntries(order.lists.map(({ currency, rows, prepared }) => [currency, { rows: ordered ? rows : rowsByTime(rows), prepared }])),
         only: { CZK: only('EUR'), EUR: only('CZK') },
         from: t('form.from', { price: '{}' }),
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
