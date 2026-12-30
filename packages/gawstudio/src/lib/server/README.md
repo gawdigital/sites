@@ -284,7 +284,9 @@ credentials never go into the repository.
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
    needs them is uploaded: without migrations 0003 to 0005 the order pages answer 503. Save no
    price until the version that came with 0004 is live everywhere: the one before it writes no `price_history`, so the
-   lowest price of 30 days would be wrong. Migrations are append-only: add
+   lowest price of 30 days would be wrong. Likewise save no fixed discount until the version that came with 0005 is
+   live everywhere: the one before it cannot read an amount in euros alone, and where there are both it changes only
+   the crowns. Migrations are append-only: add
    `0006_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`

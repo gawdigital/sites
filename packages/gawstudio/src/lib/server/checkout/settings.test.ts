@@ -64,6 +64,10 @@ describe('the report on the checkout’s settings', () => {
     expect(hours.every((problem) => problem.includes('9'))).toBe(true);
 
     const { recording: _, ...without } = EXAMPLE_CATALOGUE;
-    expect(checkoutReport({ ...s.deps, catalogue: without }, context()).notices).toContain('The catalogue has no recording prices: a recording session cannot be ordered.');
+    const unpriced = { ...EXAMPLE_CATALOGUE, recording: { ...EXAMPLE_CATALOGUE.recording!, block: { hours: 4, prices: {} }, day: { hours: 8, prices: {} }, hour: {} } };
+    for (const catalogue of [without, unpriced]) {
+      expect(checkoutReport({ ...s.deps, catalogue }, context()).notices).toContain('The catalogue has no recording prices: a recording session cannot be ordered.');
+    }
+    expect(checkoutReport(s.deps, context()).notices).not.toContain('The catalogue has no recording prices: a recording session cannot be ordered.');
   });
 });

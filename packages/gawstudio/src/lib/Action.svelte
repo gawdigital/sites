@@ -20,6 +20,7 @@
   import DiscountCard from './DiscountCard.svelte';
   import HowCard from './HowCard.svelte';
   import MapCard from './MapCard.svelte';
+  import { ORDER_PRICE } from './order-price.ts';
   import Shell from './Shell.svelte';
   import type { ANYONE } from './server/orders/catalogue.ts';
   import type { CodeFailure, OrderPageData } from './server/order-page.ts';
@@ -45,10 +46,7 @@
   const rate = $derived(rateText(list?.vatRateBp ?? 0, locale));
   /** The discounts beside the order: those open to the visitor here, and any other they have taken. */
   const discounts = $derived(order ? [...order.discounts, ...order.taken.filter(({ id }) => !order.discounts.some((each) => each.id === id))] : []);
-  // Without a script the price stays the lowest one in the page's currency; with it, it follows the currency, the
-  // engineer, the switch and the songs. An engineer without a price in the chosen currency cannot be chosen, and the
-  // switch can be used only with one who prepares the tracks too. `{}` stands for an amount in a text.
-  const PRICE = `(function(c){var f=document.querySelector('.cform'),e=f.elements,s=f.querySelector('.fsum'),g=e.engineer,z=e.currency,n={};function k(){return z?z.value:c.currency}function m(a){var y=k();n[y]=n[y]||new Intl.NumberFormat(c.locale,{style:'currency',currency:y});return n[y].format(a/100)}function q(k){return s.querySelector(k)}function put(k,t){q(k).textContent=t}function o(){var l=c.lists[k()],b=g.value;[].forEach.call(g.options,function(x){if(!x.value)return;var w=x.dataset.name=x.dataset.name||x.text,h=!!l.rows[x.value];x.disabled=!h;x.text=h?w:w+' · '+c.only[k()]});if(b&&!l.rows[b]){g.value='';g.dispatchEvent(new Event('change'))}}function u(){var l=c.lists[k()],id=g.value||c.anyone,p=e.preprocess;if(p){p.disabled=!l.prepared[id];if(p.disabled)p.checked=false}var r=(p&&p.checked?l.prepared:l.rows)[id][e.tracks.value-1];put('.fprice',g.value?m(r.total):c.from.replace('{}',m(r.total)));put('.fvat',c.vat.replace('{}',m(r.net)).replace('{}',m(r.vat)));put('.feach',c.each.replace('{}',m(r.each)));q('.fwas').hidden=r.before===undefined;put('.fwas s',m(r.before||0));[].forEach.call(s.querySelectorAll('.fcuts li'),function(l){var d=r.discounts.filter(function(x){return x.id===l.dataset.id})[0];l.hidden=!d;l.lastElementChild.textContent=d?'\u2212'+m(d.amount):''});q('.flow').hidden=r.lowest===undefined;put('.flow',c.lowest.replace('{}',m(r.lowest||0)))}if(z){try{var y=localStorage.getItem('currency');if(c.lists[y])z.value=y}catch(x){}}f.addEventListener('change',function(v){if(v.target.name==='currency'){try{localStorage.setItem('currency',k())}catch(x){}o()}u()});o();u()})`;
+  // Without a script the price stays the lowest one in the page's currency, so the choice of the other one is hidden.
   const only = (currency: string) => t('form.only_in', { currency });
   const config = $derived(
     order &&
@@ -91,7 +89,7 @@
             <p>{t(`common.${name}_text`)}</p>
             {#if first}
               {#if order.lists.length > 1}
-                <fieldset class="fcur">
+                <fieldset class="fcur" hidden>
                   <legend>{t('form.currency')}</legend>
                   {#each order.lists as { currency } (currency)}<label><input type="radio" name="currency" value={currency} checked={currency === order.currency} /><span>{currency}</span></label>{/each}
                 </fieldset>
@@ -145,4 +143,4 @@
   {/snippet}
 </Shell>
 {@html script(FIELDS, { FILLED: t('form.filled'), INVALID: t('form.not_valid'), EMPTY: empty })}
-{#if config}{@html `<script>${PRICE}(${config})</`+`script>`}{/if}
+{#if config}{@html `<script>${ORDER_PRICE}(${config})</`+`script>`}{/if}

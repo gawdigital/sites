@@ -140,7 +140,7 @@ const ON_PAGES: readonly DiscountedService[] = ['mix', 'mastering', 'recording']
 
 /** The discount for those of its services that it can take from in a currency they are sold in; `undefined` when there is none, so that no page promises it. */
 export function asSold<T extends Discount>(discount: T, sold: SoldIn): T | undefined {
-  const services = discount.services.filter((service) => sold[service].some((currency) => canTakeFrom(discount, service, currency)));
+  const services = discount.services.filter((service) => sold[service].some((currency) => canTakeFrom(discount, service, currency) && discount.requires.every((other) => sold[other].includes(currency))));
   return services.length > 0 ? { ...discount, services } : undefined;
 }
 

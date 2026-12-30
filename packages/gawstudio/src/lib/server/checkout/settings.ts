@@ -16,6 +16,7 @@
 // changed here.
 import { recordingProblems, settingsProblems } from '../booking/index.ts';
 import type { BookingContext } from '../booking/index.ts';
+import { soldIn } from '../orders/discounts.ts';
 import { technicianProblems } from '../shared/technician.ts';
 import type { CheckoutDeps } from './types.ts';
 
@@ -50,8 +51,8 @@ export function checkoutReport(deps: Pick<CheckoutDeps, 'catalogue' | 'settings'
   const notices: string[] = [];
 
   // The hours can only be compared once the booking's own settings make sense.
-  if (catalogue.recording) problems.push(...(own.length === 0 ? recordingProblems(context.settings, catalogue.recording) : []));
-  else notices.push('The catalogue has no recording prices: a recording session cannot be ordered.');
+  if (catalogue.recording && own.length === 0) problems.push(...recordingProblems(context.settings, catalogue.recording));
+  if (soldIn(catalogue).recording.length === 0) notices.push('The catalogue has no recording prices: a recording session cannot be ordered.');
 
   const hold = context.settings.holdMinutes;
   const payment = settings.paymentExpiryMinutes;

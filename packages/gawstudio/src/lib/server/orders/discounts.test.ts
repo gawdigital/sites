@@ -262,6 +262,15 @@ describe('a discount in a currency its services are not sold in', () => {
     expect(soldIn(catalogue)).toMatchObject({ mix: ['CZK'], mastering: [], recording: [] });
     expect(currentOffer([d], soldIn(catalogue), { now: NOW })?.id).toBe('d');
   });
+
+  test('is not promised when the services it requires are not sold in one currency together', () => {
+    const d = discount({ ...crowns, services: ['mix'], requires: ['mix', 'mastering'] });
+    const sold = (mastering: Record<string, number>) =>
+      soldIn(catalogueOf(STUDIO_RULES, [{ id: 'dana', name: 'Dana', weeklyCapacity: 1000, prices: { mix: { CZK: 100_000 }, mastering } }], [d]));
+    expect(asSold(d, sold({ EUR: 4_000 }))).toBeUndefined();
+    expect(currentOffer([d], sold({ EUR: 4_000 }), { now: NOW })).toBeUndefined();
+    expect(currentOffer([d], sold({ EUR: 4_000, CZK: 90_000 }), { now: NOW })?.id).toBe('d');
+  });
 });
 
 describe('a fixed amount in two currencies', () => {

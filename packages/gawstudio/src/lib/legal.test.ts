@@ -47,7 +47,7 @@ test('the privacy page names what the site really stores', async () => {
   }
   // The localStorage keys of the shared scripts and of the order pages' own, each with a paragraph of its own.
   const scripts = await Promise.all(['ui/src/scripts/theme.js', 'ui/src/scripts/theme-head.js', 'i18n/src/scripts/choice.js', 'i18n/src/scripts/redirect.js'].map((path) => read(`../../../../common/${path}`)));
-  scripts.push(await read('./Action.svelte'));
+  scripts.push(await read('./order-price.ts'));
   const kept = new Set(scripts.flatMap((code) => [...code.matchAll(/localStorage\.[gs]etItem\(['"](\w+)/g)].map((m) => m[1]!)));
   expect([...kept].sort()).toEqual(['currency', 'lang', 'theme']);
   for (const locale of ['en', 'de', 'cs']) {
