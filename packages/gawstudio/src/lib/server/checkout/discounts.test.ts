@@ -36,6 +36,8 @@ const terms = (over: Partial<DiscountDetails> = {}): DiscountDetails => ({
 interface Shop extends Studio {
   /** Adds a discount to the catalogue, and to the database where there is one. */
   offer(details: DiscountDetails): Promise<string>;
+  /** Deletes one that no order has, there and there; a catalogue read before still has it. */
+  withdraw(id: string): Promise<void>;
 }
 
 async function shop(kind: StoreKind): Promise<Shop> {
@@ -56,6 +58,11 @@ async function shop(kind: StoreKind): Promise<Shop> {
       s.deps.catalogue = { ...s.deps.catalogue, discounts: [...s.deps.catalogue.discounts, discount] };
       if (details.audience === 'customers') memory.invited.set(added.id, customers);
       return added.id;
+    },
+    async withdraw(id) {
+      const { revision } = (await repository.all()).find((each) => each.id === id)!;
+      expect(await repository.remove(id, revision)).toEqual({ ok: true });
+      s.deps.catalogue = { ...s.deps.catalogue, discounts: s.deps.catalogue.discounts.filter((each) => each.id !== id) };
     },
   };
 }
@@ -245,6 +252,19 @@ for (const kind of STORES) {
     });
   });
 }
+
+test('a discount deleted while its order is being placed is told as a new price', async () => {
+  const s = await shop('d1');
+  const id = await s.offer(terms());
+  // The price was made from a catalogue that had it.
+  const read = s.deps.catalogue;
+  await s.withdraw(id);
+  const deps = { ...s.deps, catalogue: read };
+  const cart: CheckoutRequest = { ...tracksCart('order-mix-1'), expectedTotal: 38_720 };
+  expect(await startCheckout(deps, cart)).toMatchObject({ ok: false, error: 'price-changed', quote: { total: 48_400 } });
+  expect(await s.store.get('order-mix-1')).toBeUndefined();
+  expect(await startCheckout({ ...s.deps }, { ...cart, expectedTotal: 48_400 })).toMatchObject({ ok: true });
+});
 
 test('what a request says of its discounts is checked', async () => {
   const s = studio();

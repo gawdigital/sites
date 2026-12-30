@@ -10,11 +10,11 @@ import type { Checkout } from './types.ts';
 
 /**
  * An order was not stored because one of its discounts has none left for it: the last use went to another order, or
- * the customer has placed another one, since the price was made.
+ * the customer has placed another one, since the price was made. Or the discount has been deleted since.
  */
 export class DiscountSpent extends Error {
   constructor() {
-    super('checkout: a discount of this order is used up');
+    super('checkout: a discount of this order is used up or gone');
     this.name = 'DiscountSpent';
   }
 }
@@ -41,7 +41,7 @@ export interface CheckoutStore {
   /**
    * Stores a new checkout unless its order id is taken (a unique key): `false` then. The discounts in its price are
    * used by the same step: each is counted against its limits as they are at that instant, atomically, and when one
-   * has none left nothing is stored and it throws `DiscountSpent`. A use counts while the order is neither cancelled
+   * has none left, or is there no more, nothing is stored and it throws `DiscountSpent`. A use counts while the order is neither cancelled
    * nor refunded, so the save that cancels an order returns it.
    */
   insert(checkout: Checkout, claims?: readonly DiscountClaim[]): Promise<boolean>;

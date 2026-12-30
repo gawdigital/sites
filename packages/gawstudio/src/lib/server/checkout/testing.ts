@@ -91,6 +91,7 @@ export function studio(settings: Partial<CheckoutSettings> = {}, kind: StoreKind
     invoicing,
     auth,
     catalogue: EXAMPLE_CATALOGUE,
+    readCatalogue: async () => deps.catalogue,
     settings: { ...DEFAULT_CHECKOUT_SETTINGS, orders: EXAMPLE_SETTINGS, auth: DEFAULT_AUTH_SETTINGS, ...settings },
     now: () => clock.now,
     booking: async () => context(),

@@ -66,7 +66,8 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
 - **Price with VAT.** When any price was typed with VAT, or an amount comes off, the whole quote is counted from
   prices with VAT, so round ones stay exact; the net and the VAT are then derived. Otherwise from net prices.
 - **Uses.** A row in `discount_uses` is written in one batch with the order, by a statement that fails the batch when
-  a limit is reached (`DiscountSpent`; the checkout then prices the order again). A use counts while its order is neither
+  a limit is reached or the discount was deleted meanwhile (`DiscountSpent`; the checkout then prices the order again,
+  from `deps.readCatalogue()`). A use counts while its order is neither
   cancelled nor refunded, so whatever cancels an order returns it. Limits per customer and "first order" go by the
   order's e-mail address (`normaliseEmail`); an order made anonymous counts only towards the total.
 - **What was shown.** The order pages cannot know who is ordering, so they take a condition on the buyer as met for
@@ -108,7 +109,8 @@ since the keys rotate and an admin is used rarely.
    at that instant and priced by its kind, tracks are priced from the catalogue. The slot is held under the
    order's id, the order is stored as `awaiting-payment` (before the payment exists, so no event can name an
    unknown order), the payment is created and the customer is sent to `redirectUrl`. The order id is the
-   idempotency key: the same form sent again returns the same payment page.
+   idempotency key: the same form sent again returns the same payment page, and one sent twice at once is never answered
+   with a new price for an order it has placed.
 2. **Notification** (`handlePaymentNotification`). The provider's POST is authenticated and, for Comgate,
    confirmed by asking for the status. `applyPaymentEvent` decides what the event means.
    - _paid_: the hold becomes a session (`confirmLate`), the order moves on (`paid`, or `awaiting-files` for

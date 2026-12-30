@@ -241,8 +241,8 @@ export async function startCheckout(deps: CheckoutDeps, request: CheckoutRequest
         if (!(await deps.store.insert(fresh, deps.catalogue.discounts.filter((discount) => used.has(discount.id))))) return { ok: false, error: 'busy' };
       } catch (error) {
         if (!(error instanceof DiscountSpent)) throw error;
-        // Another order took the last use since the price was made. A slot stays held for the customer's answer.
-        const again = quote(deps.catalogue, cart, await buyer());
+        // Another order took the last use since the price was made, or the discount was deleted. A slot stays held for the customer's answer.
+        const again = quote(await deps.readCatalogue(), cart, await buyer());
         const placed = await placedMeanwhile();
         if (placed) return placed;
         return again.ok ? { ok: false, error: 'price-changed', quote: again.quote } : { ok: false, error: 'invalid', problems: again.errors };

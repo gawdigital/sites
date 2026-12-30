@@ -339,9 +339,11 @@ export class DiscountRepository {
     };
   }
 
-  /** Whether an order with these uses would pass a limit now: why storing one has failed. */
+  /** Whether an order with these uses would pass a limit now, or name a discount deleted since: why storing one has failed. */
   async isSpent(email: string, claims: readonly DiscountClaim[]): Promise<boolean> {
     const { uses, ordered = false } = await this.history(email);
+    const there = new Set(rowsOf<{ id: string }>(await this.#db.prepare('SELECT id FROM discounts').all()).map((row) => row.id));
+    if (!claims.every(({ id }) => there.has(id))) return true;
     return claims.some(({ id, firstOrder, customerLimit = Infinity, totalLimit = Infinity }) => {
       const { total, customer = 0 } = uses[id] ?? { total: 0 };
       return total >= totalLimit || customer >= customerLimit || (firstOrder && ordered);

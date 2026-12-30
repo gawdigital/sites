@@ -128,7 +128,7 @@ export class D1CheckoutStore implements CheckoutStore {
         ...useStatements(this.#db, order.id, customer.email, claims, checkout.createdAt),
       ]);
     } catch (error) {
-      // The id is taken (the batch rolled back whole): that is the answer `false`. Or a discount has none left. Anything else is an error.
+      // The id is taken (the batch rolled back whole): that is the answer `false`. Or a discount has none left or was deleted. Anything else is an error.
       if (await this.#db.prepare('SELECT 1 AS taken FROM orders WHERE id = ?').bind(order.id).first()) return false;
       if (claims.length > 0 && (await this.#discounts.isSpent(customer.email, claims))) throw new DiscountSpent();
       throw error;

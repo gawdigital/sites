@@ -250,7 +250,10 @@ export interface CheckoutDeps {
   payments: PaymentProvider;
   invoicing: InvoicingProvider;
   auth: AuthStore;
+  /** What prices are made from, read for this call. */
   catalogue: Catalogue;
+  /** The catalogue read afresh: a discount the first one had may be gone by the time the order is stored. */
+  readCatalogue: () => Promise<Catalogue>;
   settings: CheckoutSettings;
   /** Epoch milliseconds. Read once per call, and again for every claim (`Checkout.workClaim`): those measure how long a call takes. */
   now: () => number;
