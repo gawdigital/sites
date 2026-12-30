@@ -5,6 +5,7 @@
   import { FIELDS, script } from '@gaw/ui/scripts.ts';
 
   import { ADMIN } from '#lib/admin.ts';
+  import AdminNav from '#lib/AdminNav.svelte';
   import Card from '#lib/Card.svelte';
   import Shell from '#lib/Shell.svelte';
   import { ADMIN_STYLES, FORM_STYLES } from '#lib/site.ts';
@@ -42,6 +43,7 @@
 {/snippet}
 
 <Shell name="admin" title={t('admin.page_title')} claim={t('admin.claim')}>
+  {#snippet nav()}<AdminNav current={ADMIN} />{/snippet}
   {#snippet left()}
     <!-- On a phone the form comes first only while it is the one being worked on: what was done is told in the list. -->
     <Card free order={editing || typed ? 2 : 0}>

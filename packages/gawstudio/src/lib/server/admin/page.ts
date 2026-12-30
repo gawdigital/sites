@@ -2,23 +2,15 @@
 // Each of them checks the request itself, before anything else: SvelteKit runs an action without the page's `load`,
 // so a check in one place would leave the other open.
 import { error, fail, redirect } from '@sveltejs/kit';
-import type { RequestEvent } from '@sveltejs/kit';
 
 import { ADMIN } from '../../admin.ts';
-import { accessFailure } from '../auth/index.ts';
-import type { AccessSettings, Fetch } from '../auth/index.ts';
 import { CatalogueRepository, MAX_POSITION } from '../db/index.ts';
-import type { D1Like, TechnicianRecord } from '../db/index.ts';
+import type { TechnicianRecord } from '../db/index.ts';
 import { STUDIO_RULES } from '../orders/index.ts';
+import { admitted as checked, revisionOf } from './access.ts';
+import type { AdminDeps, AdminEvent as Event } from './access.ts';
 import { detailsOf, errorsOf, otherOf, othersOf, PRICE_FIELDS, valuesFrom, valuesOf } from './form.ts';
 import type { Errors, Values } from './form.ts';
-
-export interface AdminDeps {
-  access(): AccessSettings;
-  database(): Promise<D1Like>;
-  fetch: Fetch;
-  now(): number;
-}
 
 /** What the visitor's last action did, named in the address it is answered with. */
 const DONE = ['added', 'saved', 'on', 'off'] as const;
@@ -66,8 +58,6 @@ export interface AdminFailure {
   revision?: number;
 }
 
-type Event = Pick<RequestEvent, 'request' | 'url'>;
-
 const listed = (technician: TechnicianRecord): Listed => ({
   id: technician.id,
   name: technician.name,
@@ -86,28 +76,13 @@ const listed = (technician: TechnicianRecord): Listed => ({
   }),
 });
 
-/** The revision the form was made from; one that is no number is of no revision, so nothing is written. */
-const revisionOf = (form: FormData): number => {
-  const text = form.get('revision');
-  return typeof text === 'string' && /^\d{1,9}$/.test(text) ? Number(text) : -1;
-};
-
 const failure = (status: 400 | 409, data: AdminFailure) => fail(status, data);
 /** Nobody is ever deleted, so only an address made up by hand comes here. */
 const unknown = (): never => error(404, 'No such technician');
 const done = (what: Done): never => redirect(303, `${ADMIN}?done=${what}`);
 
 export function adminPage(deps: AdminDeps) {
-  /** The repository, for a request Access let through; a 403 without a word of data for any other. */
-  async function admitted({ request }: Event): Promise<CatalogueRepository> {
-    const reason = await accessFailure(request.headers, { ...deps.access(), now: deps.now(), fetch: deps.fetch });
-    if (reason) {
-      // The reason alone: the token is a credential, and its claims name a person.
-      console.warn(`admin: refused (${reason})`);
-      error(403, 'Forbidden');
-    }
-    return new CatalogueRepository(await deps.database());
-  }
+  const admitted = async (event: Event) => new CatalogueRepository(await checked(deps, event));
 
   return {
     async load(event: Event): Promise<AdminData> {

@@ -17,7 +17,7 @@
   }: {
     label: string;
     name: string;
-    type?: 'text' | 'email' | 'tel' | 'url' | 'date';
+    type?: 'text' | 'email' | 'tel' | 'url' | 'date' | 'datetime-local';
     required?: boolean;
     /** "Required, not filled in yet." in the page's language. */
     status: string;

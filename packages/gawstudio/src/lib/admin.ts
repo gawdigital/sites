@@ -12,3 +12,6 @@ export const isAdmin = (pathname: string): boolean => {
   }
   return path === ADMIN || path.startsWith(`${ADMIN}/`);
 };
+
+/** The admin's page of the discounts. */
+export const DISCOUNTS = `${ADMIN}/discounts`;

@@ -43,13 +43,13 @@ describe('the translation files', () => {
       copy.match(/(?<!\p{L})(?:vás|vám|vámi|váš|vaš\p{L}*|\p{L}+te)(?!\p{L})/giu) ?? [];
     for (const word of ['Vyberte', 'zkuste', 'Nechte', 'svěřte', 'Buďte', 'jste', 'napíšete', 'vaše', 'Vám']) expect(formalIn(`A ${word}.`)).toEqual([word]);
     expect(formalIn('Tvoje věta je ještě text, vyber.')).toEqual([]);
-    for (const ns of namespaces.filter((n) => n !== 'admin')) {
+    for (const ns of namespaces.filter((n) => n !== 'admin' && n !== 'discounts')) {
       const copy = texts(await read(join(ns, 'cs.json'))).join('\n');
       expect({ ns, formal: formalIn(copy) }).toEqual({ ns, formal: [] });
     }
   });
 
   test('no page is left without a namespace', () => {
-    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'home', 'mastering', 'mix', 'offer', 'recording']);
+    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'discounts', 'home', 'mastering', 'mix', 'offer', 'recording']);
   });
 });

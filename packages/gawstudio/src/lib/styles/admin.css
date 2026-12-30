@@ -20,3 +20,25 @@
 .cform .back{align-self:center;font-size:16px}
 .techs .basis{font-size:14px;color:var(--faint)}
 .cform .other{margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.4;color:var(--soft);min-height:1.4em}
+.techs .cut{white-space:nowrap;color:var(--orange)}
+.techs .tag.on{background:var(--fok);color:#0d0e11}
+:root[data-theme="light"] .techs .tag.on{background:#007a59;color:#fff}
+.techs .code{letter-spacing:.04em;overflow-wrap:anywhere}
+.techs .terms{margin:0;padding:0 0 0 20px;font-size:16px;line-height:1.5}
+.techs .terms li{display:list-item;padding:0;border:0}
+/* the discount's form: the templates, the services to tick, and only the fields its choices have */
+.temps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.temps .tag{margin:0;height:40px;padding:0 18px;font-size:14px}
+.temps .tag.cur{background:var(--blue);color:var(--on-blue)}
+.temps .tag:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.tiers{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}
+.cform .ticks{margin:0;padding:0;border:0;min-width:0;display:flex;flex-wrap:wrap;gap:12px 24px;font-size:17px;line-height:1.4}
+.ticks legend{padding:0 0 10px;font-weight:800}
+.ticks label{display:flex;align-items:center;gap:10px;min-height:32px;cursor:pointer}
+.cform .ticks input{width:22px;height:22px;margin:0;accent-color:var(--blue)}
+.cform .ticks .ferr{flex-basis:100%;margin:0}
+.cform:not(:has([name=kind] [value=percent]:checked)) .only-percent,
+.cform:not(:has([name=kind] [value=tiers]:checked)) .only-tiers,
+.cform:not(:has([name=kind] [value=amount]:checked)) .only-amount,
+.cform:not(:has([name=application] [value=code]:checked)) .only-code,
+.cform:not(:has([name=audience] [value=customers]:checked)) .only-customers{display:none}

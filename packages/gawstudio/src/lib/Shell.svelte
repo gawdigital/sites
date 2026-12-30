@@ -26,6 +26,7 @@
     title,
     claim,
     tabs,
+    nav,
     noindex = false,
     left,
     right,
@@ -36,6 +37,8 @@
     claim: string;
     /** A service's two pages under its claim: Info, and the way to book or order it. */
     tabs?: { info: PageName; action: PageName; label: string };
+    /** Links of its own under the claim: the admin's. */
+    nav?: Snippet;
     /** A form's result page: never for a search engine. */
     noindex?: boolean;
     left: Snippet;
@@ -87,6 +90,7 @@
     <div class="head">
       <h1 style="--n:{claimLength(claim)}">{@html accent(claim)}</h1>
       {#if tabs}<div class="tabs">{#each [[tabs.info, t('common.info')], [tabs.action, tabs.label]] as const as [id, label] (id)}{#if id === name}<span class="tag cur" aria-current="page">{label}</span>{:else}<a class="tag" href={pathOf(PAGES[id].route, locale)}>{label}</a>{/if}{/each}</div>{/if}
+      {@render nav?.()}
     </div>
     <div class="col a">{@render left()}<Hatch side="a" /></div>
     <div class="col b">{@render right()}<Hatch side="b" /></div>
