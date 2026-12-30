@@ -18,7 +18,7 @@
   import logo from './art/logo.svg?raw';
   import { accent, claimLength } from './claim.ts';
   import Hatch from './Hatch.svelte';
-  import { LAUNCHED, NAV, ORIGIN, PAGES, STYLES, type PageName } from './site.ts';
+  import { FOOT, LAUNCHED, NAV, ORIGIN, PAGES, STYLES, type PageName } from './site.ts';
   import { get } from './translations/index.ts';
 
   let {
@@ -28,6 +28,7 @@
     claim,
     tabs,
     nav,
+    note,
     noindex = false,
     left,
     right,
@@ -42,6 +43,8 @@
     tabs?: { info: PageName; action: PageName; label: string };
     /** Links of its own under the claim: the admin's. */
     nav?: Snippet;
+    /** A line under the claim: since when a legal page is in force, or that it is a draft. */
+    note?: Snippet;
     /** A form's result page: never for a search engine. */
     noindex?: boolean;
     left: Snippet;
@@ -103,11 +106,12 @@
       <h1 style="--n:{claimLength(claim)}">{@html accent(claim)}</h1>
       {#if tabs}<div class="tabs">{#each [[tabs.info, t('common.info')], [tabs.action, tabs.label]] as const as [id, label] (id)}{#if id === name}<span class="tag cur" aria-current="page">{label}</span>{:else}<a class="tag" href={pathOf(PAGES[id].route, locale)}>{label}</a>{/if}{/each}</div>{/if}
       {@render nav?.()}
+      {@render note?.()}
     </div>
     <div class="col a">{@render left()}<Hatch side="a" /></div>
     <div class="col b">{@render right()}<Hatch side="b" /></div>
   </main>
-  <Footer {langs} themeLabel={labels.theme}><span>{t('chrome.copyright')}</span></Footer>
+  <Footer {langs} themeLabel={labels.theme}><span>{t('chrome.copyright')}</span><nav class="fm" aria-label={t('chrome.legal')}>{#each FOOT as id (id)}<a href={pathOf(PAGES[id].route, locale)} aria-current={id === name ? 'page' : undefined}>{t(`chrome.${id}`)}</a>{/each}</nav></Footer>
   <div class="noise"></div>
 </div>
 {@html inline(FIT, THEME, MENU, TILT, TOUCH, LANG)}

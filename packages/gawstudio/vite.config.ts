@@ -10,7 +10,7 @@ import { LOCALES, pathOf } from '@gaw/i18n/locale.ts';
 // Every prerendered route of `PAGES` in `src/lib/site.ts`, which cannot be imported here: it pulls in the
 // stylesheets and the font. A page added there is added here, unless it is rendered on request as the two order
 // pages are (their prices are in the database).
-const PAGES = ['/', '/recording', '/recording/book', '/mix', '/mastering', '/contact'];
+const PAGES = ['/', '/recording', '/recording/book', '/mix', '/mastering', '/contact', '/terms', '/privacy'];
 const FORMS = ['/contact'];
 
 // Explicit entries rather than crawling: a prefixed locale and a form's result page are reachable only through the

@@ -24,6 +24,9 @@ const params = (o: Record<string, unknown>, prefix = ''): Record<string, string[
 
 const namespaces = ['', ...readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)];
 
+/** Who is not on first-name terms: the admin, for the studio's own people, and the legal pages. */
+const FORMAL = ['admin', 'discounts', 'terms', 'privacy'];
+
 describe('the translation files', () => {
   for (const ns of namespaces) {
     test(`${ns || 'the base strings'}: German and Czech have English's keys and placeholders`, async () => {
@@ -36,14 +39,14 @@ describe('the translation files', () => {
     });
   }
 
-  // The studio is on first-name terms with its customers in Czech; the admin, for the studio's own people, is not.
+  // The studio is on first-name terms with its customers in Czech, but for `FORMAL`.
   test('Czech addresses the customer informally', async () => {
     const texts = (tree: object): string[] => Object.values(tree).flatMap((v) => (typeof v === 'string' ? v : texts(v)));
     const formalIn = (copy: string) =>
       copy.match(/(?<!\p{L})(?:vás|vám|vámi|váš|vaš\p{L}*|\p{L}+te)(?!\p{L})/giu) ?? [];
     for (const word of ['Vyberte', 'zkuste', 'Nechte', 'svěřte', 'Buďte', 'jste', 'napíšete', 'vaše', 'Vám']) expect(formalIn(`A ${word}.`)).toEqual([word]);
     expect(formalIn('Tvoje věta je ještě text, vyber.')).toEqual([]);
-    for (const ns of namespaces.filter((n) => n !== 'admin' && n !== 'discounts')) {
+    for (const ns of namespaces.filter((n) => !FORMAL.includes(n))) {
       const copy = texts(await read(join(ns, 'cs.json'))).join('\n');
       expect({ ns, formal: formalIn(copy) }).toEqual({ ns, formal: [] });
     }
@@ -52,7 +55,7 @@ describe('the translation files', () => {
   test('German is on first-name terms too', async () => {
     const formalIn = (copy: string) => copy.match(/(?<!\p{L})(?:Ihr(?:e[nmrs]?)?|Ihnen|\p{L}+en Sie)(?!\p{L})/gu) ?? [];
     for (const words of ['Ihre', 'Ihnen', 'Hören Sie']) expect(formalIn(`Ja, ${words}.`)).toEqual([words]);
-    for (const ns of namespaces.filter((n) => n !== 'admin' && n !== 'discounts')) {
+    for (const ns of namespaces.filter((n) => !FORMAL.includes(n))) {
       // A listener's quote speaks of the studio: `Ihre Master` is theirs, not yours.
       const { quote: _, ...copy } = await read(join(ns, 'de.json'));
       expect({ ns, formal: formalIn(JSON.stringify(copy)) }).toEqual({ ns, formal: [] });
@@ -63,11 +66,11 @@ describe('the translation files', () => {
     for (const locale of ['en', 'de', 'cs']) {
       for (const ns of namespaces) expect(JSON.stringify(await read(join(ns, `${locale}.json`)))).not.toMatch(/wetransfer/i);
       expect((await read(`home/${locale}.json`)).page_title).toBe('G.A.W.Studio');
-      for (const ns of ['recording', 'mix', 'mastering', 'contact']) expect((await read(`${ns}/${locale}.json`)).page_title).toMatch(/^[^·]+ · G\.A\.W\.Studio$/);
+      for (const ns of ['recording', 'mix', 'mastering', 'contact', 'terms', 'privacy']) expect((await read(`${ns}/${locale}.json`)).page_title).toMatch(/^[^·]+ · G\.A\.W\.Studio$/);
     }
   });
 
   test('no page is left without a namespace', () => {
-    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'discounts', 'home', 'mastering', 'mix', 'offer', 'recording']);
+    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'discounts', 'home', 'mastering', 'mix', 'offer', 'privacy', 'recording', 'terms']);
   });
 });

@@ -4,6 +4,7 @@
 import { ADDITIONS_CSS, formCss, formFieldsCss, stylesheet } from '@gaw/ui/styles.ts';
 
 import { ADMIN } from './admin.ts';
+import type { LegalPage } from './legal.ts';
 import admin from './styles/admin.css?raw';
 import form from './styles/form.css?raw';
 import css from './styles/site.css?raw';
@@ -17,14 +18,20 @@ export const ORIGIN = 'https://gawstudio.cz';
  */
 export const LAUNCHED = false;
 
+/**
+ * The day the terms and the privacy policy are in force from, as `2027-01-31`: they say it at their top. Without one they
+ * say that they are drafts, which is so until a lawyer has checked them. The launch needs the day.
+ */
+export const LEGAL_FROM: string | undefined = undefined;
+
 export type Service = 'recording' | 'mix' | 'mastering';
 
 /** A service's second page: recording is booked, the online services are ordered. */
 export type ActionPage = `${Service}_action`;
 
-export type PageName = 'home' | Service | ActionPage | 'contact' | 'offer' | 'admin' | 'error';
+export type PageName = 'home' | Service | ActionPage | 'contact' | 'offer' | LegalPage | 'admin' | 'error';
 
-export type NavId = Exclude<PageName, ActionPage | 'offer' | 'admin' | 'error'>;
+export type NavId = Exclude<PageName, ActionPage | 'offer' | LegalPage | 'admin' | 'error'>;
 
 export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   home: { route: '/', nav: 'home' },
@@ -36,12 +43,17 @@ export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   mastering_action: { route: '/mastering/order', nav: 'mastering' },
   contact: { route: '/contact', nav: 'contact' },
   offer: { route: '/offer' },
+  terms: { route: '/terms' },
+  privacy: { route: '/privacy' },
   admin: { route: ADMIN },
   error: { route: '/' },
 };
 
 /** The main navigation, in the design's order. */
 export const NAV: readonly NavId[] = ['home', 'recording', 'mix', 'mastering', 'contact'];
+
+/** The footer's links. */
+export const FOOT: readonly LegalPage[] = ['terms', 'privacy'];
 
 /** Where the studio is; the country follows in the page's language. */
 export const STUDIO = {

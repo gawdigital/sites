@@ -21,6 +21,8 @@ export const NAMESPACES = [
   { namespace: 'mastering', routes: [page('/mastering(?:/order)?')] },
   { namespace: 'contact', routes: [page('/contact(?:/[a-z]+)?')] },
   { namespace: 'offer', routes: [page('/offer')] },
+  { namespace: 'terms', routes: [page('/terms')] },
+  { namespace: 'privacy', routes: [page('/privacy')] },
   { namespace: 'admin', routes: [ADMIN, DISCOUNTS] },
   { namespace: 'discounts', routes: [DISCOUNTS] },
 ];

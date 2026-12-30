@@ -148,7 +148,8 @@ Both need the repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit rights) an
 ## gawstudio.cz
 
 The recording studio's site, planned in issue #29. So far it is the five pages of the design (home, recording, mix,
-mastering, contact) and each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) in English,
+mastering, contact), each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) and the terms and
+the privacy policy (`/terms`, `/privacy`), in English,
 German and Czech: no client framework, and no script but the small inline ones the other sites have, the
 fields' indicator and the sound sample's player. All are prerendered but the two order
 pages, the offer (`/offer`) and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
@@ -198,6 +199,10 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
   "Previews Base" secrets, not to the studio's mailbox. Turnstile's documented test secret (`previews.vars` in
   `wrangler.jsonc`) belongs to the test site key the pages carry, and lets everybody through; what keeps strangers out is
   Cloudflare Access in front of every preview. To switch it off, remove `previews.vars`.
+- **Terms and privacy policy**: linked in the footer. Their sections and order are in `src/lib/legal.ts`, their texts in
+  `translations/terms` and `translations/privacy`, formal in every language. Until `LEGAL_FROM` in `src/lib/site.ts` names
+  the day they are in force from, both say that they are drafts. They describe orders as they will work, so what the site
+  does and what they say must be compared again when orders open (owner step 9).
 - **Not wired yet**: the booking and order forms are only drawn (their button is disabled), so no discount is used up
   yet; the cart is only drawn.
 - **Not launched**: the Worker has no route (gawstudio.cz still serves the old site) and is not in the deploy
@@ -245,6 +250,10 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
 8. `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_TO` are in both sets of secrets, each with its own recipient. For
    the `send_email` fallback, enable Email Routing on the sender's domain and verify the `MAIL_TO` address as a
    destination.
+9. Before launch, have a lawyer check `/terms` and `/privacy`, then put the day they are in force from into `LEGAL_FROM`.
+   They promise what the orders must bring with them: a function on the site for withdrawing from the contract, there for
+   the whole period and confirmed by e-mail (Civil Code § 1830a, from 1 January 2027), the customer's express request to
+   start within that period, prices and payment in CZK, deletion of the files 30 days after handover.
 
 ## gawgroup.cz
 

@@ -31,12 +31,12 @@ html.fit .blob{--spx:calc(min(100vw,1292px)/1680/var(--fit,1))}
 .lang:empty{display:none}
 .lang:empty+*{margin-left:auto}
 .footer .lang a.cur{color:var(--xt)}
-/* one line, as on the group's site: the copyright, the legal links once there are any (nav.fm), the switches */
+/* one line, as on the group's site: the copyright, the legal links (nav.fm), the switches */
 .footer .fl{display:contents}
 .footer .fm{display:flex;flex-wrap:wrap;gap:8px 28px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .footer .fm a{transition:color .2s}
 @media (hover:hover){.footer .fm a:hover{color:var(--xt)}}
-.footer .fm a:active{color:var(--xt)}
+.footer .fm :is(a:active,[aria-current]){color:var(--xt)}
 /* the cart at the menu's end */
 .icons{display:contents}
 .ico{display:block;width:26px}
@@ -78,6 +78,8 @@ h2 em{color:var(--green)}
 .card>img+.in::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(to top,rgba(13,14,17,.977) 0,rgba(13,14,17,.933) calc(62.5*var(--px)),rgba(13,14,17,.841) calc(125*var(--px)),rgba(13,14,17,.691) calc(187.5*var(--px)),rgba(13,14,17,.5) calc(250*var(--px)),rgba(13,14,17,.309) calc(312.5*var(--px)),rgba(13,14,17,.159) calc(375*var(--px)),rgba(13,14,17,.067) calc(437.5*var(--px)),rgba(13,14,17,.023) calc(500*var(--px)),rgba(13,14,17,0) calc(625*var(--px))),linear-gradient(to right,rgba(13,14,17,.5) 0,rgba(13,14,17,.309) calc(62.5*var(--px)),rgba(13,14,17,.159) calc(125*var(--px)),rgba(13,14,17,.067) calc(187.5*var(--px)),rgba(13,14,17,.023) calc(250*var(--px)),rgba(13,14,17,0) calc(375*var(--px)),rgba(13,14,17,0) calc(100% - 375*var(--px)),rgba(13,14,17,.023) calc(100% - 250*var(--px)),rgba(13,14,17,.067) calc(100% - 187.5*var(--px)),rgba(13,14,17,.159) calc(100% - 125*var(--px)),rgba(13,14,17,.309) calc(100% - 62.5*var(--px)),rgba(13,14,17,.5) 100%);pointer-events:none}
 .in{--gap:20px;--foot:16px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--gap)}
 .in>:is(h2,.tag){margin-bottom:0}
+/* as tall as its content, which starts at the top: a form, a legal section */
+.card.free{min-height:0;justify-content:flex-start}
 .card h2{text-wrap:balance;overflow-wrap:break-word}
 .card p{max-width:100%;color:inherit;text-wrap:pretty}
 /* By day the picture is as bright as it is, and fades into the light card under the text: the fade hangs on the
@@ -90,6 +92,13 @@ h2 em{color:var(--green)}
 /* under small text, and under text in a colour, it begins higher: they need more contrast than a dark heading */
 :root[data-theme="light"] .card>img+.in>:is(p,.quote):first-child::after{top:-130px}
 :root[data-theme="light"] .card>img+.in>h2:has(em):first-child::after{top:-100px}
+/* a legal page (`Legal.svelte`): long texts, so its headings are small ones, and a line under its claim says since when it is in force, or that it is a draft */
+.card h2.sec{font-size:32px;line-height:1.2}
+.card :is(.art,.nw){white-space:nowrap}
+.card .art{opacity:.7}
+.card p{overflow-wrap:break-word}
+a.ln{color:var(--orange)}
+.draft{max-width:none}
 /* an address (`Address.svelte`): a line each, never broken inside */
 .adr>*{display:block;white-space:nowrap}
 /* the map, as bright as it is drawn, fades into its own ground; it stands higher than the card, so that the pin is clear of the text */
@@ -157,6 +166,7 @@ h2 em{color:var(--green)}
   h1{font-size:min(50px,calc((100vw - 32px)/(var(--n)*.585)));line-height:1}
   .tabs{gap:8px;height:36px;margin:0}
   .tabs .tag{height:36px;padding:0 20px;font-size:14px}
+  .card h2.sec{font-size:24px}
   .in{--gap:12px;--foot:10px}
   .steps li::before{width:40px;height:40px;font-size:20px;box-shadow:inset 0 0 0 2px currentColor}
   .audio .player{width:56px;height:56px;box-shadow:inset 0 0 0 3px currentColor}

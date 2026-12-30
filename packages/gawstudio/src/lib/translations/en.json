@@ -39,7 +39,10 @@
     "contact": "Contact",
     "cart": "Cart",
     "copyright": "© 2026 G.A.W.Group, s.r.o.",
-    "theme": "Switch day or night mode"
+    "theme": "Switch day or night mode",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "legal": "Legal"
   },
   "error": {
     "kicker": "Error {{status}}",

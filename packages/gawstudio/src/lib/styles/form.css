@@ -2,7 +2,6 @@
    site's colours, with what only this site's forms have: headings, fields side by side, a switch, a price. */
 .fg{--line:#3a4754;--chip:rgba(13,14,17,.35);--card:#14181d;--text:#fff;--soft:rgba(255,255,255,.78);--dim:rgba(255,255,255,.5);--sh1:rgba(5,8,12,.55)}
 :root[data-theme="light"] .fg{--line:#c5d0dc;--chip:#f1f5f9;--card:var(--panel);--text:#0d0e11;--soft:rgba(13,14,17,.78);--dim:rgba(13,14,17,.62);--sh1:rgba(40,55,75,.25)}
-.card.free{min-height:0;justify-content:flex-start}
 .in>.fg{align-self:stretch}
 /* the contact form's own card (`FormCard`) */
 .card.formc{min-height:0;max-width:none}

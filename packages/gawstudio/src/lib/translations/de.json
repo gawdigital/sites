@@ -39,7 +39,10 @@
     "contact": "Kontakt",
     "cart": "Warenkorb",
     "copyright": "© 2026 G.A.W.Group, s.r.o.",
-    "theme": "Zwischen Tag- und Nachtmodus wechseln"
+    "theme": "Zwischen Tag- und Nachtmodus wechseln",
+    "terms": "AGB",
+    "privacy": "Datenschutz",
+    "legal": "Rechtliches"
   },
   "error": {
     "kicker": "Fehler {{status}}",

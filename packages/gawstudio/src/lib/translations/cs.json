@@ -39,7 +39,10 @@
     "contact": "Kontakt",
     "cart": "Košík",
     "copyright": "© 2026 G.A.W.Group, s.r.o.",
-    "theme": "Přepnout mezi denním a nočním režimem"
+    "theme": "Přepnout mezi denním a nočním režimem",
+    "terms": "Podmínky",
+    "privacy": "Ochrana soukromí",
+    "legal": "Právní informace"
   },
   "error": {
     "kicker": "Chyba {{status}}",
