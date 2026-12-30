@@ -10,7 +10,7 @@
   import Card from './Card.svelte';
   import { LEGAL, type LegalPage, type Section } from './legal.ts';
   import Shell from './Shell.svelte';
-  import { LEGAL_FROM, STUDIO } from './site.ts';
+  import { LEGAL_FROM, REACH, STUDIO } from './site.ts';
   import { get } from './translations/index.ts';
 
   let { name }: { name: LegalPage } = $props();
@@ -25,6 +25,8 @@
     ico: COMPANY.ico,
     dic: COMPANY.dic,
     file: COMPANY.registerFile,
+    mail: `<a class="ln nw" href="mailto:${REACH.mail}">${REACH.mail}</a>`,
+    phone: `<a class="ln nw" href="tel:${REACH.phone.replaceAll(' ', '')}">${REACH.phone}</a>`,
     studio: `${STUDIO.street}, ${STUDIO.city}`,
   });
   const from = $derived(LEGAL_FROM && new Intl.DateTimeFormat(localeOf(page.url.pathname).replace(/^en$/, 'en-GB'), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(LEGAL_FROM)));

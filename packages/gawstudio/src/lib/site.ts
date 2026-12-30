@@ -24,6 +24,12 @@ export const LAUNCHED = false;
  */
 export const LEGAL_FROM: string | undefined = undefined;
 
+/**
+ * The studio's e-mail address and phone number, which the law wants a consumer to have before a distance contract. The
+ * legal pages alone show them; everywhere else the contact form is the way to write to us.
+ */
+export const REACH = { mail: 'info@gawstudio.cz', phone: '+420 605 161 330' };
+
 export type Service = 'recording' | 'mix' | 'mastering';
 
 /** A service's second page: recording is booked, the online services are ordered. */

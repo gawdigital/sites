@@ -75,3 +75,27 @@ test('the legal pages stay formal', async () => {
   const informal = { de: /(?<!\p{L})(?:du|dich|dir|dein\p{L}*)(?!\p{L})/iu, cs: /(?<!\p{L})(?:ty|tě|tebe|tobě|tebou|tvůj|tv(?:á|é|ou|oje|ého|ému|ých|ým|ými)|jsi|sis|můžeš|najdeš)(?!\p{L})/iu };
   for (const page of Object.keys(LEGAL)) for (const [locale, words] of Object.entries(informal)) expect(Object.values(await copyOf(page, locale)).join('\n')).not.toMatch(words);
 });
+
+// Agreed with the owner: moved free of charge until 48 hours before, all money back until 7 days before, half until 48 hours.
+test('the terms say what moving and cancelling a recording slot costs', async () => {
+  for (const locale of ['en', 'de', 'cs']) {
+    const { recording_2: move, recording_3: cancel } = await copyOf('terms', locale);
+    expect([move!.match(/\d+/g), cancel!.match(/\d+/g)]).toEqual([['48'], ['7', '48']]);
+  }
+});
+
+// The one exception from "no e-mail address of ours": the law asks for both in the terms.
+test('the e-mail address and the phone number are in the legal pages alone', async () => {
+  const [, mail, phone] = site.match(/REACH = \{ mail: '([^']+)', phone: '([^']+)' \}/)!;
+  const using: string[] = [];
+  for (const path of new Bun.Glob('**/*.{ts,svelte,json}').scanSync(new URL('.', import.meta.url).pathname)) {
+    if (path.endsWith('.test.ts')) continue;
+    const text = await read(`./${path}`);
+    if (/\bREACH\b/.test(text) || text.includes(mail!) || text.includes(phone!)) using.push(path);
+  }
+  expect(using.sort()).toEqual(['Legal.svelte', 'site.ts']);
+  for (const locale of ['en', 'de', 'cs']) {
+    expect((await copyOf('terms', locale)).provider_3).toMatch(/\{\{mail\}\}.*\{\{phone\}\}/);
+    expect((await copyOf('privacy', locale)).controller_2).toContain('{{mail}}');
+  }
+});
