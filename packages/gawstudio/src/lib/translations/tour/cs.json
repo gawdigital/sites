@@ -36,6 +36,7 @@
   "decide_failed": "Kalendář neodpovídá, takže žádost dál čeká. Zkus to prosím znovu.",
   "decide_unsent": "E-mail zákazníkovi se nepodařilo odeslat.",
   "decide_moved": "Prohlídku mezitím někdo v kalendáři posunul, nový čas je nahoře. Pokud platí, potvrď ho.",
+  "decide_gone": "Prohlídka už v kalendáři není, takže zákazníkovi nic neodešlo. Žádost můžeš odmítnout.",
   "decide_clash": "V tomhle čase už je v kalendáři něco jiného, takže prohlídku nejde potvrdit. Uvolni čas v kalendáři, nebo žádost odmítni.",
   "decide_untold": "Zákazník o tom ještě neví.",
   "decide_tell": "Poslat e-mail",

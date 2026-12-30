@@ -111,14 +111,14 @@ test('is confirmed only at the revision its time was found free at, and alone at
   expect(await tours.request({ ...asked, id: 'tour-3' }, 'hash-3', before + 1, later)).toBe(false);
 });
 
-test('a decision its visitor does not know of can be made again, the same way only', async () => {
+test('a decision its visitor does not know of can be made again, or declined after all', async () => {
   await tours.request(asked, 'hash', await revision(), NOW);
   await tours.decide('tour-1', 'confirmed', NOW);
   const can = async (now: number) => [await tours.decidable('tour-1', 'confirmed', now), await tours.decidable('tour-1', 'declined', now), (await tours.unfinished(now)).length];
   expect(await can(NOW + 1000)).toEqual([false, false, 0]);
-  expect(await can(NOW + 5 * 60_000)).toEqual([true, false, 1]);
+  expect(await can(NOW + 5 * 60_000)).toEqual([true, true, 1]);
   await tours.untold('tour-1');
-  expect(await can(NOW + 1000)).toEqual([true, false, 1]);
+  expect(await can(NOW + 1000)).toEqual([true, true, 1]);
   await tours.tell('tour-1', NOW);
   expect(await can(NOW + DAY)).toEqual([false, false, 0]);
   await tours.undecide('tour-1');
@@ -130,6 +130,8 @@ test('the visitor is written to once, after a confirmed tour, and within two day
   const ids = async (now: number) => (await tours.toFollowUp(now)).map(({ id }) => id);
   expect(await ids(asked.end)).toEqual([]);
   await tours.decide('tour-1', 'confirmed', NOW);
+  expect(await ids(asked.end)).toEqual([]);
+  await tours.tell('tour-1', NOW);
   expect(await ids(asked.end - 1)).toEqual([]);
   expect(await ids(asked.end)).toEqual(['tour-1']);
   expect(await ids(asked.end + 2 * DAY)).toEqual([]);

@@ -298,6 +298,8 @@ describe('the booking of a recording', () => {
     body.set('code', 'STUDIO-10');
     const url = new URL('https://studio.example/recording/book');
     await expect(recording.actions.code!({ request: new Request(url, { method: 'POST', body }), cookies, url } as never)).rejects.toMatchObject({ status: 303, location: '/recording/book#discounts' });
+    const rental = new URL('https://studio.example/recording/book?/code&rental');
+    await expect(recording.actions.code!({ request: new Request(rental, { method: 'POST', body }), cookies, url: rental } as never)).rejects.toMatchObject({ location: '/recording/book?rental#discounts' });
     expect((await book()).prices.rows.block![0]!.discounts.map((discount) => discount.id)).toEqual([id]);
   });
 });

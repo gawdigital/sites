@@ -284,6 +284,99 @@ describe('a tour', () => {
     expect((await tourOf(db, token()))!.told).toBe(true);
   });
 
+  /** The database refuses what matches, so many times. */
+  const refusing = (what: RegExp, times: number) => {
+    const real = db.prepare.bind(db);
+    let left = times;
+    return spyOn(db, 'prepare').mockImplementation((sql: string) => {
+      if (what.test(sql) && left-- > 0) throw new Error('D1 is busy');
+      return real(sql);
+    });
+  };
+
+  test('confirmed once stays confirmed when the calendar fails the second time, and its visitor still hears of it', async () => {
+    await ask();
+    delivers = false;
+    expect(await decideTour((await tourOf(db, token()))!, 'confirmed', await context())).toBe('unsent');
+    delivers = true;
+    failing = (method) => method === 'PUT';
+    expect(await decideTour((await tourOf(db, token()))!, 'confirmed', await context())).toBe('failed');
+    expect(rows()).toEqual(['confirmed']);
+    failing = undefined;
+    await afterTours(await context(NOW + LATER));
+    expect([mails.length, (await tourOf(db, token()))!.told]).toEqual([2, true]);
+  });
+
+  test('nobody was told of is not followed by a mail about how it was', async () => {
+    delivers = true;
+    const tour = await ask();
+    delivers = false;
+    await decideTour(tour, 'confirmed', await context());
+    delivers = true;
+    mails.length = 0;
+    await afterTours(await context(TEN.end));
+    expect(mails).toEqual([]);
+  });
+
+  test('moved to a later time is still to be decided after the first one has passed', async () => {
+    const tour = await ask();
+    moveTo('20270107T140000Z', '20270107T143000Z');
+    const later = TEN.end + LATER;
+    expect(await decideTour(tour, 'confirmed', await context(later))).toBe('moved');
+    expect(await decideTour((await tourOf(db, token()))!, 'confirmed', await context(later))).toBe('done');
+    expect(mails[1]!.text).toContain('čtvrtek 7. ledna 2027, 15:00–15:30');
+  });
+
+  test('moved to a time that has passed is settled, not written back to the first one', async () => {
+    const tour = await ask();
+    moveTo('20270105T090000Z', '20270105T093000Z');
+    expect(await decideTour(tour, 'confirmed', await context(Date.parse('2027-01-05T12:00Z')))).toBe('settled');
+    expect([mails.length, rows()]).toEqual([1, ['pending']]);
+    expect(event()).toContain('20270105T090000Z');
+  });
+
+  test('called off in the calendar before its visitor heard of it is not written again, and can be declined', async () => {
+    await ask();
+    delivers = false;
+    await decideTour((await tourOf(db, token()))!, 'confirmed', await context());
+    delivers = true;
+    account.written.clear();
+    const confirmed = (await tourOf(db, token()))!;
+    expect(await decideTour(confirmed, 'confirmed', await context())).toBe('gone');
+    expect([mails.length, account.written.size]).toEqual([1, 0]);
+    expect(await decideTour(confirmed, 'declined', await context())).toBe('done');
+    expect([mails.length, rows()]).toEqual([2, ['declined']]);
+    expect(await decideTour((await tourOf(db, token()))!, 'confirmed', await context())).toBe('settled');
+  });
+
+  test('a database that fails for a moment changes nothing about what was sent', async () => {
+    let prepare = refusing(/SET announced_at/, 2);
+    const tour = await ask();
+    prepare.mockRestore();
+    prepare = refusing(/SET told_at/, 2);
+    expect(await decideTour(tour, 'confirmed', await context())).toBe('done');
+    prepare.mockRestore();
+    expect((await tourOf(db, token()))!.told).toBe(true);
+    await requestTour({ ...WISH, ...tourAt(DAY, '12:00')! }, await context());
+    prepare = refusing(/SET told_at/, 99);
+    mails.shift();
+    mails.shift();
+    expect(await decideTour((await tourOf(db, token()))!, 'confirmed', await context())).toBe('done');
+    prepare.mockRestore();
+  });
+
+  test('two at once cannot both be the last one an address may have', async () => {
+    expect(await requestTour(WISH, await context())).toBe('sent');
+    const both = await Promise.all(['12:00', '13:00'].map(async (time) => requestTour({ ...WISH, ...tourAt(DAY, time)! }, await context())));
+    expect(both.sort()).toEqual(['many', 'sent']);
+  });
+
+  test('is not called taken when only the state kept changing', async () => {
+    const prepare = spyOn(db, 'batch').mockImplementation(async () => [{ meta: { changes: 0 } }, { meta: { changes: 0 } }] as never);
+    expect(await requestTour(WISH, await context())).toBe('failed');
+    prepare.mockRestore();
+  });
+
   test('cannot be asked for without end: two to come for an address, twenty that wait', async () => {
     const at = (i: number) => tourAt(`2027-01-${String(6 + Math.floor(i / 18)).padStart(2, '0')}`, `${String(9 + Math.floor((i % 18) / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)!;
     expect(await requestTour({ ...WISH, ...at(0) }, await context())).toBe('sent');
@@ -327,6 +420,23 @@ describe('a tour', () => {
     send.mockRestore();
   });
 
+  test('the form whose verification the same form has just spent ends as that one does', async () => {
+    // The first one is not in the database yet when the second one looks; by the time Turnstile refuses, it is.
+    const real = network.getMockImplementation()!;
+    let first: Promise<unknown> | undefined;
+    network.mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!first && String(input).startsWith('https://challenges.cloudflare.com/')) {
+        first = post();
+        await first;
+        return Response.json({ success: false });
+      }
+      return real(input, init);
+    }) as typeof fetch);
+    expect(await post()).toMatchObject({ status: 303, location: '/cs/recording/tour?sent#contact' });
+    expect(await first).toMatchObject({ status: 303 });
+    expect(rows()).toEqual(['pending']);
+  });
+
   test('the form refuses what is not filled in, not verified or sent too often', async () => {
     for (const bad of [{ date: '' }, { time: '10:10' }, { name: ' ' }, { name: 'x'.repeat(101) }, { email: 'jana' }, { email: 'a@example.com\nBcc: b@example.com' }, { message: 'x'.repeat(2001) }] as Record<string, string>[]) {
       expect(await post(bad)).toMatchObject({ status: 400, data: { code: 'invalid' } });
@@ -366,6 +476,12 @@ describe('a tour', () => {
     expect(await press('confirmed')).toMatchObject({ status: 303, location: url.pathname });
     expect(await press('declined')).toMatchObject({ status: 303, location: `${url.pathname}?settled` });
     expect(rows()).toEqual(['confirmed']);
+    // Moved in the calendar, and looked at after its first time: a request that waits shows the new one.
+    db.sqlite.run("UPDATE tours SET status = 'pending', told_at = NULL");
+    moveTo('20270107T140000Z', '20270107T143000Z');
+    setSystemTime(TEN.end);
+    expect(await decisionPage({ params, url, setHeaders })).toMatchObject({ when: 'čtvrtek 7. ledna 2027, 15:00–15:30', over: false });
+    setSystemTime(NOW);
     for (const bad of ['x', params.token.replace(/./g, 'A')]) {
       expect(await decisionPage({ params: { token: bad }, url, setHeaders }).catch((thrown) => thrown)).toMatchObject({ status: 404 });
       expect(await press('declined', { token: bad })).toMatchObject({ status: 404 });

@@ -13,7 +13,7 @@
   const { t } = get();
   const pending = $derived(data.tour.status === 'pending');
   const state = $derived(pending && data.over ? 'past' : data.tour.status);
-  /** Decided, but the visitor's mail did not go out: the same button once more. */
+  /** Decided, but the visitor's mail did not go out: the same button once more, and a confirmation can still be taken back. */
   const untold = $derived(!pending && !data.tour.told && !data.over);
 </script>
 
@@ -38,7 +38,10 @@
             </div>
           {:else if untold}
             <p>{t('tour.decide_untold')}</p>
-            <div class="fdecide"><button class="btn" formaction="?/{state === 'confirmed' ? 'confirm' : 'decline'}">{t('tour.decide_tell')}</button></div>
+            <div class="fdecide">
+              <button class="btn" formaction="?/{state === 'confirmed' ? 'confirm' : 'decline'}">{t('tour.decide_tell')}</button>
+              {#if state === 'confirmed'}<button class="btn no" formaction="?/decline">{t('tour.decide_decline')}</button>{/if}
+            </div>
           {/if}
         </form>
       </div>

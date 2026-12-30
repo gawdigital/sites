@@ -80,5 +80,6 @@ export async function codeAction({ request, cookies, url }: Pick<RequestEvent, '
   });
   if (id === undefined) return no(400, 'unknown');
   take(cookies, { code: id });
-  redirect(303, `${url.pathname}#discounts`);
+  // The producers' link stays what it was: the page starts without our technician.
+  redirect(303, `${url.pathname}${url.searchParams.has('rental') ? '?rental' : ''}#discounts`);
 }

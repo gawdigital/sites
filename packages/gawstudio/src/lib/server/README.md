@@ -298,7 +298,7 @@ credentials never go into the repository.
    lowest price of 30 days would be wrong. Likewise save no fixed discount until the version that came with 0005 is
    live everywhere: the one before it cannot read an amount in euros alone, and where there are both it changes only
    the crowns. Migrations are append-only: add
-   `0007_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
+   the next number, `0008_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`
    jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's

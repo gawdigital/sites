@@ -13,7 +13,7 @@ import type { Tour } from './db/index.ts';
 import { database, mailSecrets, toTheEnd } from './platform.ts';
 import { everythingTaken } from './taken.ts';
 import { whenText } from './tour-mails.ts';
-import { decideTour, isOver, requestTour, tourAt, tourContext, tourDays, tourOf } from './tours.ts';
+import { asInCalendar, decideTour, isOver, requestTour, tourAt, tourContext, tourDays, tourOf } from './tours.ts';
 import type { TourWish } from './tours.ts';
 
 const MAX_NAME = 100;
@@ -84,8 +84,12 @@ export async function askForTour({ request, url }: Pick<RequestEvent, 'request' 
     // The same form sent twice: its verification holds only once, and the first one has taken the time already. Its end is this one's.
     outcome = await sameRequest(new TourRepository(db), wish, now);
     if (!outcome) {
-      if (!(await verified(secrets.TURNSTILE_SECRET_KEY, field(data, 'cf-turnstile-response'), ip))) return refuse('verification');
-      outcome = await toTheEnd(requestTour(wish, await tourContext(db, url.origin, secrets, env, now)));
+      if (await verified(secrets.TURNSTILE_SECRET_KEY, field(data, 'cf-turnstile-response'), ip)) outcome = await toTheEnd(requestTour(wish, await tourContext(db, url.origin, secrets, env, now)));
+      else {
+        // It may have been spent by the same form, which had not taken the time yet when this one looked.
+        outcome = await sameRequest(new TourRepository(db), wish, now);
+        if (!outcome) return refuse('verification');
+      }
     }
   } catch (cause) {
     console.error('recording/tour: the request failed', cause);
@@ -98,7 +102,7 @@ export async function askForTour({ request, url }: Pick<RequestEvent, 'request' 
 type DecisionEvent = Pick<RequestEvent, 'url'> & { params: { token: string } };
 
 /** What to say above the request: how the last press of a button ended. */
-const NOTES = ['unsent', 'failed', 'moved', 'clash', 'settled'] as const;
+const NOTES = ['unsent', 'failed', 'moved', 'gone', 'clash', 'settled'] as const;
 export type DecisionNote = (typeof NOTES)[number];
 
 export interface DecisionPageData {
@@ -111,10 +115,20 @@ export interface DecisionPageData {
 export async function decisionPage({ params, url, setHeaders }: DecisionEvent & Pick<RequestEvent, 'setHeaders'>): Promise<DecisionPageData> {
   // The address is the key to the page. `same-origin`, not `no-referrer`: without its origin the form would be refused.
   setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex', 'content-security-policy': "frame-ancestors 'none'", 'referrer-policy': 'same-origin' });
-  const tour = await tourOf(await database(), params.token);
+  const db = await database();
+  let tour = await tourOf(db, params.token);
   if (!tour) error(404, 'No such request');
+  const now = Date.now();
+  if (tour.status === 'pending' && isOver(tour, now)) {
+    try {
+      tour = await asInCalendar(tour, await tourContext(db, url.origin, await mailSecrets(), await bindings(), now));
+    } catch (cause) {
+      // It is shown with the time it was asked for.
+      console.error('recording/tour: the calendar could not be read', cause);
+    }
+  }
   const { name, email, message, status, told } = tour;
-  return { when: whenText(tour, localeOf(url.pathname) as Tour['locale']), tour: { name, email, message, status, told }, over: isOver(tour, Date.now()), note: NOTES.find((note) => url.searchParams.has(note)) };
+  return { when: whenText(tour, localeOf(url.pathname) as Tour['locale']), tour: { name, email, message, status, told }, over: isOver(tour, now), note: NOTES.find((note) => url.searchParams.has(note)) };
 }
 
 /** The link in the mail only shows the request, so that nothing that opens links by itself decides; a button does. */

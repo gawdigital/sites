@@ -43,7 +43,8 @@
   const times = $derived(ordered ? [] : timesSold(order.lists).map((value) => ({ value, label: t(`form.${value}`) })));
   /** With our technician or without: what is sold, and which of them the page starts with (`?rental` is the producers' link). */
   const ways = $derived(ordered ? [] : waysSold(order.lists));
-  const way = $derived(ways.length > 1 && !page.url.searchParams.has('rental') ? '' : (ways.at(-1) ?? ''));
+  const rental = $derived(!ordered && page.url.searchParams.has('rental'));
+  const way = $derived(ways.length > 1 && !rental ? '' : (ways.at(-1) ?? ''));
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
   /** The first and the last day to book; none when everything is taken. */
   const open = $derived(days?.from && days.to ? { from: days.from, to: days.to, taken: days.taken } : undefined);
@@ -115,7 +116,7 @@
   </div>
 {/snippet}
 
-<Shell name={`${name}_action`} title={t(`${name}.action_title`)} description={t(`${name}.action_description`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
+<Shell name={`${name}_action`} title={t(`${name}.action_title`)} description={t(`${name}.action_description`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }} query={rental ? '?rental' : ''}>
   {#snippet left()}
     {#if ordered && image}
       <Card {image} eager order={3}>
@@ -154,9 +155,9 @@
                 {#each ways as value (value)}<label><input type="radio" name="rental" {value} checked={value === way} /><span>{t(value ? 'form.without_engineer' : 'form.with_engineer')}</span></label>{/each}
               </fieldset>
               <p class="help">{t('form.way_text')}</p>
-              {@const [engineer, rental] = [list?.rows[anyone]?.[0], list?.rows[`rental-${anyone}`]?.[0]]}
+              {@const [engineer, without] = [list?.rows[anyone]?.[0], list?.rows[`rental-${anyone}`]?.[0]]}
               <!-- The price below follows the choice only with a script. -->
-              {#if engineer && rental}<noscript><p class="help">{t('form.way_prices', { with: money(engineer.total), without: money(rental.total) })}</p></noscript>{/if}
+              {#if engineer && without}<noscript><p class="help">{t('form.way_prices', { with: money(engineer.total), without: money(without.total) })}</p></noscript>{/if}
             {:else if way}
               <input type="hidden" name="rental" value={way} />
               <p class="help">{t('form.way_text')}</p>
@@ -198,7 +199,7 @@
         </form>
       </div>
     </Card>
-    {#if first}<DiscountCard {discounts} taken={order.taken.map(({ id }) => id)} {locale} {refused} order={1} />{/if}
+    {#if first}<DiscountCard {discounts} taken={order.taken.map(({ id }) => id)} {locale} {refused} {rental} order={1} />{/if}
   {/snippet}
 </Shell>
 {@html script(FIELDS, { FILLED: t('form.filled'), INVALID: t('form.not_valid'), EMPTY: empty })}

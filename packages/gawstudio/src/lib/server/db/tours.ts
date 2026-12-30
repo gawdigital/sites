@@ -49,7 +49,7 @@ const COLUMNS = 'id, status, start_at, end_at, name, email, message, locale, tol
 /** Whether a row was asked for or decided since `?`, so that its event may not be in the calendar yet. */
 const RECENT = 'MAX(created_at, COALESCE(decided_at, 0)) >';
 /** See `decidable`: `?2` is the decision, `?3` since when one may still be under way. */
-const DECIDABLE = `(status = 'pending' OR (status = ?2 AND told_at IS NULL AND decided_at <= ?3))`;
+const DECIDABLE = `(status = 'pending' OR (told_at IS NULL AND decided_at <= ?3 AND (status = ?2 OR ?2 = 'declined')))`;
 const UNCHANGED = '(SELECT revision FROM booking_revision WHERE id = 1) = ?1';
 
 const tour = (row: Row): Tour => ({
@@ -128,7 +128,7 @@ export class TourRepository {
     return row ? tour(row) : undefined;
   }
 
-  /** Whether a request can be decided so: it waits, or it was decided so and that was not carried through. */
+  /** Whether a request can be decided so: it waits, or it was decided so and that was not carried through. While the visitor does not know of a confirmation, it can still be declined. */
   async decidable(id: string, status: Decision, now: number): Promise<boolean> {
     return (await this.#db.prepare(`SELECT 1 AS found FROM tours WHERE id = ?1 AND ${DECIDABLE}`).bind(id, status, now - WRITING).first()) !== null;
   }
@@ -164,7 +164,7 @@ export class TourRepository {
     await this.#db.prepare('UPDATE tours SET told_at = ? WHERE id = ?').bind(now, id).run();
   }
 
-  /** The visitor's mail did not go out: the same decision can be made again at once. */
+  /** The decision was not carried through to the visitor: it stands, and can be made again at once. */
   async untold(id: string): Promise<void> {
     await this.#db.prepare('UPDATE tours SET decided_at = 0 WHERE id = ? AND told_at IS NULL').bind(id).run();
   }
@@ -187,10 +187,10 @@ export class TourRepository {
     await this.#db.prepare('DELETE FROM tours WHERE id = ?').bind(id).run();
   }
 
-  /** The confirmed tours that are over and whose visitors have not been written to since, a few at a time. */
+  /** The tours that are over, whose visitors knew they were confirmed and have not been written to since, a few at a time. */
   async toFollowUp(now: number, limit = 10): Promise<Tour[]> {
     const result = await this.#db
-      .prepare(`SELECT ${COLUMNS} FROM tours WHERE status = 'confirmed' AND followed_up_at IS NULL AND end_at <= ? AND end_at > ? ORDER BY end_at LIMIT ?`)
+      .prepare(`SELECT ${COLUMNS} FROM tours WHERE status = 'confirmed' AND told_at IS NOT NULL AND followed_up_at IS NULL AND end_at <= ? AND end_at > ? ORDER BY end_at LIMIT ?`)
       .bind(now, now - FOLLOW_UP_WITHIN, limit)
       .all<Row>();
     return rowsOf<Row>(result).map(tour);

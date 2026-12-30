@@ -33,7 +33,7 @@ const ROUNDS = 3;
 /** How many tours to come one address can have, and how many can wait for the studio: a form must not fill the calendar. */
 const OWN = 2;
 const WAITING = 20;
-/** How far behind the hourly run looks for a tour in the calendar, further than it writes to its visitors. */
+/** How far behind a tour is looked for in the calendar: further than the hourly run writes to its visitors. */
 const BEHIND = 3 * 86_400_000;
 
 /** The half hour that starts at a time of the form on a day; `undefined` for anything that is not one. */
@@ -94,16 +94,27 @@ const eventOf = ({ id, start, end, status }: Tour) => ({
   start,
   end,
   summary: 'Prohlídka studia',
-  description: status === 'pending' ? 'Čeká na potvrzení, odkaz je v e-mailu.' : 'Potvrzeno, kontakt je v e-mailu.',
+  description: status === 'pending' ? 'Čeká na potvrzení, odkaz je v e-mailu. Poznámky sem nepiš, potvrzení je přepíše.' : 'Potvrzeno, kontakt je v e-mailu.',
   tentative: status === 'pending',
 });
 
-/** Does it, and only logs when it fails: for taking back what was done before something else failed. */
+/** Does it, and only logs when it fails: for taking back or noting what was done, when nothing better is left to do. */
 async function quietly(work: Promise<unknown>): Promise<void> {
   try {
     await work;
   } catch (cause) {
-    console.error('tour: could not be taken back', cause);
+    console.error('tour: could not be taken back or noted', cause);
+  }
+}
+
+/** Notes something that has happened outside already, so a database that fails for a moment is asked again. */
+async function surely(note: () => Promise<void>): Promise<void> {
+  for (let left = 2; ; left--) {
+    try {
+      return await note();
+    } catch (cause) {
+      if (left === 0) throw cause;
+    }
   }
 }
 
@@ -111,7 +122,7 @@ export type TourWish = Omit<Tour, 'id' | 'status' | 'told'>;
 
 /** Frees the times of requests the studio was never told of. */
 async function tidy(tours: TourRepository, { calendar, now }: TourContext): Promise<void> {
-  for (const id of await tours.unannounced(now)) await quietly(calendar.remove(id).then(() => tours.remove(id)));
+  await Promise.all((await tours.unannounced(now)).map((id) => quietly(calendar.remove(id).then(() => tours.remove(id)))));
 }
 
 /** Takes a half hour for a visitor and tells the studio. */
@@ -122,13 +133,14 @@ export async function requestTour(wish: TourWish, context: TourContext): Promise
   const token = randomToken();
   try {
     await tidy(tours, context);
-    const { own, waiting } = await tours.open(wish.email, now);
-    if (own >= OWN || waiting >= WAITING) return 'many';
     for (let round = 1; ; round++) {
       const { busy, revision } = await everythingTaken(db, DEFAULT_SETTINGS, now, { fresh: true });
+      // Counted at that revision too, so that two requests at once cannot both be the last one allowed.
+      const { own, waiting } = await tours.open(wish.email, now);
+      if (own >= OWN || waiting >= WAITING) return 'many';
       if (takenBy(tour, busy, rangeAt(now))) return 'taken';
       if (await tours.request(tour, await hashToken(token), revision, now)) break;
-      if (round === ROUNDS) return 'taken';
+      if (round === ROUNDS) return 'failed';
     }
   } catch (cause) {
     console.error('tour: what is free could not be read', cause);
@@ -137,7 +149,7 @@ export async function requestTour(wish: TourWish, context: TourContext): Promise
   try {
     await calendar.write(eventOf(tour));
     if (await send(requestMail(tour, `${origin}${pathOf('/recording/tour', 'cs')}/${token}`))) {
-      await tours.announce(tour.id, now);
+      await surely(() => tours.announce(tour.id, now));
       return 'sent';
     }
   } catch (cause) {
@@ -161,36 +173,50 @@ export const tourOf = async (db: D1Like, token: string): Promise<Tour | undefine
 /** Whether there is still something to decide. */
 export const isOver = (tour: Tour, now: number): boolean => tour.start <= now;
 
+/** A request whose time has come, with the time the calendar gives it now: somebody may have moved it to a later one. */
+export async function asInCalendar(tour: Tour, { db, calendar, now }: Pick<TourContext, 'db' | 'calendar' | 'now'>): Promise<Tour> {
+  if (!isOver(tour, now)) return tour;
+  const event = (await calendar.read(now - BEHIND, rangeAt(now).end)).find(({ booking }) => booking === tour.id);
+  if (!event || event.start <= now) return tour;
+  await new TourRepository(db).move(tour.id, event);
+  return { ...tour, start: event.start, end: event.end };
+}
+
 /**
  * Makes the decision ours to carry out. A confirmation needs the time to be the request's still: somebody may have
  * deleted its event, and somebody else taken the time. One moved in the calendar takes its new time over, and is only
- * confirmed when the studio has seen that.
+ * confirmed when the studio has seen that. A confirmation that only its visitor's mail is missing from is not written
+ * again when its event is gone (`gone`): somebody called the tour off.
  */
-async function claim(tour: Tour, status: Decision, { db, now }: TourContext): Promise<'claimed' | 'settled' | 'moved' | 'clash'> {
+async function claim(tour: Tour, status: Decision, { db, now }: TourContext): Promise<'claimed' | 'settled' | 'moved' | 'gone' | 'clash'> {
   const tours = new TourRepository(db);
   if (status === 'declined') return (await tours.decide(tour.id, status, now)) ? 'claimed' : 'settled';
   for (let round = 0; round < ROUNDS; round++) {
     if (!(await tours.decidable(tour.id, status, now))) return 'settled';
-    const { busy, revision } = await everythingTaken(db, DEFAULT_SETTINGS, now, { fresh: true });
+    const { busy, revision } = await everythingTaken(db, DEFAULT_SETTINGS, now, { fresh: true, since: now - BEHIND });
     const own = busy.find(({ booking }) => booking === tour.id);
     if (own && (own.start !== tour.start || own.end !== tour.end)) {
       await tours.move(tour.id, own);
-      return 'moved';
+      return own.start <= now ? 'settled' : 'moved';
     }
+    if (!own && tour.status === 'confirmed') return 'gone';
     if (busy.some((entry) => entry !== own && entry.start < tour.end && entry.end > tour.start)) return 'clash';
     if (await tours.decide(tour.id, status, now, revision)) return 'claimed';
   }
   return 'clash';
 }
 
-export type DecisionOutcome = 'done' | 'unsent' | 'settled' | 'moved' | 'clash' | 'failed';
+export type DecisionOutcome = 'done' | 'unsent' | 'settled' | 'moved' | 'gone' | 'clash' | 'failed';
 
 /** Confirms or declines a request, once: `settled` when that has been done already, or its time has come. */
-export async function decideTour(tour: Tour, status: Decision, context: TourContext): Promise<DecisionOutcome> {
+export async function decideTour(asked: Tour, status: Decision, context: TourContext): Promise<DecisionOutcome> {
   const { db, calendar, origin, studio, send, now } = context;
-  if (isOver(tour, now)) return 'settled';
   const tours = new TourRepository(db);
+  let tour = asked;
   try {
+    tour = await asInCalendar(asked, context);
+    if (isOver(tour, now)) return 'settled';
+    if (tour !== asked && status === 'confirmed') return 'moved';
     const claimed = await claim(tour, status, context);
     if (claimed !== 'claimed') return claimed;
   } catch (cause) {
@@ -201,14 +227,16 @@ export async function decideTour(tour: Tour, status: Decision, context: TourCont
     await (status === 'confirmed' ? calendar.write(eventOf({ ...tour, status })) : calendar.remove(tour.id));
   } catch (cause) {
     console.error('tour: the calendar could not be written to', cause);
-    await quietly(tours.undecide(tour.id));
+    // One that was decided before this stays decided: only its visitor still has to hear of it.
+    await quietly(tour.status === 'pending' ? tours.undecide(tour.id) : tours.untold(tour.id));
     return 'failed';
   }
   if (await send(visitorMail(tour, status, origin, studio))) {
-    await tours.tell(tour.id, now);
+    // The visitor knows, whether that can be noted or not.
+    await quietly(surely(() => tours.tell(tour.id, now)));
     return 'done';
   }
-  await tours.untold(tour.id);
+  await quietly(tours.untold(tour.id));
   return 'unsent';
 }
 

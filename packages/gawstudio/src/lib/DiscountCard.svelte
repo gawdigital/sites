@@ -10,7 +10,7 @@
   import type { Discount } from './server/orders/discounts.ts';
   import { get } from './translations/index.ts';
 
-  let { discounts, taken, locale, refused, order }: { discounts: readonly Discount[]; /** The ids of those the visitor has taken. */ taken: readonly string[]; locale: string; /** Why the last code was not taken. */ refused?: CodeFailure['code']; order: number } = $props();
+  let { discounts, taken, locale, refused, rental = false, order }: { discounts: readonly Discount[]; /** The ids of those the visitor has taken. */ taken: readonly string[]; locale: string; /** Why the last code was not taken. */ refused?: CodeFailure['code']; /** The page starts without our technician, and is to do so again. */ rental?: boolean; order: number } = $props();
 
   const { t } = get();
 </script>
@@ -33,7 +33,7 @@
         <p>{t('discount.none')}</p>
       {/if}
     </div>
-    <form class="cform fcode" method="POST" action="?/code#discounts">
+    <form class="cform fcode" method="POST" action="?/code{rental ? '&rental' : ''}#discounts">
       <h2>{t('discount.code_title')}</h2>
       <div>
         <Field label={t('discount.code')} name="code" autocomplete="off" required={false} maxlength={60} status="" error={refused && 'err-code'} />

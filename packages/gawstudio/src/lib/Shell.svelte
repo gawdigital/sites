@@ -30,6 +30,7 @@
     nav,
     note,
     noindex = false,
+    query = '',
     left,
     right,
   }: {
@@ -47,6 +48,8 @@
     note?: Snippet;
     /** A form's result page: never for a search engine. */
     noindex?: boolean;
+    /** What the address has to keep in another language, with its `?`. */
+    query?: string;
     left: Snippet;
     right: Snippet;
   } = $props();
@@ -64,7 +67,7 @@
       : (['en', 'de', 'cs'] as const).map((code) => ({
           code,
           label: code.toUpperCase(),
-          href: pathOf(route, code),
+          href: pathOf(route, code) + query,
           current: code === locale,
         })),
   );
