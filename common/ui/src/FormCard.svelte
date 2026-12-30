@@ -12,6 +12,7 @@
     thanks,
     reply,
     class: className,
+    picture,
     children,
   }: {
     action?: string;
@@ -21,6 +22,8 @@
     reply: string;
     /** A site's own class for the card. */
     class?: string;
+    /** A picture behind the thanks. */
+    picture?: Snippet;
     /** The form's hidden inputs, fields and `FormEnd`. */
     children: Snippet;
   } = $props();
@@ -28,4 +31,4 @@
 
 <section class="contact"><article class={['card formc fg', className, sent && 'is-sent']} id="contact"><div class="scene"></div>
   <form class="cform" method="post" {action}>{@render children()}</form>
-  <div class="sent" role="status">{@html CHECK}<h2>{thanks}</h2><p>{reply}</p></div></article></section>
+  <div class="sent" role="status">{@render picture?.()}{@html CHECK}<h2>{thanks}</h2><p>{reply}</p></div></article></section>
