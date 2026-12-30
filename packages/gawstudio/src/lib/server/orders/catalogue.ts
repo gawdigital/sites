@@ -67,14 +67,19 @@ export interface RecordingPrices {
   day: { hours: number; prices: Prices };
   /** Price of one hour of a free window. */
   hour: Prices;
+  /** The studio for the same block and day without our technician: the prices alone, the hours are those above. */
+  rental?: { block: Prices; day: Prices };
   /** A free window is a positive multiple of this many minutes. */
   windowStepMinutes: number;
   /** The currencies in which a price was set with VAT; the others follow `pricesIncludeVat`. */
   withVat?: Partial<Record<RecordingKind, readonly Currency[]>>;
 }
 
-/** What recording is sold by, each with a price of its own. */
-export const RECORDING_KINDS = ['block', 'day', 'hour'] as const;
+/**
+ * What the studio's time is sold by, each with a price of its own: a recording with our technician, and the studio
+ * rented without one (`rental-`). Both take the one room.
+ */
+export const RECORDING_KINDS = ['block', 'day', 'hour', 'rental-block', 'rental-day'] as const;
 export type RecordingKind = (typeof RECORDING_KINDS)[number];
 
 /** The recording prices as they are set; a kind without one in a currency is not sold in it. */
@@ -132,6 +137,7 @@ export function catalogueOf(rules: StudioRules, technicians: readonly PricedTech
             block: { ...recording.block, prices: sold.block ?? {} },
             day: { ...recording.day, prices: sold.day ?? {} },
             hour: sold.hour ?? {},
+            rental: { block: sold['rental-block'] ?? {}, day: sold['rental-day'] ?? {} },
             windowStepMinutes: recording.windowStepMinutes,
             ...(soldWithVat ? { withVat: soldWithVat } : {}),
           },

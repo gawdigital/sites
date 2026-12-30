@@ -206,6 +206,8 @@ discount (`discount_customers`) is not touched: it is taken off in the admin.
 - `deps.booking()` (settings, calendar busy time, technicians) has no implementation: only `/recording/book` reads the
   calendar, to show what is free, and may be a minute behind; a hold needs a fresh reading. The form offers the two blocks and
   the whole day, not the other free windows of a day broken by a rehearsal, and does not ask who is free to record.
+  The checkout knows no rental without a technician yet either (`quote` prices one: `rental-block`, `rental-day`): it
+  needs nobody free and nobody's confirmation.
   `order-paid` does not write the session to a calendar either. Whatever
   does must treat a reading with `problems` as incomplete, not as free.
 - The studio's shared calendar must stay on iCloud (CalDAV). Every entry in it blocks the studio, also one marked

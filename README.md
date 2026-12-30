@@ -167,7 +167,8 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
   or with VAT (a switch in the form) and the form shows the other one; the typed one is kept, so a round price with
   VAT stays round. Every price is
   set twice, in crowns and in euros, and nothing converts one to the other; the recording prices are at
-  `/admin/recording`, and `/recording/book` shows those of a block and of a whole day (an hour's price is only kept). What the services are, the VAT rate and add-ons are still code
+  `/admin/recording`, and `/recording/book` shows those of a block and of a whole day (an hour's price is only kept), and of the
+  same two without our technician, the rental for producers; one without a price is not offered. What the services are, the VAT rate and add-ons are still code
   (`src/lib/server/README.md`).
 - **Free times** at `/recording/book` are what the studio's iCloud calendar, the confirmed sessions and the slots being
   paid for leave of a day's two blocks and of the whole day, from a day ahead to 90 days. Every entry in the calendar

@@ -12,8 +12,11 @@ export type OrderedService = 'mix' | 'mastering';
 /** The services with a page that names a price: those, and the recording, which is booked. */
 export type PagedService = OrderedService | 'recording';
 
-/** What the recording's page sells: a block of hours or a whole day. A free window by the hour is not on it. */
-export const BOOKED_KINDS = ['block', 'day'] as const satisfies readonly RecordingKind[];
+/** What the recording's page sells: a block of hours or a whole day, with our technician or without. A free window by the hour is not on it. */
+export const BOOKED_KINDS = ['block', 'day', 'rental-block', 'rental-day'] as const satisfies readonly RecordingKind[];
+
+/** What the kinds sold without our technician start with. */
+export const RENTAL = 'rental-';
 
 export interface EngineerOffer {
   /** The technician's id, which the form sends: a name can change, and two can share one. */

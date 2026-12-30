@@ -66,5 +66,7 @@
   "recording_conflict": "Es wurde nichts gespeichert: Jemand anderes hat die Preise geändert, seit Sie das Formular geöffnet haben. Die Liste zeigt, was jetzt gespeichert ist, das Formular Ihre Eingaben. Speichern Sie noch einmal, um die gespeicherten Werte durch Ihre zu ersetzen.",
   "kind_block": "Block, {{hours}} Stunden",
   "kind_day": "Ganzer Tag, {{hours}} Stunden",
-  "kind_hour": "Eine Stunde eines freien Fensters"
+  "kind_hour": "Eine Stunde eines freien Fensters",
+  "kind_rental-block": "Miete ohne Tontechniker, Block von {{hours}} Stunden",
+  "kind_rental-day": "Miete ohne Tontechniker, ganzer Tag mit {{hours}} Stunden"
 }

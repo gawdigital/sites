@@ -6,7 +6,7 @@ import type { Catalogue, RecordingKind, StudioRules } from './catalogue.ts';
 import { canTakeFrom, isRunning } from './discounts.ts';
 import type { Discount } from './discounts.ts';
 import type { Currency } from './money.ts';
-import { PREPARED } from './offers.ts';
+import { PREPARED, RENTAL } from './offers.ts';
 import type { PagedService } from './offers.ts';
 import type { PriceList, PriceRow } from './price-list.ts';
 import { quote } from './quote.ts';
@@ -97,7 +97,7 @@ export function lowestBefore(
 
 /**
  * An order page's prices with that figure (`lowest`) on each that a public discount has reduced: before the earliest
- * of its discounts began to be a public one for this service. For the price before a technician or a length is chosen it is the lowest of them all.
+ * of its discounts began to be a public one for this service. For the price before a technician or a length is chosen it is the lowest of them all, for a rental of the rentals.
  */
 export function withLowest(list: PriceList, name: PagedService, past: Past, now: number): PriceList {
   const starts = new Map(list.discounts.filter(isPublic).map(({ id }) => [id, startedAt(past.discounts.get(id) ?? [], now, (then) => isPublic(then) && canTakeFrom(then, name, list.currency))]));
@@ -108,14 +108,16 @@ export function withLowest(list: PriceList, name: PagedService, past: Past, now:
     return known.get(key);
   };
   const marked = (rows: Record<string, PriceRow[]>, service: string | undefined): Record<string, PriceRow[]> => {
-    const technicians = Object.keys(rows).filter((id) => id !== ANYONE);
+    const lowestOf = (id: string) => id === ANYONE || (service === 'recording' && id === RENTAL + ANYONE);
+    const rented = (id: string) => service === 'recording' && id.startsWith(RENTAL);
+    const technicians = Object.keys(rows).filter((id) => !lowestOf(id));
     return Object.fromEntries(
       Object.entries(rows).map(([id, own]) => [
         id,
         own.map((row) => {
           const start = Math.min(...row.discounts.flatMap((discount) => starts.get(discount.id) ?? []));
           if (service === undefined || !Number.isFinite(start)) return row;
-          const lowest = Math.min(...(id === ANYONE ? technicians : [id]).flatMap((technician) => before(technician, service, start) ?? []));
+          const lowest = Math.min(...(lowestOf(id) ? technicians.filter((each) => rented(each) === rented(id)) : [id]).flatMap((technician) => before(technician, service, start) ?? []));
           return Number.isFinite(lowest) ? { ...row, lowest } : row;
         }),
       ]),

@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { CatalogueRepository, RecordingRepository } from './index.ts';
 import { memoryD1 } from './testing.ts';
 
+/** What the studio costs without our technician. */
+const RENTAL = { 'rental-block': { CZK: 180_000, EUR: 7_500 }, 'rental-day': { CZK: 360_000, EUR: 15_000 } };
 const PRICES = readFileSync(join(import.meta.dir, 'prices.sql'), 'utf8');
 
 const onD1 = () => {
@@ -37,7 +39,7 @@ describe('the prices a new database gets after the migrations', () => {
       { id: 'nero', prices: { mix: { EUR: 30_000, CZK: 720_000 }, 'mix-preprocess': { EUR: 50_000, CZK: 1_200_000 } } },
       { id: 'risto', prices: { mastering: { EUR: 18_000, CZK: 430_000 } } },
     ]);
-    expect((await recording.read()).prices).toEqual({ block: { CZK: 320_000, EUR: 13_500 }, day: { CZK: 640_000, EUR: 27_000 }, hour: { CZK: 80_000, EUR: 3_500 } });
+    expect((await recording.read()).prices).toEqual({ block: { CZK: 320_000, EUR: 13_500 }, day: { CZK: 640_000, EUR: 27_000 }, hour: { CZK: 80_000, EUR: 3_500 }, ...RENTAL });
     expect(history()).toEqual([{ service: 'mix', amount: 600_000, at: 0 }, { service: 'mix', amount: 25_000, at: 0 }]);
     const [prices, past, sessions, pastSessions] = all();
     expect([past?.length, pastSessions?.length]).toEqual([prices?.length, sessions?.length]);
@@ -64,7 +66,7 @@ describe('the prices a new database gets after the migrations', () => {
     run();
     const after = (await catalogue.technicians())[0]!;
     expect(after.prices).toEqual({ mix: { EUR: 20_000, CZK: 555_500 } });
-    expect((await recording.read()).prices).toEqual({ hour: { EUR: 9_900 }, block: { EUR: 13_500 }, day: { EUR: 27_000 } });
+    expect((await recording.read()).prices).toEqual({ hour: { EUR: 9_900 }, block: { EUR: 13_500 }, day: { EUR: 27_000 }, ...RENTAL });
     // Nèro's two and Risto's one.
     expect(all()[1]!.length).toBe(past + 3);
   });

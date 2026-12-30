@@ -68,6 +68,16 @@ describe('recording', () => {
     }
   });
 
+  test('the studio without a technician has a price of its own, and none until one is set', () => {
+    const recording = { ...EXAMPLE_CATALOGUE.recording!, rental: { block: { CZK: 180_000 }, day: { CZK: 435_600 } }, withVat: { 'rental-day': ['CZK'] as const } };
+    const q = priced({ ...EXAMPLE_CATALOGUE, recording }, { currency: 'CZK', recording: [{ type: 'rental-block', date: '2026-12-01' }] });
+    expect(q).toMatchObject({ subtotal: 180_000, total: 217_800, work: [] });
+    expect(q.lines[0]).toMatchObject({ code: 'rental-block', description: 'Studio rental without a technician, 4 h block (2026-12-01)' });
+    expect(priced({ ...EXAMPLE_CATALOGUE, recording }, { currency: 'CZK', recording: [{ type: 'rental-day' }] }).total).toBe(435_600);
+    expect(errors(EXAMPLE_CATALOGUE, { currency: 'CZK', recording: [{ type: 'rental-day' }] })).toEqual([{ code: 'no-price', path: 'recording[0]' }]);
+    expect(errors(EXAMPLE_CATALOGUE, { currency: 'CZK', recording: [{ type: 'toString' as never }] })).toEqual([{ code: 'invalid-session', path: 'recording[0]' }]);
+  });
+
   test('several sessions add up', () => {
     const q = priced(EXAMPLE_CATALOGUE, { currency: 'CZK', recording: [{ type: 'block' }, { type: 'day' }] });
     expect(q.subtotal).toBe(960_000);

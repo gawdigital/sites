@@ -66,5 +66,7 @@
   "recording_conflict": "Nic se neuložilo: od chvíle, kdy jste formulář otevřeli, ceny změnil někdo jiný. Seznam ukazuje, co je uložené teď, formulář to, co jste napsali. Dalším uložením nahradíte uložené hodnoty svými.",
   "kind_block": "Blok, {{hours}} h",
   "kind_day": "Celý den, {{hours}} h",
-  "kind_hour": "Hodina volného okna"
+  "kind_hour": "Hodina volného okna",
+  "kind_rental-block": "Pronájem bez zvukaře, blok {{hours}} h",
+  "kind_rental-day": "Pronájem bez zvukaře, celý den {{hours}} h"
 }

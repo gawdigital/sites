@@ -23,8 +23,8 @@ import { formatRate, grossOfNet, lineAmount, netOfGross, totals } from './money.
 import type { Currency, Prices } from './money.ts';
 import { STUDIO_RULES } from './rules.ts';
 
-/** A recording session: a fixed block, a whole day, or a free window paid by the hour. */
-export type SessionRequest = ({ type: 'block' | 'day' } | { type: 'window'; minutes: number }) & {
+/** A recording session: a fixed block, a whole day, or a free window paid by the hour. The first two also without our technician. */
+export type SessionRequest = ({ type: Exclude<RecordingKind, 'hour'> } | { type: 'window'; minutes: number }) & {
   /** The session's Prague date, for the line's text only; booking the slot is not this module's. */
   date?: string;
 };
@@ -60,7 +60,7 @@ export interface QuoteRequest {
 /** One invoice-ready line. `description` is English; `type`, `code` and `technician` let a page word it itself. */
 export interface QuoteLine {
   type: 'recording' | 'service' | 'addon' | 'discount';
-  /** The catalogue item: `block`, `day` or `hour` for recording, else the service, add-on or discount id. */
+  /** The catalogue item: a `RecordingKind` for recording, else the service, add-on or discount id. */
   code: string;
   description: string;
   technician?: string;
@@ -172,6 +172,14 @@ export function trackPrice(service: TrackService, technician: string, currency: 
   return asked?.withVat ? netOfGross(asked.amount, rules.vatRateBp) : asked?.amount;
 }
 
+/** The sessions of a fixed length: how long each is, and whether it is without our technician. */
+const SESSIONS: Record<Exclude<RecordingKind, 'hour'>, { length: 'block' | 'day'; rental: boolean }> = {
+  block: { length: 'block', rental: false },
+  day: { length: 'day', rental: false },
+  'rental-block': { length: 'block', rental: true },
+  'rental-day': { length: 'day', rental: true },
+};
+
 function priceSession(catalogue: Catalogue, session: SessionRequest, path: string, draft: Draft): void {
   const recording = catalogue.recording;
   if (!recording) return void draft.errors.push({ code: 'no-recording', path });
@@ -193,12 +201,13 @@ function priceSession(catalogue: Catalogue, session: SessionRequest, path: strin
     return;
   }
 
-  if (session.type !== 'block' && session.type !== 'day') return void draft.errors.push({ code: 'invalid-session', path });
-  const item = recording[session.type];
-  const price = priceIn(item.prices, draft.currency);
+  const sold = SESSIONS[session.type];
+  if (!sold || !Object.hasOwn(SESSIONS, session.type)) return void draft.errors.push({ code: 'invalid-session', path });
+  const { hours, prices } = recording[sold.length];
+  const price = priceIn(sold.rental ? recording.rental?.[sold.length] : prices, draft.currency);
   if (price === undefined) return void draft.errors.push({ code: 'no-price', path });
-  const what = session.type === 'block' ? `${item.hours} h block` : `whole day (${item.hours} h)`;
-  draft.lines.push({ ...base, withVat: withVat(session.type), code: session.type, description: `Recording, ${what}${on}`, quantity: 1, unit: 'session', unitPrice: price, amount: lineAmount(1, price) });
+  const what = sold.length === 'block' ? `${hours} h block` : `whole day (${hours} h)`;
+  draft.lines.push({ ...base, withVat: withVat(session.type), code: session.type, description: `${sold.rental ? 'Studio rental without a technician' : 'Recording'}, ${what}${on}`, quantity: 1, unit: 'session', unitPrice: price, amount: lineAmount(1, price) });
 }
 
 /** The add-ons of one track line, validated: their lines and load, or `undefined` once an error was noted. */

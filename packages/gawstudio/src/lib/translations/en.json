@@ -97,7 +97,12 @@
     "required_empty": "Required, not filled in yet.",
     "filled": "Filled in.",
     "not_valid": "Not valid yet.",
-    "upload": "You upload your files right here on the web, as soon as you have paid."
+    "upload": "You upload your files right here on the web, as soon as you have paid.",
+    "way": "Do you want an engineer with it?",
+    "with_engineer": "With an engineer",
+    "without_engineer": "Without an engineer",
+    "way_text": "Without an engineer you have the studio and its equipment to yourself and record your own way. We hand it over to you on site.",
+    "unsold": "not on offer"
   },
   "discount": {
     "title": "Discounts",

@@ -97,7 +97,12 @@
     "required_empty": "Povinné, zatím nevyplněno.",
     "filled": "Vyplněno.",
     "not_valid": "Zatím neplatné.",
-    "upload": "Soubory nahraješ přímo tady na webu, hned po zaplacení."
+    "upload": "Soubory nahraješ přímo tady na webu, hned po zaplacení.",
+    "way": "Chceš k tomu zvukaře?",
+    "with_engineer": "Se zvukařem",
+    "without_engineer": "Bez zvukaře",
+    "way_text": "Bez zvukaře máš studio i s technikou jen pro sebe a nahráváš po svém. Na místě ti ho předáme.",
+    "unsold": "není v nabídce"
   },
   "discount": {
     "title": "Slevy",

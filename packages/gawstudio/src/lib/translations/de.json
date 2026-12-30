@@ -97,7 +97,12 @@
     "required_empty": "Pflichtfeld, noch nicht ausgefüllt.",
     "filled": "Ausgefüllt.",
     "not_valid": "Noch nicht gültig.",
-    "upload": "Deine Dateien lädst du direkt hier auf der Website hoch, gleich nach der Zahlung."
+    "upload": "Deine Dateien lädst du direkt hier auf der Website hoch, gleich nach der Zahlung.",
+    "way": "Möchtest du einen Tontechniker dazu?",
+    "with_engineer": "Mit Tontechniker",
+    "without_engineer": "Ohne Tontechniker",
+    "way_text": "Ohne Tontechniker hast du das Studio samt Technik für dich und nimmst auf deine Weise auf. Vor Ort übergeben wir es dir.",
+    "unsold": "nicht im Angebot"
   },
   "discount": {
     "title": "Rabatte",

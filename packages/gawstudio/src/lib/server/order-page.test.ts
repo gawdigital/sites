@@ -259,6 +259,32 @@ describe('the booking of a recording', () => {
     expect(prices.rows.anyone![0]!.lowest).toBe(15_000);
   });
 
+  test('has the studio without a technician as its own way, whose lowest price is never taken for the other', async () => {
+    const rental: RecordingEntry[] = [
+      { kind: 'rental-block', currency: 'EUR', amount: 7_500 },
+      { kind: 'rental-day', currency: 'EUR', amount: 15_000 },
+    ];
+    await set([...BOTH, ...rental]);
+    await add({ services: ['recording'] });
+    const { rows } = (await book()).prices;
+    expect(Object.fromEntries(Object.entries(rows).map(([kind, own]) => [kind, [own[0]!.before, own[0]!.lowest]]))).toEqual({
+      block: [16_335, 16_335],
+      day: [32_670, 32_670],
+      anyone: [16_335, 16_335],
+      'rental-block': [9_075, 9_075],
+      'rental-day': [18_150, 18_150],
+      'rental-anyone': [9_075, 9_075],
+    });
+  });
+
+  test('sells the rental alone, with its discount', async () => {
+    await set([{ kind: 'rental-day', currency: 'EUR', amount: 15_000 }]);
+    const id = await add({ services: ['recording'] });
+    const { lists, prices } = await book();
+    expect(lists.map(({ rows }) => Object.keys(rows))).toEqual([['rental-day', 'rental-anyone']]);
+    expect(prices.rows['rental-day']![0]!.discounts.map((discount) => discount.id)).toEqual([id]);
+  });
+
   test('fails with a 503 when the prices cannot be read', async () => {
     db.sqlite.run('DROP TABLE recording_prices');
     await expect(book()).rejects.toMatchObject({ status: 503 });

@@ -66,5 +66,7 @@
   "recording_conflict": "Nothing was saved: somebody else has changed the prices since you opened the form. The list shows what is stored now, the form what you typed. Save again to replace the stored values with yours.",
   "kind_block": "Block of {{hours}} hours",
   "kind_day": "Whole day, {{hours}} hours",
-  "kind_hour": "One hour of a free window"
+  "kind_hour": "One hour of a free window",
+  "kind_rental-block": "Rental without an engineer, block of {{hours}} hours",
+  "kind_rental-day": "Rental without an engineer, whole day of {{hours}} hours"
 }

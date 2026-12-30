@@ -7,7 +7,7 @@ import { canTakeFrom, isOpenTo } from './discounts.ts';
 import type { Buyer, Discount } from './discounts.ts';
 import { roundDiv, totals } from './money.ts';
 import type { Currency } from './money.ts';
-import { BOOKED_KINDS, PREPARED } from './offers.ts';
+import { BOOKED_KINDS, PREPARED, RENTAL } from './offers.ts';
 import type { PagedService } from './offers.ts';
 import { quote } from './quote.ts';
 import type { QuoteRequest } from './quote.ts';
@@ -36,7 +36,7 @@ export interface PriceList {
   vatRateBp: number;
   /**
    * Rows for 1, 2 … `MOST_TRACKS` tracks by the technician's id; for a recording one row by what is booked
-   * (`BOOKED_KINDS`). `ANYONE` is the lowest price. Empty when it is not sold in the currency.
+   * (`BOOKED_KINDS`). `ANYONE` is the lowest price, of a rental `rental-anyone`. Empty when it is not sold in the currency.
    */
   rows: Record<string, PriceRow[]>;
   /** The same with the preparation included, for those who offer it. */
@@ -64,14 +64,16 @@ function rowOf(catalogue: Catalogue, request: QuoteRequest, buyer: Buyer, tracks
   return { total, net: subtotal, vat, each: roundDiv(total, tracks), ...(discounts.length > 0 ? { before } : {}), discounts };
 }
 
-/** The rows of the recording: a kind with no price in the currency has none, and before one is chosen it is the cheapest. */
+/** The rows of the recording: a kind with no price in the currency has none, and before one is chosen it is the cheapest, of those with a technician and of those without. */
 function sessionRows(catalogue: Catalogue, currency: Currency, buyer: Buyer): Record<string, PriceRow[]> {
   const rows = BOOKED_KINDS.flatMap((type): [string, PriceRow[]][] => {
     const row = rowOf(catalogue, { currency, recording: [{ type }] }, buyer);
     return row ? [[type, [row]]] : [];
   });
-  const cheapest = rows.map(([, own]) => own).reduce<PriceRow[] | undefined>((low, own) => (low && low[0]!.total <= own[0]!.total ? low : own), undefined);
-  return Object.fromEntries(cheapest ? [...rows, [ANYONE, cheapest]] : []);
+  const cheapest = (rental: boolean) =>
+    rows.flatMap(([type, own]) => (type.startsWith(RENTAL) === rental ? [own] : [])).reduce<PriceRow[] | undefined>((low, own) => (low && low[0]!.total <= own[0]!.total ? low : own), undefined);
+  const [recorded, rented] = [cheapest(false), cheapest(true)];
+  return Object.fromEntries([...rows, ...(recorded ? [[ANYONE, recorded] as const] : []), ...(rented ? [[RENTAL + ANYONE, rented] as const] : [])]);
 }
 
 /** The prices of a service with a page of its own, for this visitor. */

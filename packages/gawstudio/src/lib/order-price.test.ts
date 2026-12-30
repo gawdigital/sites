@@ -13,7 +13,7 @@ const LISTS = {
 };
 
 /** The order form, or the `booking` one, with the script run on it, as a page would. `kept` is what the browser remembers; `null`: it refuses to. */
-function form({ lists = LISTS as Record<string, unknown>, kept = {} as Record<string, string> | null, booking = false, days = undefined as Record<string, unknown> | undefined, timeless = false, sold = ['morning', 'afternoon', 'day'] } = {}) {
+function form({ lists = LISTS as Record<string, unknown>, kept = {} as Record<string, string> | null, booking = false, days = undefined as Record<string, unknown> | undefined, timeless = false, sold = ['morning', 'afternoon', 'day'], rental = undefined as string | undefined } = {}) {
   const listeners: { listener: (event: unknown) => void; capture: boolean }[] = [];
   const send = (target: unknown) => [...listeners].sort((a, b) => Number(b.capture) - Number(a.capture)).forEach(({ listener }) => listener({ target }));
   const parts: Record<string, { textContent: string; hidden: boolean }> = {};
@@ -32,12 +32,13 @@ function form({ lists = LISTS as Record<string, unknown>, kept = {} as Record<st
   const fields = {
     ...order,
     currency: Object.keys(lists).length > 1 ? { value: 'EUR' } : undefined,
+    rental: rental === undefined ? undefined : { value: rental },
   };
   const choice = { hidden: true };
   const sum = { hidden: false, querySelector: (name: string) => (booking && name === '.feach' ? null : part(name)), querySelectorAll: () => [cut] };
   const element = {
     dispatchEvent: () => send(element),
-    elements: booking ? { date: days && date, currency: fields.currency } : fields,
+    elements: booking ? { date: days && date, currency: fields.currency, rental: fields.rental } : fields,
     querySelector: (selector: string) => (selector === '.fsum' ? sum : selector === '.fday' ? part('.fday') : choice),
     querySelectorAll: () => tiles,
     addEventListener: (_: string, listener: (event: unknown) => void, capture = false) => void listeners.push({ listener, capture }),
@@ -46,18 +47,19 @@ function form({ lists = LISTS as Record<string, unknown>, kept = {} as Record<st
     getItem: (key: string) => (kept ? (kept[key] ?? null) : refuse()),
     setItem: (key: string, value: string) => void (kept ? (kept[key] = value) : refuse()),
   };
-  const config = { locale: 'en', currency: 'EUR', anyone: 'anyone', lists, only: { CZK: 'only in EUR', EUR: 'only in CZK' }, from: 'from {}', vat: '{} + {}', each: 'each {}', lowest: 'lowest {}' };
+  const config = { locale: 'en', currency: 'EUR', anyone: 'anyone', lists, only: { CZK: 'only in EUR', EUR: 'only in CZK' }, unsold: 'not sold', from: 'from {}', vat: '{} + {}', each: 'each {}', lowest: 'lowest {}' };
   const texts = { locale: 'en', days, taken: 'taken', pending: 'pending', full: 'full, try {}', held: 'held, try {}', none: 'all full', range: 'out of range' };
   new Function('document', 'localStorage', `${ORDER_PRICE}(${JSON.stringify(config)})`)({ querySelector: () => element }, store);
   if (booking && !timeless) new Function('document', `${DAY_TIMES}(${JSON.stringify(texts)})`)({ querySelector: () => element });
   return {
     choice,
+    sum,
     cut,
     kept,
     part,
     fields,
     engineers: () => fields.engineer.options.slice(1).map(({ text, disabled }) => `${text}${disabled ? ' (off)' : ''}`),
-    set(name: 'currency' | 'engineer' | 'tracks' | 'time', value: string) {
+    set(name: 'currency' | 'engineer' | 'tracks' | 'time' | 'rental', value: string) {
       if (name === 'time') for (const each of tiles) each.checked = each.value === value;
       else fields[name]!.value = value;
       change(name);
@@ -172,6 +174,35 @@ describe('the booking form’s price', () => {
     expect(f.times()).toEqual(['morning', 'afternoon', 'day only in EUR (off)']);
     expect(f.time()).toBeUndefined();
     expect(f.part('.fprice').textContent).toBe(`from ${money(387_200, 'CZK')}`);
+  });
+});
+
+describe('the choice of an engineer', () => {
+  const LISTS = {
+    CZK: { rows: { anyone: [row(387_200)], morning: [row(387_200)], day: [row(774_400)] }, prepared: {} },
+    EUR: { rows: { anyone: [row(16_335)], morning: [row(16_335)], day: [row(32_670)], 'rental-anyone': [row(9_075)], 'rental-morning': [row(9_075)] }, prepared: {} },
+  };
+  const booking = (rental: string) => form({ lists: LISTS, booking: true, sold: ['morning', 'day'], rental });
+
+  test('changes the price of the same time, and the lowest one', () => {
+    const f = booking('');
+    f.set('time', 'morning');
+    expect(f.part('.fprice').textContent).toBe(money(16_335, 'EUR'));
+    f.set('rental', 'rental-');
+    expect(f.time()).toBe('morning');
+    expect(f.part('.fprice').textContent).toBe(money(9_075, 'EUR'));
+    expect(booking('rental-').part('.fprice').textContent).toBe(`from ${money(9_075, 'EUR')}`);
+  });
+
+  test('turns off what is not sold that way, for good or in this currency', () => {
+    const f = booking('rental-');
+    expect(f.times()).toEqual(['morning', 'day not sold (off)']);
+    f.set('currency', 'CZK');
+    expect(f.times()).toEqual(['morning only in EUR (off)', 'day not sold (off)']);
+    expect(f.sum.hidden).toBe(true);
+    f.set('rental', '');
+    expect(f.times()).toEqual(['morning', 'day']);
+    expect(f.sum.hidden).toBe(false);
   });
 });
 

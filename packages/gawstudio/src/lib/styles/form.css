@@ -55,6 +55,9 @@
 .cform .fcur input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .fcur span{display:flex;align-items:center;height:44px;padding:0 22px;border-radius:22px;background:var(--chipbg);font-size:16px;font-weight:800}
 .fcur input:checked+span{background:var(--blue);color:#fff}
+/* with our technician or without: the question on a line of its own */
+.fway{flex-wrap:wrap}
+.fway legend{float:none;margin:0 0 12px}
 .fcur input:focus-visible+span{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--blue)}
 /* the times of a day, one under another: the chosen one filled, a taken one faded, one not confirmed yet hatched */
 .ftimes{display:grid;gap:10px;margin:0;padding:0;border:0;min-width:0}

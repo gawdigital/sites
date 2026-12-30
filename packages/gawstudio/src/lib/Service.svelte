@@ -1,6 +1,6 @@
 <script lang="ts">
   // A service's page: its card with the way to book, the sound sample, how it works and the offer. Recording adds
-  // the studio's card on top of the right column.
+  // the studio's card on top of the right column, and the studio's rental without our engineer at its end.
   import { localeOf, pathOf } from '@gaw/i18n/locale.ts';
   import { page } from '$app/state';
 
@@ -16,7 +16,8 @@
     name,
     images,
     studio,
-  }: { name: Service; images: { main: string; sample: string; how: string }; studio?: string } = $props();
+    producers,
+  }: { name: Service; images: { main: string; sample: string; how: string }; studio?: string; producers?: string } = $props();
 
   const { t } = get();
   // Recording is booked, the online services are ordered.
@@ -46,7 +47,7 @@
   {#snippet left()}
     {@render main()}
     {#if studio}{@render sample()}{/if}
-    <Sale order={5} />
+    <Sale order={6} />
   {/snippet}
   {#snippet right()}
     {#if studio}
@@ -59,5 +60,12 @@
       {@render sample()}
     {/if}
     <HowCard {name} image={images.how} order={4} href={form} />
+    {#if producers}
+      <Card image={producers} order={5}>
+        <h2>{@html t('recording.producers')}</h2>
+        <p>{t('recording.producers_text')}</p>
+        <a class="btn" href="{form}?rental">{t('recording.producers_action')}</a>
+      </Card>
+    {/if}
   {/snippet}
 </Shell>

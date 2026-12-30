@@ -10,6 +10,7 @@
   import Card from '#lib/Card.svelte';
   import Shell from '#lib/Shell.svelte';
   import { ADMIN_STYLES, FORM_STYLES } from '#lib/site.ts';
+  import type { RecordingKind } from '#lib/server/orders/catalogue.ts';
   import { get } from '#lib/translations/index.ts';
 
   import type { PageProps } from './$types';
@@ -17,7 +18,7 @@
   let { data, form }: PageProps = $props();
 
   const { t } = get();
-  const kindName = (kind: string) => (kind === 'hour' ? t('admin.kind_hour') : t(kind === 'day' ? 'admin.kind_day' : 'admin.kind_block', { hours: kind === 'day' ? data.hours.day : data.hours.block }));
+  const kindName = (kind: string) => t(`admin.kind_${kind as RecordingKind}`, { hours: kind.endsWith('day') ? data.hours.day : data.hours.block });
   /** Every kind, one without a price in either list too. */
   const prices = $derived(data.kinds.map(({ item, fields }) => data.prices.find((price) => price.item === item) ?? { item, amounts: [], missing: fields.map(({ currency }) => currency as 'CZK' | 'EUR') }));
 </script>

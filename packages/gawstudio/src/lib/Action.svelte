@@ -15,7 +15,7 @@
   import { FIELDS, script } from '@gaw/ui/scripts.ts';
   import { page } from '$app/state';
 
-  import { rowsByTime, timesSold, type BookableDays, type Taken } from './booking-times.ts';
+  import { rowsByTime, timesSold, waysSold, type BookableDays, type Taken } from './booking-times.ts';
   import Card from './Card.svelte';
   import { DAY_TIMES } from './day-times.ts';
   import { moneyText, rateText } from './discount-text.ts';
@@ -41,6 +41,9 @@
   const empty = $derived(t('form.required_empty'));
   /** The times a recording can be booked for. */
   const times = $derived(ordered ? [] : timesSold(order.lists).map((value) => ({ value, label: t(`form.${value}`) })));
+  /** With our technician or without: what is sold, and which of them the page starts with (`?rental` is the producers' link). */
+  const ways = $derived(ordered ? [] : waysSold(order.lists));
+  const way = $derived(ways.length > 1 && !page.url.searchParams.has('rental') ? '' : (ways.at(-1) ?? ''));
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
   /** The first and the last day to book; none when everything is taken. */
   const open = $derived(days?.from && days.to ? { from: days.from, to: days.to, taken: days.taken } : undefined);
@@ -57,7 +60,7 @@
   /** The price list the page starts with; none when nobody offers the service. */
   const list = $derived(order.lists.find(({ currency }) => currency === order.currency));
   /** The lowest price, of one song or of a session, which the page starts with. */
-  const first = $derived(list?.rows[anyone]?.[0]);
+  const first = $derived((list?.rows[way + anyone] ?? list?.rows[anyone] ?? list?.rows[`rental-${anyone}`])?.[0]);
   const money = (amount: number) => moneyText(amount, list?.currency ?? 'EUR', locale);
   const rate = $derived(rateText(list?.vatRateBp ?? 0, locale));
   /** The discounts beside the order: those open to the visitor here, and any other they have taken. */
@@ -73,6 +76,7 @@
         anyone,
         lists: Object.fromEntries(order.lists.map(({ currency, rows, prepared }) => [currency, { rows: ordered ? rows : rowsByTime(rows), prepared }])),
         only: { CZK: only('EUR'), EUR: only('CZK') },
+        unsold: t('form.unsold'),
         from: t('form.from', { price: '{}' }),
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
         each: t('form.each', { price: '{}' }),
@@ -144,6 +148,16 @@
               {@render price(first)}
             {/if}
           {:else if first}
+            {#if ways.length > 1}
+              <fieldset class="fcur fway">
+                <legend>{t('form.way')}</legend>
+                {#each ways as value (value)}<label><input type="radio" name="rental" {value} checked={value === way} /><span>{t(value ? 'form.without_engineer' : 'form.with_engineer')}</span></label>{/each}
+              </fieldset>
+              <p class="help">{t('form.way_text')}</p>
+            {:else if way}
+              <input type="hidden" name="rental" value={way} />
+              <p class="help">{t('form.way_text')}</p>
+            {/if}
             <h2>{t('form.when')}</h2>
             {#if open}
               <Field label={t('form.date')} name="date" type="date" min={open.from} max={open.to} status={empty} />
