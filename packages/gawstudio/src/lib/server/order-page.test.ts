@@ -105,7 +105,7 @@ describe('the prices of an order page', () => {
     const { prices } = await page(mix);
     expect(Object.keys(prices.rows)).toEqual(['libor', 'nero', 'anyone']);
     expect(prices.rows.libor![0]).toEqual({ total: 24_200, net: 20_000, vat: 4_200, each: 24_200, discounts: [] });
-    expect(prices.rows.libor![5]).toEqual({ total: 137_940, net: 114_000, vat: 23_940, each: 24_200, before: 145_200, discounts: [{ id: 'quantity-5', amount: 7_260 }] });
+    expect(prices.rows.libor![5]).toEqual({ total: 137_940, net: 114_000, vat: 23_940, each: 22_990, before: 145_200, discounts: [{ id: 'quantity-5', amount: 7_260 }] });
     expect(prices.rows.anyone).toEqual(prices.rows.libor!);
     expect(prices.discounts.map((d) => d.id)).toEqual(['quantity-5']);
   });

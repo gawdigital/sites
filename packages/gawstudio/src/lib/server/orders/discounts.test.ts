@@ -275,7 +275,7 @@ describe('the price list of an order page', () => {
 
   test('shows the price before, each discount and the price after', () => {
     const row = priceListOf(EXAMPLE_CATALOGUE, 'mix', 'EUR', { now: NOW }).rows['libor']![4]!;
-    expect(row).toEqual({ total: 114_950, net: 95_000, vat: 19_950, each: 24_200, before: 121_000, discounts: [{ id: 'quantity-5', amount: 6_050 }] });
+    expect(row).toEqual({ total: 114_950, net: 95_000, vat: 19_950, each: 22_990, before: 121_000, discounts: [{ id: 'quantity-5', amount: 6_050 }] });
     // The first order's 10 % is more than the 5 %, and does not stack.
     expect(priceListOf(EXAMPLE_CATALOGUE, 'mix', 'EUR', { now: NOW, unlocked: [FIRST.id] }).rows['libor']![4]!.discounts).toEqual([{ id: 'first-order', amount: 12_100 }]);
   });

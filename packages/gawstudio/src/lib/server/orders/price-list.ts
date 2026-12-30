@@ -5,7 +5,7 @@ import { ANYONE, techniciansFor } from './catalogue.ts';
 import type { Catalogue } from './catalogue.ts';
 import { isOpenTo } from './discounts.ts';
 import type { Buyer, Discount, DiscountedService } from './discounts.ts';
-import { totals } from './money.ts';
+import { roundDiv, totals } from './money.ts';
 import type { Currency } from './money.ts';
 import { PREPARED } from './offers.ts';
 import type { OrderedService } from './offers.ts';
@@ -20,7 +20,7 @@ export interface PriceRow {
   /** Without VAT. */
   net: number;
   vat: number;
-  /** One track before discounts. */
+  /** What one of the tracks comes to after the discounts, rounded: the total is what is charged. */
   each: number;
   /** Before the discounts; absent when none applies. */
   before?: number;
@@ -44,8 +44,7 @@ export interface PriceList {
 function rowOf(catalogue: Catalogue, service: string, technician: string, tracks: number, currency: Currency, buyer: Buyer): PriceRow | undefined {
   const priced = quote(catalogue, { currency, tracks: [{ service, technician, tracks }] }, buyer);
   const plain = quote({ ...catalogue, discounts: [] }, { currency, tracks: [{ service, technician, tracks }] }, buyer);
-  const one = quote({ ...catalogue, discounts: [] }, { currency, tracks: [{ service, technician, tracks: 1 }] }, buyer);
-  if (!priced.ok || !plain.ok || !one.ok) return undefined;
+  if (!priced.ok || !plain.ok) return undefined;
   const { lines, pricesIncludeVat, vatRateBp, subtotal, vat, total } = priced.quote;
   const before = plain.quote.total;
   const discounts: PriceRow['discounts'] = [];
@@ -58,7 +57,7 @@ function rowOf(catalogue: Catalogue, service: string, technician: string, tracks
     discounts.push({ id: code, amount: gross - next });
     gross = next;
   }
-  return { total, net: subtotal, vat, each: one.quote.total, ...(discounts.length > 0 ? { before } : {}), discounts };
+  return { total, net: subtotal, vat, each: roundDiv(total, tracks), ...(discounts.length > 0 ? { before } : {}), discounts };
 }
 
 /** The prices of a service with an order page, for this visitor. */
