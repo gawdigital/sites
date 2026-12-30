@@ -15,7 +15,7 @@
   import { FIELDS, script } from '@gaw/ui/scripts.ts';
   import { page } from '$app/state';
 
-  import { rowsByTime, timesSold } from './booking-times.ts';
+  import { rowsByTime, timesSold, type BookableDays } from './booking-times.ts';
   import Card from './Card.svelte';
   import { moneyText, rateText } from './discount-text.ts';
   import DiscountCard from './DiscountCard.svelte';
@@ -29,7 +29,7 @@
   import { FORM_STYLES, type Service } from './site.ts';
   import { get } from './translations/index.ts';
 
-  let { name, how, image, order, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much. */ order: OrderPageData; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
+  let { name, how, image, order, days, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much. */ order: OrderPageData; /** When a recording can be booked; absent when that could not be read. */ days?: BookableDays; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
 
   const { t } = get();
   /** Nobody chosen: whose row has the lowest price. */
@@ -41,6 +41,19 @@
   /** The times a recording can be booked for. */
   const times = $derived(ordered ? [] : timesSold(order.lists).map((value) => ({ value, label: t(`form.${value}`) })));
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
+  /** The first and the last day to book; none when everything is taken. */
+  const open = $derived(days?.from && days.to ? { from: days.from, to: days.to, taken: days.taken } : undefined);
+  const dayText = (date: string, style: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(locale, { ...style, timeZone: 'UTC' }).format(new Date(`${date}T00:00Z`));
+  /** What cannot be booked, in words: all that says so where no script runs. */
+  const takenText = $derived(
+    Object.entries(open?.taken ?? {})
+      .map(([date, taken]) => {
+        const free = times.filter(({ value }) => !taken.includes(value));
+        const short = dayText(date, { day: 'numeric', month: 'numeric' });
+        return free.length === 0 ? short : `${short} (${times.filter(({ value }) => taken.includes(value)).map(({ label }) => label).join(', ')})`;
+      })
+      .join('; '),
+  );
   /** The price list the page starts with; none when nobody offers the service. */
   const list = $derived(order.lists.find(({ currency }) => currency === order.currency));
   /** The lowest price, of one song or of a session, which the page starts with. */
@@ -64,6 +77,7 @@
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
         each: t('form.each', { price: '{}' }),
         lowest: t(lowest, { price: '{}' }),
+        ...(open && { days: open, taken: t('form.taken'), full: t('form.day_full', { day: '{}' }), none: t('form.no_dates'), range: t('form.day_range', { from: dayText(open.from), to: dayText(open.to) }) }),
       }).replace(/</g, '\\u003c'),
   );
 </script>
@@ -129,10 +143,17 @@
             {/if}
           {:else if first}
             <h2>{t('form.when')}</h2>
-            <div class="frow">
-              <Field label={t('form.date')} name="date" type="date" status={empty} />
-              <Select label={t('form.time')} name="time" options={times} placeholder={t('form.choose_time')} status={empty} />
-            </div>
+            {#if open}
+              <div class="frow">
+                <Field label={t('form.date')} name="date" type="date" min={open.from} max={open.to} status={empty} />
+                <Select label={t('form.time')} name="time" options={times} placeholder={t('form.choose_time')} status={empty} />
+              </div>
+              <p class="help fday" aria-live="polite" hidden></p>
+              {#if takenText}<noscript><p class="help">{t('form.taken_list', { list: takenText })}</p></noscript>{/if}
+            {:else}
+              <!-- Nothing to choose from. Once the form is wired, its button stays disabled here. -->
+              <p><strong>{t(days ? 'form.no_dates' : 'form.dates_failed')}</strong></p>
+            {/if}
             <h2>{t('form.details')}</h2>
             <Field label={t('form.name')} name="name" autocomplete="name" status={empty} />
             <div class="frow">

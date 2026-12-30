@@ -40,6 +40,7 @@
 .note{align-self:stretch;margin:0;padding:14px 18px;border-radius:18px;background:var(--chipbg);font-size:16px;line-height:1.4}
 .note.ok{box-shadow:inset 0 0 0 2px var(--green)}
 .note.bad{box-shadow:inset 0 0 0 2px var(--pink)}
+.fday[hidden]{display:none}
 .cform .help{margin:-8px 0 0;font-size:15px;line-height:1.4;color:var(--soft)}
 .cform .ferr{margin:8px 0 0;padding:0;border:0;font-size:15px;line-height:1.4;font-weight:700;color:var(--text)}
 .cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}

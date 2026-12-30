@@ -48,7 +48,8 @@
     // Not a secret: Turnstile's documented test key (developers.cloudflare.com/turnstile/troubleshooting/testing), the
     // pair of the test site key CI builds the previews with. It lets everybody through, so that the contact form can be tried in a
     // preview; only Cloudflare Access in front of the previews keeps strangers out. Never in production's `vars`.
-    "vars": { "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA" },
+    // STUDIO_CALENDAR names the test calendar: a preview never touches the studio's own.
+    "vars": { "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA", "STUDIO_CALENDAR": "G.A.W.Studio - Test" },
     "ratelimits": [
       {
         "name": "CONTACT_LIMITER",
@@ -75,6 +76,8 @@
   "workers_dev": true,
   "preview_urls": true,
   // Public build-time configuration only; secrets are set with `wrangler secret put`:
-  // ACCESS_TEAM_DOMAIN, ACCESS_AUD, TURNSTILE_SECRET_KEY, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO.
+  // ACCESS_TEAM_DOMAIN, ACCESS_AUD, TURNSTILE_SECRET_KEY, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO,
+  // ICLOUD_USER, ICLOUD_APP_PASSWORD. STUDIO_CALENDAR, the name of the calendar /recording/book reads, is set at launch;
+  // without it that page offers no times.
   "vars": {}
 }

@@ -45,3 +45,27 @@ export function scripted(replies: Reply[]): { fetch: typeof fetch; requests: Rec
   };
   return { fetch: fake as typeof fetch, requests };
 }
+
+const escaped = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const answer = (responses: string): Response =>
+  new Response(`<?xml version="1.0"?><multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">${responses}</multistatus>`, { status: 207 });
+const found = (href: string, prop: string): string => `<response><href>${href}</href><propstat><prop>${prop}</prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
+
+/** An account at iCloud with these calendars, by name, each a list of VEVENTs' lines; what was asked is in `asked`. */
+export function icloud(calendars: [name: string, events: string[][]][]): { fetch: typeof fetch; asked: string[] } {
+  const asked: string[] = [];
+  const home = 'https://p01-caldav.icloud.com/1/calendars/';
+  const fake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    const body = String(init?.body);
+    asked.push(`${init?.method} ${url}`);
+    if (init?.signal?.aborted) throw init.signal.reason;
+    if (body.includes('current-user-principal')) return answer(found('/', '<current-user-principal><href>/1/principal/</href></current-user-principal>'));
+    if (body.includes('calendar-home-set')) return answer(found('/1/principal/', `<c:calendar-home-set><href>${home}</href></c:calendar-home-set>`));
+    if (url === home) return answer(calendars.map(([name], i) => found(`${home}${i}/`, `<displayname>${escaped(name)}</displayname><resourcetype><collection/><c:calendar/></resourcetype>`)).join(''));
+    const events = calendars[Number(url.slice(home.length, -1))]?.[1];
+    if (init?.method !== 'REPORT' || !events) return new Response(null, { status: 404 });
+    return answer(events.map((lines, i) => found(`${url}${i}.ics`, `<c:calendar-data>${escaped(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))}</c:calendar-data>`)).join(''));
+  };
+  return { fetch: fake as typeof fetch, asked };
+}

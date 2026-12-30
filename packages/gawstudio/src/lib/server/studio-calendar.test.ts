@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, test } from 'bun:test';
+
+import { at, span } from './booking/testing.ts';
+import { icloud, strict } from './calendars/testing.ts';
+import { uidForBooking } from './calendars/index.ts';
+import { forgetCalendar, studioBusy } from './studio-calendar.ts';
+
+const binding = { username: 'name@example.com', password: 'abcd-efgh-ijkl-mnop', name: 'Studio - Test' };
+const NOW = at('2027-01-04', '10:00');
+const TO = at('2027-02-01', '00:00');
+const event = (start: string, end: string, ...more: string[]) => [`UID:${start}`, `DTSTART;TZID=Europe/Prague:20270105T${start}00`, `DTEND;TZID=Europe/Prague:20270105T${end}00`, 'SUMMARY:Secret rehearsal', ...more];
+const read = (events: string[][], now = NOW) => studioBusy(binding, NOW, TO, now, icloud([['Studio - Test', events]]).fetch);
+
+beforeEach(forgetCalendar);
+
+describe('the studio’s calendar', () => {
+  test('every entry takes its time, a tentative, an unanswered and a “free” one too; a cancelled one does not', async () => {
+    const busy = await read([
+      event('0900', '1000'),
+      event('1000', '1100', 'STATUS:TENTATIVE'),
+      event('1100', '1200', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:name@example.com'),
+      event('1200', '1300', 'TRANSP:TRANSPARENT'),
+      event('1300', '1400', 'STATUS:CANCELLED'),
+    ]);
+    expect(busy.map(span)).toEqual(['09:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00']);
+    expect(new Set(busy.map(({ kind }) => kind))).toEqual(new Set(['calendar']));
+  });
+
+  test('gives times only, never what an entry says', async () => {
+    expect(JSON.stringify(await read([event('0900', '1000')]))).not.toContain('Secret');
+  });
+
+  test('a session the site wrote is a session, not a rehearsal', async () => {
+    expect(await read([[`UID:${uidForBooking('order-1')}`, ...event('0900', '1300').slice(1)]])).toMatchObject([{ kind: 'session' }]);
+  });
+
+  test('reads only the calendar with exactly that name', async () => {
+    const { fetch, asked } = icloud([['Studio', [event('0900', '1300')]], ['Studio - Test', []]]);
+    expect(await studioBusy(binding, NOW, TO, NOW, strict(fetch))).toEqual([]);
+    expect(asked.filter((request) => request.startsWith('REPORT'))).toEqual(['REPORT https://p01-caldav.icloud.com/1/calendars/1/']);
+  });
+
+  test('no calendar of that name, or two, is an error, and nothing is read', async () => {
+    for (const calendars of [[['Studio', []]], [['Studio - Test', []], ['Studio - Test', []]]] as Parameters<typeof icloud>[0][]) {
+      const { fetch, asked } = icloud(calendars);
+      await expect(studioBusy(binding, NOW, TO, NOW, fetch)).rejects.toThrow('STUDIO_CALENDAR');
+      expect(asked.some((request) => request.startsWith('REPORT'))).toBe(false);
+    }
+  });
+
+  test('an entry that cannot be read fails the reading: the calendar cannot vouch for a free time', async () => {
+    await expect(read([event('0900', '1000'), ['UID:x', 'SUMMARY:No start']])).rejects.toThrow('not read whole');
+  });
+
+  test('refused credentials and a silent server fail it', async () => {
+    const refused = (async () => new Response(null, { status: 401 })) as unknown as typeof fetch;
+    await expect(studioBusy(binding, NOW, TO, NOW, refused)).rejects.toMatchObject({ kind: 'auth' });
+  });
+
+  test('is asked once a minute, and its address is looked up once', async () => {
+    const { fetch, asked } = icloud([['Studio - Test', []]]);
+    const again = (later: number) => studioBusy(binding, NOW, TO, NOW + later, fetch);
+    await again(0);
+    expect(asked).toHaveLength(4);
+    await again(59_000);
+    expect(asked).toHaveLength(4);
+    await again(60_000);
+    expect(asked.slice(4)).toEqual(['REPORT https://p01-caldav.icloud.com/1/calendars/0/']);
+  });
+
+  test('a longer range, or another calendar, is not answered from the last reading', async () => {
+    const { fetch, asked } = icloud([['Studio - Test', []], ['Studio', []]]);
+    await studioBusy(binding, NOW, TO, NOW, fetch);
+    await studioBusy(binding, NOW, TO + 1, NOW, fetch);
+    await studioBusy({ ...binding, name: 'Studio' }, NOW, TO, NOW, fetch);
+    expect(asked.filter((request) => request.startsWith('REPORT'))).toHaveLength(3);
+  });
+
+  test('after a failure the calendar is looked for again', async () => {
+    await read([]);
+    const gone = (async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
+    await expect(studioBusy(binding, NOW, TO, NOW + 60_000, gone)).rejects.toMatchObject({ kind: 'not-found' });
+    const { fetch, asked } = icloud([['Studio - Test', []]]);
+    await studioBusy(binding, NOW, TO, NOW + 60_000, fetch);
+    expect(asked).toHaveLength(4);
+  });
+});

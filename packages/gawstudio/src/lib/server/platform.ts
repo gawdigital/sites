@@ -13,3 +13,18 @@ export async function codeLimiter(): Promise<Pick<RateLimit, 'limit'> | undefine
   const { env } = await import('cloudflare:workers');
   return (env as { CODE_LIMITER?: RateLimit }).CODE_LIMITER;
 }
+
+/** What reading the studio's calendar takes: the account's two secrets, and which of its calendars is meant. */
+export interface CalendarBinding {
+  username: string;
+  password: string;
+  /** The calendar's name in the account (`STUDIO_CALENDAR`): the previews' is the test one, never the studio's own. */
+  name: string;
+}
+
+/** The studio's calendar at iCloud; `undefined` until all three values are set. */
+export async function calendarBinding(): Promise<CalendarBinding | undefined> {
+  const { env } = await import('cloudflare:workers');
+  const { ICLOUD_USER: username, ICLOUD_APP_PASSWORD: password, STUDIO_CALENDAR: name } = env as Record<string, string | undefined>;
+  return username && password && name ? { username, password, name } : undefined;
+}

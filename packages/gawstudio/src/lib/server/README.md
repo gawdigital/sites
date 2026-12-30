@@ -1,8 +1,8 @@
 # G.A.W.Studio server groundwork
 
 The server side of gawstudio.cz (issue #29), as modules of plain TypeScript with their tests beside them. Wired to the
-site so far: the technicians, their prices and the discounts, and the recording prices, from D1 to the order and booking pages, `/offer` and the admin. The
-rest has no route, no binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a
+site so far: the technicians, their prices and the discounts, and the recording prices, from D1 to the order and booking pages, `/offer` and the admin; and what is free, from the studio's iCloud calendar
+and the booking tables, to `/recording/book`. The rest has no route, no binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a
 store) as an argument, so each runs under `bun test` as it is.
 
 Conventions throughout: instants are epoch milliseconds (the orders keep ISO strings), money is a whole number of
@@ -25,7 +25,9 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | `admin`     | The admin's three pages, load and actions (`adminPage`, `recordingPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
 | `db`        | D1: the schema (`migrations/`), the prices a new database gets once (`prices.sql`), `CatalogueRepository`, `RecordingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
 
-Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the load of the order pages and of `/recording/book`, and the code's action),
+Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the load of the order pages, and the code's action),
+`booking-page.ts` (the load of `/recording/book`: the same, and the days and times that are free), `studio-calendar.ts` (what the
+studio's calendar says is taken, for that page),
 `offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
 
 ### The catalogue: what is data and what is code
@@ -201,8 +203,10 @@ discount (`discount_customers`) is not touched: it is taken off in the admin.
 - No R2 or cron binding in `wrangler.jsonc`; of the secrets only those of Access, R2 and the contact form's mail are set; no mail
   sender for the effects; no translations for the
   e-mail templates.
-- `deps.booking()` (settings, calendar busy time, technicians) has no implementation: nothing reads the
-  calendars into a `BookingContext` yet, and `order-paid` does not write the session to a calendar. Whatever
+- `deps.booking()` (settings, calendar busy time, technicians) has no implementation: only `/recording/book` reads the
+  calendar, to show what is free, and may be a minute behind; a hold needs a fresh reading. The form offers the two blocks and
+  the whole day, not the other free windows of a day broken by a rehearsal, and does not ask who is free to record.
+  `order-paid` does not write the session to a calendar either. Whatever
   does must treat a reading with `problems` as incomplete, not as free.
 - The studio's shared calendar must stay on iCloud (CalDAV). Every entry in it blocks the studio, also one marked
   "free"; Google's free/busy leaves those out, so `GoogleCalendar.busy` cannot vouch for a calendar of ours.
@@ -304,8 +308,10 @@ credentials never go into the repository.
    Access application for `/admin`; 403 to everyone until both are set), `R2_ACCESS_KEY_ID` and
    `R2_SECRET_ACCESS_KEY`, and, under names still to be chosen: the R2 account id; the Comgate merchant id and
    secret; the Fakturoid client id, client secret, account slug and User-Agent contact; the Google OAuth client id
-   and secret; the Apple team id, key id, Services ID and private key; the calendar credentials (an iCloud
-   app-specific password, Google access).
+   and secret; the Apple team id, key id, Services ID and private key; Google Calendar access. The calendar's names are chosen: `ICLOUD_USER` and `ICLOUD_APP_PASSWORD`, beside the
+   variable `STUDIO_CALENDAR`, the calendar's exact name in that account. The previews' is the test calendar
+   (`previews.vars` in `wrangler.jsonc`), so that no preview reads or writes the studio's own; production's is set at
+   launch, and until then its `/recording/book` offers no times.
 4. **Comgate portal.** Set the result URL to the notification route, enable the card method (Apple Pay and
    Google Pay follow), and settle the allowed-IP question above before relying on API calls from a Worker.
 5. **Routes.** A checkout endpoint (`startCheckout`), the provider's notification endpoint

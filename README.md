@@ -169,6 +169,10 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
   set twice, in crowns and in euros, and nothing converts one to the other; the recording prices are at
   `/admin/recording`, and `/recording/book` shows those of a block and of a whole day (an hour's price is only kept). What the services are, the VAT rate and add-ons are still code
   (`src/lib/server/README.md`).
+- **Free times** at `/recording/book` are what the studio's iCloud calendar, the confirmed sessions and the slots being
+  paid for leave of the two blocks of a day, from a day ahead to 90 days. Every entry in the calendar takes its time, a
+  tentative one too, with half an hour around it. The page is up to a minute behind the calendar; when it cannot read
+  it whole within six seconds, it says so and offers no time. The previews read the test calendar only.
 - **Prices on the pages** are with VAT, with the net price, the VAT and, for songs, the price of one under them. Page, payment
   and invoice compute them with the same functions; the rate is written once, `vatRateBp` in
   `src/lib/server/orders/rules.ts`.
@@ -268,6 +272,9 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
    chooses, deletion of the files 30 days after handover, and for a recording
    slot: moving it free of charge up to 48 hours before, all money back when cancelled more than 7 days before, half up to
    48 hours before, nothing after that. Ask the lawyer whether these cancellation terms hold towards a consumer.
+10. `ICLOUD_USER` and `ICLOUD_APP_PASSWORD` are in both sets of secrets. At launch put `STUDIO_CALENDAR`, the exact name of
+   the studio's calendar in that account, into `vars` of `wrangler.jsonc` (not of `previews`, which name the test one)
+   and look at `/recording/book`: until then it offers no times.
 
 ## gawgroup.cz
 

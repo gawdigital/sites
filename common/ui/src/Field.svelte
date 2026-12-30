@@ -13,6 +13,8 @@
     value,
     inputmode,
     maxlength,
+    min,
+    max,
     error,
   }: {
     label: string;
@@ -29,6 +31,9 @@
     value?: string;
     inputmode?: 'decimal' | 'numeric';
     maxlength?: number;
+    /** The first and the last day a date can be, `YYYY-MM-DD`. */
+    min?: string;
+    max?: string;
     /** The id of the message that says what the server found wrong with the value. */
     error?: string;
   } = $props();
@@ -36,4 +41,4 @@
   const described = $derived([error, required && `st-${name}`].filter(Boolean).join(' ') || undefined);
 </script>
 
-<label class={['fld fbox', required && 'req', error && 'err']}><span class="lb">{label}</span><input {type} {name} {required} {autocomplete} aria-describedby={described} {pattern} {title} {value} {inputmode} {maxlength} aria-invalid={error ? 'true' : undefined}>{#if required}<span class="dot" aria-hidden="true"></span><span class="sr" id="st-{name}">{status}</span>{/if}</label>
+<label class={['fld fbox', required && 'req', error && 'err']}><span class="lb">{label}</span><input {type} {name} {required} {autocomplete} aria-describedby={described} {pattern} {title} {value} {inputmode} {maxlength} {min} {max} aria-invalid={error ? 'true' : undefined}>{#if required}<span class="dot" aria-hidden="true"></span><span class="sr" id="st-{name}">{status}</span>{/if}</label>
