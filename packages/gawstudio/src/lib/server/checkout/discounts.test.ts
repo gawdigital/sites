@@ -1,14 +1,14 @@
 // The discounts on their way through the checkout: priced for the customer, counted with the order, given back when
 // the payment does not arrive, and on the invoice as in the payment.
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 
 import { D1CheckoutStore } from '../db/checkout-store.ts';
 import { DiscountRepository } from '../db/discounts.ts';
 import type { DiscountDetails } from '../db/discounts.ts';
 import { memoryD1 } from '../db/testing.ts';
 import type { MemoryD1 } from '../db/testing.ts';
-import { transition } from '../orders/index.ts';
-import type { Discount } from '../orders/index.ts';
+import { catalogueOf, EXAMPLE_TECHNICIANS, priceListOf, STUDIO_RULES, transition } from '../orders/index.ts';
+import type { Discount, PricedTechnician } from '../orders/index.ts';
 import { PaymentError } from '../payments/index.ts';
 import { handlePaymentNotification } from './notify.ts';
 import { startCheckout } from './start.ts';
@@ -234,6 +234,57 @@ for (const kind of STORES) {
       // The same id again is still "taken", whatever its discounts.
       expect(await s.store.insert(copy, claims)).toBe(false);
       expect(await s.store.insert(second, [])).toBe(true);
+    });
+
+    test('each of the other limits holds by itself: the uses of one customer, and a first order', async () => {
+      const s = await shop(kind);
+      const id = await s.offer(terms());
+      await startCheckout(s.deps, tracksCart('order-mix-1'));
+      const copy = { ...(await s.checkout('order-mix-1')), version: 1 };
+      const next = (orderId: string, email = copy.customer.email) => ({ ...copy, customer: { ...copy.customer, email }, order: { ...copy.order, id: orderId } });
+      const once = [{ id, firstOrder: false, customerLimit: 1 }];
+      const first = [{ id: 'first-order', firstOrder: true }];
+      for (const claims of [once, first]) {
+        await expect(s.store.insert(next('order-mix-2'), claims)).rejects.toBeInstanceOf(DiscountSpent);
+        expect(await s.store.get('order-mix-2')).toBeUndefined();
+      }
+      // Another customer has neither a use nor an order.
+      expect(await s.store.insert(next('order-mix-3', 'b@example.com'), once)).toBe(true);
+      expect(await s.store.insert(next('order-mix-4', 'c@example.com'), first)).toBe(true);
+      // The second use is within a limit of two, and of two uses the first customer has made one.
+      expect(await s.store.insert(next('order-mix-5'), [{ id, firstOrder: false, customerLimit: 2 }])).toBe(true);
+    });
+
+    test('the discounts taken are part of the cart, in whatever order and however often they are listed', async () => {
+      const s = await shop(kind);
+      const cart = (unlocked?: string[]): CheckoutRequest => ({ ...tracksCart('order-mix-1'), ...(unlocked ? { unlocked } : {}) });
+      expect(await startCheckout(s.deps, cart(['first-order', 'another']))).toMatchObject({ ok: true, resumed: false });
+      expect(await startCheckout(s.deps, cart(['another', 'first-order', 'another']))).toMatchObject({ ok: true, resumed: true });
+      for (const other of [undefined, [], ['first-order'], ['another'], ['first-order', 'another', 'third']]) expect(await startCheckout(s.deps, cart(other))).toEqual({ ok: false, error: 'order-exists' });
+      // None is none, whether it is said or not.
+      expect(await startCheckout(s.deps, tracksCart('order-mix-2'))).toMatchObject({ ok: true, resumed: false });
+      expect(await startCheckout(s.deps, { ...tracksCart('order-mix-2'), unlocked: [] })).toMatchObject({ ok: true, resumed: true });
+    });
+
+    test('a price set with VAT is the same on the page, in the payment and on the invoice', async () => {
+      const s = await shop(kind);
+      await s.offer(terms({ value: { kind: 'percent', rateBp: 1337 } }));
+      const [libor] = EXAMPLE_TECHNICIANS as [PricedTechnician];
+      s.deps.catalogue = catalogueOf(STUDIO_RULES, [{ ...libor, prices: { mix: { EUR: 9_999 } }, withVat: { mix: ['EUR'] } }], s.deps.catalogue.discounts);
+      const { total } = priceListOf(s.deps.catalogue, 'mix', 'EUR', { now: NOW }).rows['libor']![6]!;
+      const create = spyOn(s.invoicing, 'createInvoice');
+      expect(await startCheckout(s.deps, { ...tracksCart('order-mix-1', 'mix', 7), expectedTotal: total })).toMatchObject({ ok: true });
+      await settle(s, 'order-mix-1', 'paid');
+      const { payment, settlement } = await s.checkout('order-mix-1');
+      expect(settlement).toMatchObject({ done: true });
+      expect(payment!.amount).toEqual({ amount: total, currency: 'EUR' });
+      expect(create.mock.calls.map(([input]) => input.priceMode)).toEqual(['gross']);
+      expect(await s.invoicing.getInvoice(settlement!.invoiceId!)).toMatchObject({ value: { total: { amount: total, currency: 'EUR' }, paid: true } });
+      // One without VAT is invoiced as one.
+      s.deps.catalogue = catalogueOf(STUDIO_RULES, [libor], []);
+      await startCheckout(s.deps, tracksCart('order-mix-2'));
+      await settle(s, 'order-mix-2', 'paid');
+      expect(create.mock.lastCall![0].priceMode).toBe('net');
     });
 
     test('the price is the order’s for good: a form sent again pays the same after the discount ended', async () => {
