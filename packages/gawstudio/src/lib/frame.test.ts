@@ -86,6 +86,17 @@ describe('one orange in each theme', () => {
 
   test('and nothing else sets it', async () => {
     const css = site + (await read('./styles/form.css')) + (await read('./styles/admin.css'));
-    expect([...css.matchAll(/--orange:/g)]).toHaveLength(2);
+    for (const name of ['--orange', '--x', '--xt', '--xg']) expect([...css.matchAll(new RegExp(`${name}:`, 'g'))]).toHaveLength(2);
+  });
+
+  test('the colours written out by day are the tokens', () => {
+    const [root] = rules(site, themes.light);
+    const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join();
+    const fade = rules(site, ':root[data-theme="light"] .card>img+.in>:first-child::after').join();
+    const panel = value(root!, '--panel')!;
+    expect(fade).toContain(`${panel} 290px`);
+    const stops = [...fade.matchAll(/rgba\((\d+,\d+,\d+),/g)].map(([, stop]) => stop);
+    expect(new Set(stops)).toEqual(new Set([rgb(panel)]));
+    expect(value(rules(site, ':root[data-theme="light"] .btn.go')[0]!, '--br')).toBe(rgb(value(root!, '--green')!));
   });
 });

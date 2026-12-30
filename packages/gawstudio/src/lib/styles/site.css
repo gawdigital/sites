@@ -16,7 +16,7 @@
 em{font-style:normal}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
 
-/* The page. The dark shape behind the content is as large as it is drawn, whatever the page's height: the frame
+/* The page. The shape behind the content is as large as it is drawn, whatever the page's height: the frame
    clips it at the page's end, so it never makes the page longer, and the grain and the footer end where the page
    does. The frame is a column as tall as the window at least, so a short page's footer stands at its foot. */
 .frame{display:flex;flex-direction:column}
@@ -61,7 +61,7 @@ h2 em{color:var(--green)}
 @media (hover:hover){.tabs a.tag:hover{color:var(--orange)}}
 .tabs a.tag:active{color:var(--orange)}
 
-/* The card: a dimmed picture that fades into the dark at its foot and sides (the design's inner shadow, drawn as
+/* The card, as it is by night: a dimmed picture that fades into the dark at its foot and sides (the design's inner shadow, drawn as
    two gradients: a blurred inset shadow this large shows seams), the content standing on that. A card is as tall as
    it is drawn (--tall), and its picture with it; a long text starts below the picture's faces (--from) and makes the
    card grow under the picture, which fades out, rather than cover it or be cut off. Its shadow is the
@@ -86,8 +86,9 @@ h2 em{color:var(--green)}
 :root[data-theme="light"] .card>img+.in::before{content:none}
 :root[data-theme="light"] .card>img+.in>:first-child{position:relative}
 :root[data-theme="light"] .card>img+.in>:first-child::after{content:"";position:absolute;z-index:-1;left:-600px;right:-600px;top:-60px;height:2400px;background:linear-gradient(to bottom,rgba(252,253,254,0) 0,rgba(252,253,254,.35) 45px,rgba(252,253,254,.74) 95px,rgba(252,253,254,.88) 170px,#fcfdfe 290px);pointer-events:none}
-/* small text, not a heading, stands at the fade's start: it begins higher */
-:root[data-theme="light"] .card>img+.in>p:first-child::after{top:-130px}
+/* under small text, and under text in a colour, it begins higher: they need more contrast than a dark heading */
+:root[data-theme="light"] .card>img+.in>:is(p,.quote):first-child::after{top:-130px}
+:root[data-theme="light"] .card>img+.in>h2:has(em):first-child::after{top:-100px}
 /* an address (`Address.svelte`): a line each, never broken inside */
 .adr>*{display:block;white-space:nowrap}
 /* the map, as bright as it is drawn, fades into its own ground; it stands higher than the card, so that the pin is clear of the text */
@@ -112,7 +113,7 @@ h2 em{color:var(--green)}
 /* the green is too light by day for a word this small */
 :root[data-theme="light"] .audio .toggle{color:inherit}
 .toggle.off i{background:rgba(255,255,255,.3)}
-:root[data-theme="light"] .toggle.off i{background:rgba(13,14,17,.3)}
+:root[data-theme="light"] .toggle.off i{background:rgba(13,14,17,.5)}
 .toggle.off i::after{right:5px;left:auto;translate:-40px;background:#fff}
 .audio .player{display:grid;place-items:center;width:70px;height:70px;box-shadow:inset 0 0 0 4px currentColor;border-radius:50%}
 .player svg{grid-area:1/1;width:40%;rotate:90deg}
