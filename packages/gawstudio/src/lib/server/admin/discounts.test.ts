@@ -16,7 +16,7 @@ import { randomCode, templateOf, TEMPLATES } from './templates.ts';
 
 // The route itself, as in `page.test.ts`.
 const env: { DB?: unknown } = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 const secrets = (ACCESS_TEAM_DOMAIN: string | undefined, ACCESS_AUD: string | undefined) => void mock.module('$app/env/private', () => ({ ACCESS_TEAM_DOMAIN, ACCESS_AUD }));
 secrets(undefined, undefined);
 const route = await import('../../../routes/admin/discounts/+page.server.ts');

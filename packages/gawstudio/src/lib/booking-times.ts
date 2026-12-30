@@ -17,13 +17,26 @@ const TIMES = Object.keys(SOLD_AS) as BookingTime[];
 /** Why a time cannot be booked: it is not free, or somebody has it and it is not confirmed yet. */
 export type Taken = 'taken' | 'pending';
 
-/** The days a recording can be booked on, as the page gets them. Dates are the studio's, `YYYY-MM-DD`. */
-export interface BookableDays {
+/** The days the studio can be booked on, as the page gets them. Dates are the studio's, `YYYY-MM-DD`. */
+export interface BookableDays<Time extends string = BookingTime> {
   /** The first and the last day with a time that is free, or would be but for what is not confirmed yet; absent when there is none. */
   from?: string;
   to?: string;
   /** Between them, the days on which some times cannot be booked, which, and why. */
-  taken: Record<string, Partial<Record<BookingTime, Taken>>>;
+  taken: Record<string, Partial<Record<Time, Taken>>>;
+}
+
+/** Those of the days, in order and each with what cannot be booked on it, between the first and the last with a time that can or may be. */
+export function openDays<Time extends string>(days: readonly { date: string; taken: Partial<Record<Time, Taken>> }[], times: readonly Time[]): BookableDays<Time> {
+  const some = ({ taken }: (typeof days)[number]) => times.some((time) => taken[time] !== 'taken');
+  const first = days.findIndex(some);
+  if (first < 0) return { taken: {} };
+  const open = days.slice(first, days.findLastIndex(some) + 1);
+  return {
+    from: open[0]!.date,
+    to: open.at(-1)!.date,
+    taken: Object.fromEntries(open.filter(({ taken }) => Object.keys(taken).length > 0).map(({ date, taken }) => [date, taken])),
+  };
 }
 
 type Rows = Readonly<Record<string, PriceRow[]>>;

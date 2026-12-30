@@ -24,6 +24,7 @@
   const action = $derived(t(name === 'recording' ? 'common.book_now' : 'common.order_now'));
   const locale = $derived(localeOf(page.url.pathname));
   const contact = $derived(pathOf('/contact', locale));
+  const tour = $derived(pathOf(PAGES.tour.route, locale));
   const form = $derived(pathOf(PAGES[`${name}_action`].route, locale));
 </script>
 
@@ -33,6 +34,7 @@
     <h2>{t(`common.${name}`)}</h2>
     <p>{t(`common.${name}_text`)}</p>
     <a class="btn" href={form}>{action}</a>
+    {#if name === 'recording'}<a class="ln tour" href={tour}>{t('common.tour')}</a>{/if}
   </Card>
 {/snippet}
 
@@ -65,6 +67,7 @@
         <h2>{@html t('recording.producers')}</h2>
         <p>{t('recording.producers_text')}</p>
         <a class="btn" href="{form}?rental">{t('recording.producers_action')}</a>
+        <a class="ln tour" href={tour}>{t('common.tour')}</a>
       </Card>
     {/if}
   {/snippet}

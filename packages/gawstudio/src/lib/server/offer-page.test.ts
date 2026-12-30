@@ -7,7 +7,7 @@ import type { MemoryD1 } from './db/testing.ts';
 import type { OfferPageData } from './offer-page.ts';
 
 const env: { DB?: unknown } = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 const route = await import('../../routes/[[lang=locale]]/offer/+page.server.ts');
 
 const NOW = Date.now();

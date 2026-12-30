@@ -8,7 +8,7 @@ import type { OrderPageData } from './order-page.ts';
 
 // The Worker's bindings, as the routes get them; a test sets the database.
 const env: { DB?: unknown; CODE_LIMITER?: unknown } = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 
 // The routes themselves, not only what they call.
 const mix = await import('../../routes/[[lang=locale]]/mix/order/+page.server.ts');

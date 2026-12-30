@@ -39,6 +39,7 @@ const TABLES = [
   'sessions',
   'technician_prices',
   'technicians',
+  'tours',
   'uploads',
 ];
 

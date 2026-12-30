@@ -11,7 +11,7 @@ export const LEGAL: Record<LegalPage, readonly [left: readonly Section[], right:
     [['withdrawal', 6], ['form', 4], ['complaint', 3], ['dispute', 1], ['privacy', 1]],
   ],
   privacy: [
-    [['controller', 2], ['visit', 2], ['contact', 2], ['order', 4], ['basis', 4]],
-    [['recipients', 5], ['storage', 6], ['retention', 4], ['rights', 4], ['changes', 1]],
+    [['controller', 2], ['visit', 2], ['contact', 3], ['order', 4], ['basis', 4]],
+    [['recipients', 5], ['storage', 6], ['retention', 5], ['rights', 4], ['changes', 1]],
   ],
 };

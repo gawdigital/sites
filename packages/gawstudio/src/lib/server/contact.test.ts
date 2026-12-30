@@ -66,7 +66,7 @@ describe('compose', () => {
 
 // The route itself, on fakes of all it reaches: the Worker's bindings and secrets, Turnstile, the SMTP client.
 const env: { SEND_EMAIL?: unknown; CONTACT_LIMITER?: unknown } = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 const NAMES = ['TURNSTILE_SECRET_KEY', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'MAIL_TO'] as const;
 const ALL = Object.fromEntries(NAMES.map((name) => [name, `test-${name}`]));
 /** Sets the secrets: mocking a module again changes what those who imported it see. */

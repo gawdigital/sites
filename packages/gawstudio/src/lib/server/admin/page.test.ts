@@ -13,7 +13,7 @@ import type { AdminData, AdminFailure } from './page.ts';
 
 // The route itself, on the Worker's two modules: its bindings and its secrets.
 const env: { DB?: unknown } = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 /** Sets the two secrets: mocking a module again changes what those who imported it see. */
 const secrets = (ACCESS_TEAM_DOMAIN: string | undefined, ACCESS_AUD: string | undefined) => void mock.module('$app/env/private', () => ({ ACCESS_TEAM_DOMAIN, ACCESS_AUD }));
 secrets(undefined, undefined);

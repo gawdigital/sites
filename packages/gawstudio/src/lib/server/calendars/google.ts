@@ -110,7 +110,7 @@ export function readFreeBusy(answer: unknown, calendarIds: readonly string[]): M
 
 // Events
 
-/** The body of an event we own: opaque and confirmed, in UTC. */
+/** The body of an event we own: opaque, in UTC, confirmed unless it says otherwise. */
 export function eventBody(event: StudioEvent): Record<string, unknown> {
   return {
     summary: event.summary,
@@ -118,7 +118,7 @@ export function eventBody(event: StudioEvent): Record<string, unknown> {
     location: event.location ?? '',
     start: { dateTime: iso(event.start), timeZone: 'UTC' },
     end: { dateTime: iso(event.end), timeZone: 'UTC' },
-    status: 'confirmed',
+    status: event.tentative ? 'tentative' : 'confirmed',
     transparency: 'opaque',
   };
 }

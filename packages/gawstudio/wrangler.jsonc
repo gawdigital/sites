@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "gawstudio",
-  "main": ".svelte-kit/cloudflare/_worker.js",
+  // Wraps what the build writes to .svelte-kit/cloudflare (wrangler.adapter.jsonc says why the adapter has its own file).
+  "main": "worker.js",
+  // Once an hour, for the mail after a tour of the studio and for deleting old requests. Previews have no schedule.
+  "triggers": { "crons": ["7 * * * *"] },
   "compatibility_date": "2026-11-01",
   // nodejs_als for SvelteKit's request context, nodejs_compat for worker-mailer.
   "compatibility_flags": ["nodejs_als", "nodejs_compat"],
@@ -77,7 +80,7 @@
   "preview_urls": true,
   // Public build-time configuration only; secrets are set with `wrangler secret put`:
   // ACCESS_TEAM_DOMAIN, ACCESS_AUD, TURNSTILE_SECRET_KEY, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO,
-  // ICLOUD_USER, ICLOUD_APP_PASSWORD. STUDIO_CALENDAR, the name of the calendar /recording/book reads, is set at launch;
-  // without it that page offers no times.
+  // ICLOUD_USER, ICLOUD_APP_PASSWORD. STUDIO_CALENDAR, the name of the calendar /recording/book and /recording/tour use, is set at launch;
+  // without it they offer no times.
   "vars": {}
 }

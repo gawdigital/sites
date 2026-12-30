@@ -566,6 +566,8 @@ export interface CalendarEventText {
   summary: string;
   description?: string;
   location?: string;
+  /** Not agreed yet (`STATUS:TENTATIVE`). */
+  tentative?: boolean;
   /** When this text was produced (DTSTAMP, LAST-MODIFIED). */
   stamp: number;
 }
@@ -575,7 +577,7 @@ export function formatUtc(instant: number): string {
   return new Date(instant).toISOString().replace(/[-:]|\.\d{3}/g, '');
 }
 
-/** A calendar text holding one opaque, confirmed event in UTC: what we PUT into the studio's calendar. */
+/** A calendar text holding one opaque event in UTC, confirmed unless it says otherwise: what we PUT into the studio's calendar. */
 export function writeCalendar(event: CalendarEventText): string {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -591,7 +593,7 @@ export function writeCalendar(event: CalendarEventText): string {
     `SUMMARY:${escapeText(event.summary)}`,
     ...(event.description ? [`DESCRIPTION:${escapeText(event.description)}`] : []),
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
-    'STATUS:CONFIRMED',
+    `STATUS:${event.tentative ? 'TENTATIVE' : 'CONFIRMED'}`,
     'TRANSP:OPAQUE',
     'END:VEVENT',
     'END:VCALENDAR',

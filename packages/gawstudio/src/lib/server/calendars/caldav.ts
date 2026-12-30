@@ -364,8 +364,8 @@ export class CalDavProvider implements CalendarProvider {
 
   #resource(calendar: CalendarRef, event: StudioEvent): { uid: string; url: string; ics: string } {
     const uid = uidInCalendar(event.bookingId, calendar.id);
-    const { start, end, summary, description, location } = event;
-    return { uid, url: resourceUrl(calendar.id, uid), ics: writeCalendar({ uid, start, end, summary, description, location, stamp: this.#now() }) };
+    const { start, end, summary, description, location, tentative } = event;
+    return { uid, url: resourceUrl(calendar.id, uid), ics: writeCalendar({ uid, start, end, summary, description, location, tentative, stamp: this.#now() }) };
   }
 
   /** Replaces the version that is there now; `undefined` when there is none, `ok: false` when it changed meanwhile. */
@@ -406,6 +406,11 @@ export class CalDavProvider implements CalendarProvider {
       if (result.ok) return done(result);
     }
     throw new CalendarError('conflict', 'The event keeps changing while it is being updated.', 412);
+  }
+
+  /** Whether a booking's event is still in the calendar: somebody may have deleted it there. */
+  async has(calendar: CalendarRef, bookingId: string): Promise<boolean> {
+    return (await this.client.version(resourceUrl(calendar.id, uidInCalendar(bookingId, calendar.id)))) !== undefined;
   }
 
   async remove(calendar: CalendarRef, bookingId: string, etag?: string): Promise<{ removed: boolean }> {

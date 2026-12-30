@@ -7,7 +7,7 @@ import { LEGAL } from './legal.ts';
 const read = (path: string) => Bun.file(new URL(path, import.meta.url)).text();
 const HEAD = ['page_title', 'meta_description', 'claim', 'draft', 'in_force'];
 const copyOf = async (page: string, locale: string) => JSON.parse(await read(`./translations/${page}/${locale}.json`)) as Record<string, string>;
-const site = await read('./site.ts');
+const site = (await read('./site.ts')) + (await read('./studio.ts'));
 const shell = await read('./Shell.svelte');
 const legal = await read('./Legal.svelte');
 

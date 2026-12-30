@@ -2,15 +2,14 @@
 // is free when neither the studio's calendar, nor a confirmed session, nor a slot somebody is paying for right now
 // takes it, by the rules of `booking/availability.ts`. When any of the three cannot be read the page says so and offers
 // no time: one that turns out to be taken is worse than none.
+import { openDays } from '../booking-times.ts';
 import type { BookableDays, BookingTime, Taken } from '../booking-times.ts';
-import { addDays, availability, blocksOn, busyOf, DEFAULT_SETTINGS, instantOf, localDateOf } from './booking/index.ts';
+import { addDays, availability, blocksOn, DEFAULT_SETTINGS, instantOf, localDateOf } from './booking/index.ts';
 import type { BookingSettings, Busy, DayAvailability } from './booking/index.ts';
-import { BookingRepository } from './db/index.ts';
-import type { D1Like } from './db/index.ts';
 import { orderPage } from './order-page.ts';
 import type { OrderPageData } from './order-page.ts';
-import { calendarBinding, database } from './platform.ts';
-import { studioBusy } from './studio-calendar.ts';
+import { database } from './platform.ts';
+import { everythingTaken, isAgreed } from './taken.ts';
 
 export interface BookingPageData extends OrderPageData {
   /** The days and times to choose from; absent when it is not known what is free. */
@@ -44,27 +43,14 @@ export function bookableDays(busy: readonly Busy[], settings: BookingSettings, n
   const offered = (taking: readonly Busy[]) =>
     availability({ from: today, to: addDays(today, settings.horizonDays) }, settings, taking, [], now).map((day) => ({ date: day.date, free: timesOffered(day, settings) }));
   const days = offered(busy);
-  const agreed = new Map(offered(busy.filter(({ kind, unconfirmed }) => kind !== 'hold' && !unconfirmed)).map(({ date, free }) => [date, free]));
-  // Whatever is free is agreed to be free, so these are the days with something free or pending.
-  const some = ({ date }: { date: string }) => agreed.get(date)!.length > 0;
-  const first = days.findIndex(some);
-  const last = days.findLastIndex(some);
-  if (first < 0) return { taken: {} };
-  const open = days.slice(first, last + 1);
-  return {
-    from: open[0]!.date,
-    to: open.at(-1)!.date,
-    taken: Object.fromEntries(open.filter(({ free }) => free.length < TIMES.length).map(({ date, free }) => [date, Object.fromEntries(TIMES.filter((time) => !free.includes(time)).map((time): [BookingTime, Taken] => [time, agreed.get(date)?.includes(time) ? 'pending' : 'taken']))])),
-  };
-}
-
-/** What takes the studio from `now` to the end of the last day that can be booked. */
-async function everythingTaken(db: D1Like, settings: BookingSettings, now: number): Promise<Busy[]> {
-  const binding = await calendarBinding();
-  if (!binding) throw new Error('ICLOUD_USER, ICLOUD_APP_PASSWORD or STUDIO_CALENDAR is not set');
-  const end = instantOf(addDays(localDateOf(now, settings.timeZone), settings.horizonDays + 2), 0, settings.timeZone);
-  const [calendar, { state }] = await Promise.all([studioBusy(binding, now, end, now), new BookingRepository(db).load(now)]);
-  return busyOf(state, { settings, calendar, technicians: [] }, now);
+  const agreed = new Map(offered(busy.filter(isAgreed)).map(({ date, free }) => [date, free]));
+  return openDays(
+    days.map(({ date, free }) => ({
+      date,
+      taken: Object.fromEntries(TIMES.filter((time) => !free.includes(time)).map((time): [BookingTime, Taken] => [time, agreed.get(date)?.includes(time) ? 'pending' : 'taken'])),
+    })),
+    TIMES,
+  );
 }
 
 const load = orderPage('recording');
@@ -73,7 +59,7 @@ export async function bookingPage(event: Parameters<typeof load>[0]): Promise<Bo
   const now = Date.now();
   const days = async (): Promise<BookableDays | undefined> => {
     try {
-      return bookableDays(await everythingTaken(await database(), DEFAULT_SETTINGS, now), DEFAULT_SETTINGS, now);
+      return bookableDays((await everythingTaken(await database(), DEFAULT_SETTINGS, now)).busy, DEFAULT_SETTINGS, now);
     } catch (cause) {
       console.error('recording/book: what is free could not be read', cause);
       return undefined;

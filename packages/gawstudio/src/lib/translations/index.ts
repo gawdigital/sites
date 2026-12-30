@@ -17,6 +17,7 @@ const page = (path: string) => new RegExp(`^(?:/(?:de|cs))?${path}$`);
 export const NAMESPACES = [
   { namespace: 'home', routes: [page('/?')] },
   { namespace: 'recording', routes: [page('/recording(?:/book)?')] },
+  { namespace: 'tour', routes: [page('/recording/tour(?:/[A-Za-z0-9_-]+)?')] },
   { namespace: 'mix', routes: [page('/mix(?:/order)?')] },
   { namespace: 'mastering', routes: [page('/mastering(?:/order)?')] },
   { namespace: 'contact', routes: [page('/contact(?:/[a-z]+)?')] },

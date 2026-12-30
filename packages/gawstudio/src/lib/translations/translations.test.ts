@@ -66,11 +66,11 @@ describe('the translation files', () => {
     for (const locale of ['en', 'de', 'cs']) {
       for (const ns of namespaces) expect(JSON.stringify(await read(join(ns, `${locale}.json`)))).not.toMatch(/wetransfer/i);
       expect((await read(`home/${locale}.json`)).page_title).toBe('G.A.W.Studio');
-      for (const ns of ['recording', 'mix', 'mastering', 'contact', 'terms', 'privacy']) expect((await read(`${ns}/${locale}.json`)).page_title).toMatch(/^[^·]+ · G\.A\.W\.Studio$/);
+      for (const ns of ['recording', 'mix', 'mastering', 'contact', 'terms', 'privacy', 'tour']) expect((await read(`${ns}/${locale}.json`)).page_title).toMatch(/^[^·]+ · G\.A\.W\.Studio$/);
     }
   });
 
   test('no page is left without a namespace', () => {
-    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'discounts', 'home', 'mastering', 'mix', 'offer', 'privacy', 'recording', 'terms']);
+    expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'discounts', 'home', 'mastering', 'mix', 'offer', 'privacy', 'recording', 'terms', 'tour']);
   });
 });

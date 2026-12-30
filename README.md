@@ -148,11 +148,11 @@ Both need the repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit rights) an
 ## gawstudio.cz
 
 The recording studio's site, planned in issue #29. So far it is the five pages of the design (home, recording, mix,
-mastering, contact), each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) and the terms and
+mastering, contact), each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`), the request for a free tour (`/recording/tour`) and the terms and
 the privacy policy (`/terms`, `/privacy`), in English,
 German and Czech: no client framework, and no script but the small inline ones the other sites have, the
 fields' indicator and the sound sample's player. All are prerendered but the two order
-pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
+pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer (`/offer`) and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
 
 - **Design**: the other sites' frame, header, footer, phone menu, type sizes, buttons and spacing come from
   `common/ui`, so they are changed there for all three. `src/lib/styles/site.css` over it holds only what is the
@@ -177,6 +177,15 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
   whole within six seconds, it says so and offers no time, and does not ask again for half a minute (ten minutes when
   the sign-in is refused). The previews read the test calendar, only because its name is what their variables give: the
   account has both.
+- **Free tours** at `/recording/tour`: the visitor picks a free half hour between 9:00 and 18:00 and leaves a name and an
+  e-mail address. The time is at once an unconfirmed event in the studio's calendar, without anything about the visitor,
+  and `MAIL_TO` gets a mail with a link. The link opens a page that shows the request; only its buttons confirm or
+  decline it, once, so that a mail program that opens links decides nothing. Whoever has the link can. The visitor gets a mail either way: with the address, or
+  asking them to pick another time, which is free again. When the calendar or the mail to the studio fails, nothing is
+  kept and the form says so. After a confirmed tour the visitor gets one mail with a link to the booking, unless its
+  event was deleted from the calendar; an hourly schedule of the Worker sends it and deletes requests 30 days after
+  their time. The schedule does nothing until `LAUNCHED` (`src/lib/studio.ts`), and previews have none. The requests are in D1 (`tours`). Hours, lead time and
+  horizon are constants (`tour-times.ts`, `DEFAULT_SETTINGS`), to be confirmed by the owner.
 - **Prices on the pages** are with VAT, with the net price, the VAT and, for songs, the price of one under them. Page, payment
   and invoice compute them with the same functions; the rate is written once, `vatRateBp` in
   `src/lib/server/orders/rules.ts`.
@@ -230,6 +239,8 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
    **Migration 0005 (two price lists, recording prices) goes before the first version that has them** in the same way,
    and with the same consequence without it. The version before it cannot read a discount set in euros only, so **save
    no such discount until the new version is live everywhere**.
+   **Migration 0006 (tours) goes before the first version that has `/recording/tour`**: without it that page sends no
+   request. The version before it does not know the table.
    On a new database, the production one before the launch included, run the prices once after the migrations:
    `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql` (`gawstudio-preview` has
    them; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording
@@ -278,7 +289,8 @@ pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, whic
    48 hours before, nothing after that. Ask the lawyer whether these cancellation terms hold towards a consumer.
 10. `ICLOUD_USER` and `ICLOUD_APP_PASSWORD` are in both sets of secrets. At launch put `STUDIO_CALENDAR`, the exact name of
    the studio's calendar in that account, into `vars` of `wrangler.jsonc` (not of `previews`, which name the test one)
-   and look at `/recording/book`: until then it offers no times.
+   and look at `/recording/book` and `/recording/tour`: until then they offer no times. Then ask for a tour, and confirm
+   it and decline another one, to see that the calendar can be written to.
 
 ## gawgroup.cz
 

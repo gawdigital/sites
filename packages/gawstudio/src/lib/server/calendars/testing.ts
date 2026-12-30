@@ -51,21 +51,44 @@ const answer = (responses: string): Response =>
   new Response(`<?xml version="1.0"?><multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">${responses}</multistatus>`, { status: 207 });
 const found = (href: string, prop: string): string => `<response><href>${href}</href><propstat><prop>${prop}</prop><status>HTTP/1.1 200 OK</status></propstat></response>`;
 
-/** An account at iCloud with these calendars, by name, each a list of VEVENTs' lines; what was asked is in `asked`. */
-export function icloud(calendars: [name: string, events: string[][]][]): { fetch: typeof fetch; asked: string[] } {
+/**
+ * An account at iCloud with these calendars, by name, each a list of VEVENTs' lines; what was asked is in `asked`. What
+ * is written to it stays, in `written` by its address. `gone` are the calendars that are listed but not there any more.
+ */
+export function icloud(calendars: [name: string, events: string[][]][], { gone = [] }: { gone?: number[] } = {}): { fetch: typeof fetch; asked: string[]; written: Map<string, string> } {
   const asked: string[] = [];
+  const written = new Map<string, string>();
   const home = 'https://p01-caldav.icloud.com/1/calendars/';
   const fake = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     const body = String(init?.body);
-    asked.push(`${init?.method} ${url}`);
+    const method = init?.method;
+    asked.push(`${method} ${url}`);
     if (init?.signal?.aborted) throw init.signal.reason;
     if (body.includes('current-user-principal')) return answer(found('/', '<current-user-principal><href>/1/principal/</href></current-user-principal>'));
     if (body.includes('calendar-home-set')) return answer(found('/1/principal/', `<c:calendar-home-set><href>${home}</href></c:calendar-home-set>`));
     if (url === home) return answer(calendars.map(([name], i) => found(`${home}${i}/`, `<displayname>${escaped(name)}</displayname><resourcetype><collection/><c:calendar/></resourcetype>`)).join(''));
-    const events = calendars[Number(url.slice(home.length, -1))]?.[1];
-    if (init?.method !== 'REPORT' || !events) return new Response(null, { status: 404 });
-    return answer(events.map((lines, i) => found(`${url}${i}.ics`, `<c:calendar-data>${escaped(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))}</c:calendar-data>`)).join(''));
+    const [, index, file] = /^(\d+)\/(.*)$/.exec(url.slice(home.length)) ?? [];
+    const events = gone.includes(Number(index)) ? undefined : calendars[Number(index)]?.[1];
+    if (!events) return new Response(null, { status: 404 });
+    if (file) {
+      const there = written.get(url);
+      if (method === 'PUT') {
+        const wanted = new Headers(init?.headers).get('if-match');
+        if (there === undefined ? wanted !== null : wanted !== `"${there.length}"`) return new Response(null, { status: 412 });
+        written.set(url, body);
+        return new Response(null, { status: there === undefined ? 201 : 204 });
+      }
+      if (there === undefined) return new Response(null, { status: 404 });
+      if (method === 'PROPFIND') return answer(found(url, `<getetag>"${there.length}"</getetag>`));
+      if (method === 'DELETE') return new Response(null, { status: written.delete(url) ? 204 : 404 });
+    }
+    if (method !== 'REPORT') return new Response(null, { status: 404 });
+    const data = (href: string, ics: string) => found(href, `<c:calendar-data>${escaped(ics)}</c:calendar-data>`);
+    return answer([
+      ...events.map((lines, i) => data(`${url}${i}.ics`, ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))),
+      ...[...written].filter(([href]) => href.startsWith(url)).map(([href, ics]) => data(href, ics)),
+    ].join(''));
   };
-  return { fetch: fake as typeof fetch, asked };
+  return { fetch: fake as typeof fetch, asked, written };
 }

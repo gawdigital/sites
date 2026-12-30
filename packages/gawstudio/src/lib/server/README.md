@@ -2,7 +2,7 @@
 
 The server side of gawstudio.cz (issue #29), as modules of plain TypeScript with their tests beside them. Wired to the
 site so far: the technicians, their prices and the discounts, and the recording prices, from D1 to the order and booking pages, `/offer` and the admin; and what is free, from the studio's iCloud calendar
-and the booking tables, to `/recording/book`. The rest has no route, no binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a
+and the booking tables, to `/recording/book`; and the free tours, from `/recording/tour` to the calendar and the mails. The rest has no route, no binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a
 store) as an argument, so each runs under `bun test` as it is.
 
 Conventions throughout: instants are epoch milliseconds (the orders keep ISO strings), money is a whole number of
@@ -27,7 +27,8 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 
 Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the load of the order pages, and the code's action),
 `booking-page.ts` (the load of `/recording/book`: the same, and the days and times that are free), `studio-calendar.ts` (what the
-studio's calendar says is taken, for that page),
+studio's calendar says is taken, and writing into it), `taken.ts` (that and the booking tables together), `tours.ts` (asking for a tour, deciding
+on it and what follows it), `tour-page.ts` (its two pages), `tour-mails.ts`, `scheduled.ts` (the hourly run, which `worker.js` in the package's root wraps around the built site),
 `offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
 
 ### The catalogue: what is data and what is code
@@ -200,16 +201,18 @@ discount (`discount_customers`) is not touched: it is taken off in the admin.
   in its cap, so either they are deleted then or the customer can remove them.
 - Nothing says "the files are complete" yet, the step from `awaiting-files` to `in-queue` (classic) or `ai-draft`
   (AI). It must wait until no upload of the order is running.
-- No R2 or cron binding in `wrangler.jsonc`; of the secrets only those of Access, R2 and the contact form's mail are set; no mail
+- No R2 binding in `wrangler.jsonc`, and its hourly cron looks after the tours alone; no mail
   sender for the effects; no translations for the
   e-mail templates.
-- `deps.booking()` (settings, calendar busy time, technicians) has no implementation: only `/recording/book` reads the
+- `deps.booking()` (settings, calendar busy time, technicians) has no implementation: only `/recording/book` and `/recording/tour` read the
   calendar, to show what is free, and may be a minute behind; a hold needs a fresh reading. The form offers the two blocks and
   the whole day, not the other free windows of a day broken by a rehearsal, and does not ask who is free to record.
   The checkout knows no rental without a technician yet either (`quote` prices one: `rental-block`, `rental-day`): it
   needs nobody free and nobody's confirmation.
   `order-paid` does not write the session to a calendar either. Whatever
   does must treat a reading with `problems` as incomplete, not as free.
+- A hold must also count the tours asked for in the last minutes (`tours`, status not `declined`): a request is a row a moment
+  before it is an event, and stores itself only while `booking_revision` is what it read, so a hold has to raise it.
 - The studio's shared calendar must stay on iCloud (CalDAV). Every entry in it blocks the studio, also one marked
   "free"; Google's free/busy leaves those out, so `GoogleCalendar.busy` cannot vouch for a calendar of ours.
 - Over CalDAV a booking's event has one UID per calendar (`uidInCalendar`), made from the booking id and the
@@ -290,12 +293,12 @@ credentials never go into the repository.
 
 1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
-   needs them is uploaded: without migrations 0003 to 0005 the order pages and `/recording/book` answer 503. Save no
+   needs them is uploaded: without migrations 0003 to 0005 the order pages and `/recording/book` answer 503, and without 0006 `/recording/tour` sends nothing. Save no
    price until the version that came with 0004 is live everywhere: the one before it writes no `price_history`, so the
    lowest price of 30 days would be wrong. Likewise save no fixed discount until the version that came with 0005 is
    live everywhere: the one before it cannot read an amount in euros alone, and where there are both it changes only
    the crowns. Migrations are append-only: add
-   `0006_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
+   `0007_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`
    jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's
@@ -314,16 +317,14 @@ credentials never go into the repository.
    and secret; the Apple team id, key id, Services ID and private key; Google Calendar access. The calendar's names are chosen: `ICLOUD_USER` and `ICLOUD_APP_PASSWORD`, beside the
    variable `STUDIO_CALENDAR`, the calendar's exact name in that account. The previews' is the test calendar
    (`previews.vars` in `wrangler.jsonc`), so that no preview reads or writes the studio's own; production's is set at
-   launch, and until then its `/recording/book` offers no times.
+   launch, and until then its `/recording/book` and `/recording/tour` offer no times.
 4. **Comgate portal.** Set the result URL to the notification route, enable the card method (Apple Pay and
    Google Pay follow), and settle the allowed-IP question above before relying on API calls from a Worker.
 5. **Routes.** A checkout endpoint (`startCheckout`), the provider's notification endpoint
    (`handlePaymentNotification`; queue the effects either way, then answer with `acknowledge`, or with `status`
    when `ok` is false, and log the `detail` of a `failed` one), sign-in callbacks, and upload endpoints. Build `CheckoutDeps` once per request from the bindings, with
    `new D1CheckoutStore(env.DB)` and `new D1AuthStore(env.DB)`.
-6. **Scheduled sweep.** Add a cron trigger (every few minutes) whose handler calls `sweep`, sends its effects,
-   logs what `failed`, purges expired auth rows and, later, runs the files' deletion plan. Check how the installed SvelteKit
-   Cloudflare adapter exposes a `scheduled` handler (UNVERIFIED here); failing that, a small wrapper around the
-   generated Worker or a second Worker bound to the same database does it.
+6. **Scheduled sweep.** Make the cron trigger in `wrangler.jsonc` run every few minutes (it is hourly for the tours) and `scheduled.ts` call `sweep`, sends its effects,
+   logs what `failed`, purges expired auth rows and, later, runs the files' deletion plan.
 7. **Before opening.** Run `checkoutReport` against the live settings and resolve every problem; read its
    notices. Keep `acceptTestPayments` off outside Comgate's test mode.

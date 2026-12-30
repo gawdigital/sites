@@ -14,7 +14,7 @@ import type { RecordingData, RecordingFailure } from './recording.ts';
 
 // The route itself, as in `page.test.ts`; here the bank answers.
 const env: { DB?: unknown } = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 mock.module('$app/env/private', () => ({ ACCESS_TEAM_DOMAIN: TEAM_DOMAIN, ACCESS_AUD: AUDIENCE }));
 const route = await import('../../../routes/admin/recording/+page.server.ts');
 

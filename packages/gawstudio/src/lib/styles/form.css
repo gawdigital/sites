@@ -75,6 +75,19 @@
 .ftimes input[data-why="taken"]+span{background:var(--chipbg);box-shadow:none}
 .ftimes input[data-why="taken"]+span b{text-decoration:line-through}
 .ftimes input[data-why="pending"]+span{color:var(--soft);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--orange) 26%,transparent) 0 2px,transparent 2px 9px)}
+/* the half hours of a tour: as many side by side as fit; what a colour or a hatch says is said to a screen reader */
+.fslots{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.fslots legend{grid-column:1/-1}
+.fslots span{justify-content:center;min-height:48px;padding:6px 8px}
+/* the page the studio decides on a tour at */
+.facts{margin:0;display:grid;gap:4px;font-size:19px;line-height:1.4737;color:var(--soft)}
+.facts dt{font-size:16px;font-weight:800;text-transform:uppercase;color:var(--text)}
+.facts dd{margin:0 0 14px;overflow-wrap:anywhere}
+.facts .said{white-space:pre-line}
+/* the second way, under the buttons: a tour before a booking */
+.cform .tour{align-self:center}
+.fdecide{display:flex;flex-wrap:wrap;gap:14px}
+form.cform .fdecide .no{--br:0,0,0;background:var(--chipbg);color:var(--text)}
 /* a price: with VAT and large, what it was and what came off it above, what it is made of below */
 .fsum{display:flex;flex-direction:column;gap:6px;padding-top:22px;border-top:2px solid var(--rule)}
 .fsum[hidden],.fsum [hidden]{display:none}

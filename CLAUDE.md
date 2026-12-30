@@ -36,7 +36,7 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
 - Uppercase comes from CSS `text-transform:uppercase`, never typed into the copy (acronyms and names excepted).
 - Pages are prerendered with `csr = false`; behaviour comes from small inline scripts and must work without
   JavaScript (Turnstile excepted). `/api/contact` is the only server route. Exceptions, in gawstudio only: `/mix/order`,
-  `/mastering/order`, `/recording/book`, `/offer` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians,
+  `/mastering/order`, `/recording/book`, `/recording/tour`, `/offer` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians,
   their capacity, their prices and the discounts are data, edited in `/admin`, never constants in the code. A
   prerendered page names no discount, and no page or HTML outside `/admin` shows a discount code.
 - English paths in every locale: `/de/contact`, never `/de/kontakt`. English is unprefixed.

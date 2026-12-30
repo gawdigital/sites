@@ -56,7 +56,7 @@ export interface BusyReading {
   problems: BusyProblem[];
 }
 
-/** An event the booking system puts into one of the studio's own calendars: a confirmed recording session. */
+/** An event the booking system puts into one of the studio's own calendars: a confirmed recording session, or a tour of the studio. */
 export interface StudioEvent {
   /** Our booking's id; the event's UID is derived from it and the calendar (`uid.ts`), which makes writes idempotent. */
   bookingId: string;
@@ -65,6 +65,8 @@ export interface StudioEvent {
   summary: string;
   description?: string;
   location?: string;
+  /** Not agreed yet: it takes its time all the same, and every calendar shows it as unconfirmed. */
+  tentative?: boolean;
 }
 
 export interface WriteResult {

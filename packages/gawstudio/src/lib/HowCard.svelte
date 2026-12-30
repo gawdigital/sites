@@ -7,7 +7,7 @@
 
   const STEPS = [1, 2, 3] as const;
 
-  let { name, image, order, href }: { name: Service; image: string; order: number; href?: string } = $props();
+  let { name, image, order, href }: { name: Service | 'tour'; image: string; order: number; href?: string } = $props();
 
   const { t } = get();
 </script>

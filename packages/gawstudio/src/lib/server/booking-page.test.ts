@@ -9,7 +9,7 @@ import type { MemoryD1 } from './db/testing.ts';
 import { forgetCalendar } from './studio-calendar.ts';
 
 const env: Record<string, unknown> = {};
-mock.module('cloudflare:workers', () => ({ env }));
+mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
 const { bookableDays } = await import('./booking-page.ts');
 const route = await import('../../routes/[[lang=locale]]/recording/book/+page.server.ts');
 

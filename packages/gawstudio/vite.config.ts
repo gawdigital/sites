@@ -9,7 +9,7 @@ import { LOCALES, pathOf } from '@gaw/i18n/locale.ts';
 
 // Every prerendered route of `PAGES` in `src/lib/site.ts`, which cannot be imported here: it pulls in the
 // stylesheets and the font. A page added there is added here, unless it is rendered on request as the two
-// order pages and the booking are (their prices are in the database).
+// order pages, the booking and the tour are (their prices and free times are not known when the site is built).
 const PAGES = ['/', '/recording', '/mix', '/mastering', '/contact', '/terms', '/privacy'];
 const FORMS = ['/contact'];
 
@@ -22,7 +22,7 @@ const entries = LOCALES.flatMap((locale) => [
 
 export default defineConfig({
   plugins: [
-    sveltekit({ adapter: adapter(), prerender: { entries } }),
+    sveltekit({ adapter: adapter({ config: 'wrangler.adapter.jsonc', platformProxy: { configPath: 'wrangler.jsonc' } }), prerender: { entries } }),
     // Writes `src/i18n-schema.d.ts` from the config's own loaders, on `vite build` and while `vite dev` runs.
     typegen({ config: 'src/lib/translations/index.ts', extractParams: { from: 'sveltekit-i18n' } }),
     // `dev:https` serves over HTTPS with a self-signed certificate (the browser asks once), for a phone on the network.

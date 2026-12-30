@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import { at, span } from './booking/testing.ts';
 import { icloud, strict } from './calendars/testing.ts';
 import { uidForBooking } from './calendars/index.ts';
-import { forgetCalendar, studioBusy } from './studio-calendar.ts';
+import { forgetCalendar, studioBusy, studioCalendar } from './studio-calendar.ts';
 
 const binding = { username: 'name@example.com', password: 'abcd-efgh-ijkl-mnop', name: 'Studio - Test' };
 const NOW = at('2027-01-04', '10:00');
@@ -65,7 +65,7 @@ describe('the studio’s calendar', () => {
 
   test('a silent server fails it once the patience is over', async () => {
     const silent = ((_: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))) as unknown as typeof fetch;
-    await expect(studioBusy(binding, NOW, TO, NOW, silent, 5)).rejects.toMatchObject({ name: 'TimeoutError' });
+    await expect(studioBusy(binding, NOW, TO, NOW, silent, { patience: 5 })).rejects.toMatchObject({ name: 'TimeoutError' });
   });
 
   test('refused credentials fail it, and are not tried again for ten minutes', async () => {
@@ -124,5 +124,50 @@ describe('the studio’s calendar', () => {
     const { fetch, asked } = icloud([['Studio - Test', []]]);
     await studioBusy(binding, NOW, TO, NOW + 90_000, fetch);
     expect(asked).toHaveLength(4);
+  });
+
+  test('taking a time asks iCloud whatever is remembered, a failure too', async () => {
+    const down = (async () => new Response(null, { status: 503 })) as unknown as typeof fetch;
+    await expect(studioBusy(binding, NOW, TO, NOW, down)).rejects.toThrow('503');
+    const { fetch, asked } = icloud([['Studio - Test', [event('0900', '1000')]]]);
+    expect(await studioBusy(binding, NOW, TO, NOW + 1, fetch, { fresh: true })).toHaveLength(1);
+    await studioBusy(binding, NOW, TO, NOW + 2, fetch, { fresh: true });
+    expect(asked.filter((request) => request.startsWith('REPORT'))).toHaveLength(2);
+  });
+});
+
+describe('an event of ours', () => {
+  const tour = { bookingId: 'tour-1', start: at('2027-01-05', '10:00'), end: at('2027-01-05', '10:30'), summary: 'Tour' };
+
+  test('is written, read back as what it is, confirmed and removed; every page after it sees it', async () => {
+    const { fetch } = icloud([['Studio - Test', []]]);
+    const seen = () => studioBusy(binding, NOW, TO, NOW, fetch);
+    expect(await seen()).toEqual([]);
+    const calendar = studioCalendar(binding, NOW, fetch);
+    expect(await calendar.has('tour-1')).toBe(false);
+    await calendar.write({ ...tour, tentative: true });
+    expect(await calendar.has('tour-1')).toBe(true);
+    expect(await seen()).toEqual([{ start: tour.start, end: tour.end, kind: 'tour', unconfirmed: true }]);
+    await calendar.write(tour);
+    expect(await seen()).toEqual([{ start: tour.start, end: tour.end, kind: 'tour' }]);
+    await calendar.write({ ...tour, bookingId: 'order-1' });
+    expect((await seen()).map(({ kind }) => kind)).toEqual(['tour', 'session']);
+    await calendar.remove('tour-1');
+    await calendar.remove('tour-1');
+    expect(await calendar.has('tour-1')).toBe(false);
+  });
+
+  test('goes to the calendar with that name only', async () => {
+    const { fetch, asked } = icloud([['Studio', []], ['Studio - Test', []]]);
+    await studioCalendar(binding, NOW, fetch).write(tour);
+    expect(asked.filter((request) => request.startsWith('PUT')).every((request) => request.includes('/calendars/1/'))).toBe(true);
+    await expect(studioCalendar({ ...binding, name: 'Other' }, NOW, fetch).write(tour)).rejects.toMatchObject({ kind: 'not-found' });
+  });
+
+  test('a calendar that moved is looked up again', async () => {
+    await studioBusy(binding, NOW, TO, NOW, icloud([['Studio - Test', []]]).fetch);
+    const { fetch, asked } = icloud([[ 'Studio', []], ['Studio - Test', []]], { gone: [0] });
+    await studioCalendar(binding, NOW, fetch).write(tour);
+    expect(asked.at(-1)).toContain('PUT https://p01-caldav.icloud.com/1/calendars/1/');
   });
 });

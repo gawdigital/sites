@@ -111,6 +111,8 @@ h2 em{color:var(--green)}
 .card.map>img+.in::before{background:linear-gradient(to top,rgba(32,41,50,.9) 0,rgba(32,41,50,.72) 45%,rgba(32,41,50,0) 72%)}
 /* a card's button: its label's own width at least the shared one, 36 px under the text */
 .in>.btn{align-self:flex-end;max-width:100%;margin-top:var(--foot)}
+/* the second, quieter way under a button */
+.in>.tour{align-self:flex-end;margin-top:20px}
 .btn.go{--br:0,255,188;background:var(--green);color:var(--on-green)}
 :root[data-theme="light"] .btn.go{--br:0,165,131}
 .tag.go{background:var(--green);color:var(--on-green)}

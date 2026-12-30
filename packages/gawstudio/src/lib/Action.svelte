@@ -8,7 +8,7 @@
   // is worked out there, for each currency, engineer and number of songs, or for a block and a day of recording, by what
   // charges the order; the script here only looks one up. Crowns and euros are two price lists, never converted: the visitor chooses one of them, and
   // the choice is kept in this browser for the next page.
-  import { localeOf } from '@gaw/i18n/locale.ts';
+  import { localeOf, pathOf } from '@gaw/i18n/locale.ts';
   import Field from '@gaw/ui/Field.svelte';
   import Select from '@gaw/ui/Select.svelte';
   import TextArea from '@gaw/ui/TextArea.svelte';
@@ -27,7 +27,7 @@
   import type { ANYONE } from './server/orders/catalogue.ts';
   import type { PriceRow } from './server/orders/price-list.ts';
   import type { CodeFailure, OrderPageData } from './server/order-page.ts';
-  import { FORM_STYLES, type Service } from './site.ts';
+  import { FORM_STYLES, PAGES, type Service } from './site.ts';
   import { get } from './translations/index.ts';
 
   let { name, how, image, order, days, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much. */ order: OrderPageData; /** When a recording can be booked; absent when that could not be read. */ days?: BookableDays; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
@@ -191,6 +191,7 @@
           {/if}
           <!-- Disabled until the form is wired (issue #29): nothing can be sent, by the button or by Enter. -->
           {#if first}<button class="btn" type="submit" disabled>{ordered ? t('form.add_to_cart') : action}</button>{/if}
+          {#if !ordered}<a class="ln tour" href={pathOf(PAGES.tour.route, locale)}>{t('common.tour')}</a>{/if}
         </form>
       </div>
     </Card>

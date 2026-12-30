@@ -9,15 +9,6 @@ import admin from './styles/admin.css?raw';
 import form from './styles/form.css?raw';
 import css from './styles/site.css?raw';
 
-/** The canonical origin, for canonical and hreflang links once the site is launched. */
-export const ORIGIN = 'https://gawstudio.cz';
-
-/**
- * Until the launch the pages ask not to be indexed: the copy is provisional and gawstudio.cz still serves the old
- * site. Turning this on swaps the `noindex` for the canonical and hreflang links.
- */
-export const LAUNCHED = false;
-
 /**
  * The day the terms and the privacy policy are in force from, as `2027-01-31`: they say it at their top. Without one they
  * say that they are drafts, which is so until a lawyer has checked them. The launch needs the day.
@@ -35,9 +26,9 @@ export type Service = 'recording' | 'mix' | 'mastering';
 /** A service's second page: recording is booked, the online services are ordered. */
 export type ActionPage = `${Service}_action`;
 
-export type PageName = 'home' | Service | ActionPage | 'contact' | 'offer' | LegalPage | 'admin' | 'error';
+export type PageName = 'home' | Service | ActionPage | 'tour' | 'contact' | 'offer' | LegalPage | 'admin' | 'error';
 
-export type NavId = Exclude<PageName, ActionPage | 'offer' | LegalPage | 'admin' | 'error'>;
+export type NavId = Exclude<PageName, ActionPage | 'tour' | 'offer' | LegalPage | 'admin' | 'error'>;
 
 export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   home: { route: '/', nav: 'home' },
@@ -45,6 +36,7 @@ export const PAGES: Record<PageName, { route: string; nav?: NavId }> = {
   mix: { route: '/mix', nav: 'mix' },
   mastering: { route: '/mastering', nav: 'mastering' },
   recording_action: { route: '/recording/book', nav: 'recording' },
+  tour: { route: '/recording/tour', nav: 'recording' },
   mix_action: { route: '/mix/order', nav: 'mix' },
   mastering_action: { route: '/mastering/order', nav: 'mastering' },
   contact: { route: '/contact', nav: 'contact' },
@@ -60,14 +52,6 @@ export const NAV: readonly NavId[] = ['home', 'recording', 'mix', 'mastering', '
 
 /** The footer's links. */
 export const FOOT: readonly LegalPage[] = ['terms', 'privacy'];
-
-/** Where the studio is; the country follows in the page's language. */
-export const STUDIO = {
-  name: 'G.A.W.Studio',
-  street: 'Šimáčkova 906/21',
-  city: '170 00 Praha 7 – Holešovice',
-  map: 'https://www.google.com/maps/search/?api=1&query=%C5%A0im%C3%A1%C4%8Dkova+906%2F21%2C+170+00+Praha+7',
-} as const;
 
 /**
  * Without JavaScript the overlay cannot open, so a phone keeps the menu's links on the page, under the badge; and the
@@ -85,3 +69,4 @@ export const FORM_STYLES = `<style>${formCss('')}${formFieldsCss('')}${ADDITIONS
 export const ADMIN_STYLES = `<style>${admin}</style>`;
 
 export { accent } from './claim.ts';
+export { LAUNCHED, ORIGIN, STUDIO } from './studio.ts';
