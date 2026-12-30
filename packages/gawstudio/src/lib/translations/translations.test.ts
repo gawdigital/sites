@@ -49,6 +49,24 @@ describe('the translation files', () => {
     }
   });
 
+  test('German is on first-name terms too', async () => {
+    const formalIn = (copy: string) => copy.match(/(?<!\p{L})(?:Ihr(?:e[nmrs]?)?|Ihnen|\p{L}+en Sie)(?!\p{L})/gu) ?? [];
+    for (const words of ['Ihre', 'Ihnen', 'Hören Sie']) expect(formalIn(`Ja, ${words}.`)).toEqual([words]);
+    for (const ns of namespaces.filter((n) => n !== 'admin' && n !== 'discounts')) {
+      // A listener's quote speaks of the studio: `Ihre Master` is theirs, not yours.
+      const { quote: _, ...copy } = await read(join(ns, 'de.json'));
+      expect({ ns, formal: formalIn(JSON.stringify(copy)) }).toEqual({ ns, formal: [] });
+    }
+  });
+
+  test('files go through the site itself, and no page is titled with a slogan', async () => {
+    for (const locale of ['en', 'de', 'cs']) {
+      for (const ns of namespaces) expect(JSON.stringify(await read(join(ns, `${locale}.json`)))).not.toMatch(/wetransfer/i);
+      expect((await read(`home/${locale}.json`)).page_title).toBe('G.A.W.Studio');
+      for (const ns of ['recording', 'mix', 'mastering', 'contact']) expect((await read(`${ns}/${locale}.json`)).page_title).toMatch(/^[^·]+ · G\.A\.W\.Studio$/);
+    }
+  });
+
   test('no page is left without a namespace', () => {
     expect(namespaces.sort()).toEqual(['', 'admin', 'contact', 'discounts', 'home', 'mastering', 'mix', 'offer', 'recording']);
   });

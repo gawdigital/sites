@@ -42,7 +42,7 @@
   </Card>
 {/snippet}
 
-<Shell {name} title={t(`${name}.page_title`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
+<Shell {name} title={t(`${name}.page_title`)} description={t(`${name}.meta_description`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
   {#snippet left()}
     {@render main()}
     {#if studio}{@render sample()}{/if}

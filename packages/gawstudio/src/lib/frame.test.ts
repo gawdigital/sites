@@ -51,10 +51,9 @@ describe('the hatch at the foot of the shorter column', () => {
   });
 });
 
-test('a card casts its shadow without a spread, and a plain one clips nothing', () => {
-  const [card] = rules(site, '.card');
-  const shadow = /box-shadow:(.*)/.exec(card!)![1]!;
-  for (const layer of shadow.split(/,(?=0 0)/)) expect(layer).toMatch(/^0 0 calc\([^)]*\)\) var\(--shade\)$/);
+test('a card casts the shared shadow, none of its own, and a plain one clips nothing', () => {
+  expect(rules(base, '.card').join(';')).toContain('box-shadow:');
+  for (const selector of ['.card', '.card.plain', '.card.sq', '.card.map', '.card.free']) expect(rules(site, selector).join(';')).not.toContain('box-shadow');
   expect(rules(site, '.card.plain').join(';')).toContain('overflow:visible');
 });
 

@@ -11,6 +11,7 @@
   import { FIELDS, SUBMIT, TURNSTILE, script } from '@gaw/ui/scripts.ts';
   import { PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY } from '$app/env/public';
 
+  import thanks from './art/mix-quote.webp';
   import { TOPICS, type Topic } from './topics.ts';
   import { get } from './translations/index.ts';
 
@@ -33,7 +34,7 @@
 <!-- The thanks' check mark is painted with one. -->
 {@html GRADIENTS}
 <!-- `plain`: a card without a picture, as the order forms' are. -->
-<FormCard class="plain" sent={state === 'sent'} thanks={t('contact.thank_you')} reply={t('contact.reply')}><input type="hidden" name="locale" value={locale}><input type="hidden" name="source" value="contact">
+<FormCard class="plain" sent={state === 'sent'} thanks={t('contact.thank_you')} reply={t('contact.reply')}>{#snippet picture()}<img src={thanks} alt="" width="1024" height="1024" loading="lazy" decoding="async" />{/snippet}<input type="hidden" name="locale" value={locale}><input type="hidden" name="source" value="contact">
   <h2 class="big">{t('contact.write')}</h2>
   <p>{t('contact.write_text')}</p>
   <Field label={t('form.email')} name="email" type="email" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="name@example.com" status={empty} />

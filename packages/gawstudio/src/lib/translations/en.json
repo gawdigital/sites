@@ -63,7 +63,6 @@
     "morning": "9:00 – 13:00",
     "afternoon": "14:00 – 18:00",
     "tracks": "Number of songs (max. 5 min.)",
-    "link": "WeTransfer link",
     "engineer": "Engineer",
     "choose_option": "Select your option...",
     "preprocess": "Preprocess",
@@ -82,7 +81,8 @@
     "note": "Note",
     "required_empty": "Required, not filled in yet.",
     "filled": "Filled in.",
-    "not_valid": "Not valid yet."
+    "not_valid": "Not valid yet.",
+    "upload": "You upload your files right here on the web, as soon as you have paid."
   },
   "discount": {
     "title": "Discounts",

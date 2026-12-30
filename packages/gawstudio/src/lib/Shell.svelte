@@ -24,6 +24,7 @@
   let {
     name,
     title,
+    description,
     claim,
     tabs,
     nav,
@@ -33,6 +34,8 @@
   }: {
     name: PageName;
     title: string;
+    /** One sentence for a search result or a shared link. */
+    description?: string;
     /** The page's claim, with its line breaks. */
     claim: string;
     /** A service's two pages under its claim: Info, and the way to book or order it. */
@@ -74,6 +77,13 @@
   <!-- Before the first paint: the day or night the visitor chose (localStorage `theme`, as on the other sites), and its favicon. -->
   {@html inline(THEME_HEAD)}
   <title>{title}</title>
+  {#if description}
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="G.A.W.Studio" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+  {/if}
   {@html STYLES}
   <!-- After the styles, before the page: the desktop design scaled to the window. -->
   {@html inline(FIT_HEAD)}

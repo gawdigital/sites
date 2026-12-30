@@ -63,7 +63,6 @@
     "morning": "9:00 – 13:00",
     "afternoon": "14:00 – 18:00",
     "tracks": "Počet skladeb (max. 5 min.)",
-    "link": "Odkaz na WeTransfer",
     "engineer": "Zvukař",
     "choose_option": "Vyber možnost...",
     "preprocess": "Preprocess",
@@ -82,7 +81,8 @@
     "note": "Poznámka",
     "required_empty": "Povinné, zatím nevyplněno.",
     "filled": "Vyplněno.",
-    "not_valid": "Zatím neplatné."
+    "not_valid": "Zatím neplatné.",
+    "upload": "Soubory nahraješ přímo tady na webu, hned po zaplacení."
   },
   "discount": {
     "title": "Slevy",

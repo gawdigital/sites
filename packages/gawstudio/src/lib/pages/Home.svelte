@@ -14,7 +14,7 @@
   const locale = $derived(localeOf(page.url.pathname));
 </script>
 
-<Shell name="home" title={t('home.page_title')} claim={t('home.claim')}>
+<Shell name="home" title={t('home.page_title')} description={t('home.meta_description')} claim={t('home.claim')}>
   {#snippet left()}
     <Card image={recording} eager order={1}>
       <h2>{t('common.recording')}</h2>

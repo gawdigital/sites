@@ -65,7 +65,7 @@
 
 <svelte:head>{@html FORM_STYLES}</svelte:head>
 
-<Shell name={`${name}_action`} title={t(`${name}.action_title`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
+<Shell name={`${name}_action`} title={t(`${name}.action_title`)} description={t(`${name}.action_description`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
   {#snippet left()}
     {#if ordered && image}
       <Card {image} eager order={3}>
@@ -91,7 +91,8 @@
                 <label class="fsw"><input type="checkbox" name="preprocess" /><span class="sw" aria-hidden="true"></span><span><b>{t('form.preprocess')}</b>{t('form.preprocess_text')}</span></label>
               {/if}
               <Select label={t('form.tracks')} name="tracks" options={songs} placeholder="–" value="1" status={empty} />
-              <Field label={t('form.link')} name="link" type="url" title="https://wetransfer.com/downloads/…" status={empty} />
+              <!-- The files themselves come after the payment (issue #46), on the order's own page. -->
+              <p class="help">{t('form.upload')}</p>
               <TextArea label={t('form.notes')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
               <!-- The price with VAT is the one that counts; what it is made of is under it. -->
               <div class="fsum" aria-live="polite" aria-atomic="true">

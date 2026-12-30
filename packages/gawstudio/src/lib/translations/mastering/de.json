@@ -1,11 +1,13 @@
 {
   "page_title": "Mastering · G.A.W.Studio",
   "claim": "Lass es<br>strahlen...",
-  "sample_text": "Hören Sie den Unterschied: derselbe Mix vor dem Mastering und danach.",
-  "step_1": "Laden Sie Ihren Track über WeTransfer hoch (ein kostenloser Dienst zum Teilen von Dateien).",
-  "step_2": "Bestellen Sie über unser Buchungssystem und fügen Sie Ihren WeTransfer-Link bei.",
-  "step_3": "Ihren Master erhalten Sie innerhalb von 5 Werktagen nach der Zahlung.",
+  "sample_text": "Hör dir den Unterschied an: derselbe Mix vor dem Mastering und danach.",
+  "step_1": "Wähl deine Leistung und einen Termin aus und bezahl im Voraus.",
+  "step_2": "Lade deinen Mix direkt hier auf der Website hoch.",
+  "step_3": "Innerhalb von 5 Werktagen nach Erhalt der Quelldateien lädst du hier auch den fertigen Master herunter. Nach 30 Tagen löschen wir die Dateien.",
   "action_title": "Mastering bestellen · G.A.W.Studio",
   "quote": "Ihre Master höre ich sogar durch zwei Türen...",
-  "quote_by": "Der Nachbar von nebenan"
+  "quote_by": "Der Nachbar von nebenan",
+  "meta_description": "Der Mix steht? Wir geben ihm den letzten Schliff, damit er im Stream, im Radio und im Auto gut klingt.",
+  "action_description": "Wähl Toningenieur und Anzahl der Songs und sieh sofort, was dein Mastering kostet."
 }

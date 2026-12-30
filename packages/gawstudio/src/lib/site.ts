@@ -45,10 +45,15 @@ export const NAV: readonly NavId[] = ['home', 'recording', 'mix', 'mastering', '
 
 /** Where the studio is; the country follows in the page's language. */
 export const STUDIO = {
+  name: 'G.A.W.Studio',
   street: 'Šimáčkova 906/21',
   city: '170 00 Praha 7 – Holešovice',
   map: 'https://www.google.com/maps/search/?api=1&query=%C5%A0im%C3%A1%C4%8Dkova+906%2F21%2C+170+00+Praha+7',
 } as const;
+
+/** An address a line each, as the design sets it: the postcode under the town, the country last. */
+export const addressHtml = ({ street, city }: { street: string; city: string }, country: string): string =>
+  [street, city.replace(/^(\d{3} \d{2}) (.+)$/, '$2<br>$1'), country].join('<br>');
 
 /**
  * Without JavaScript the overlay cannot open, so a phone keeps the menu's links on the page, under the badge; and the

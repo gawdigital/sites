@@ -2,10 +2,12 @@
   "page_title": "Mastering · G.A.W.Studio",
   "claim": "Nech to<br>vyniknout...",
   "sample_text": "Poslechni si rozdíl: stejný mix před masteringem a po něm.",
-  "step_1": "Nahraj svou skladbu přes WeTransfer (bezplatná služba pro sdílení souborů).",
-  "step_2": "Objednej v našem rezervačním systému a přilož odkaz na WeTransfer.",
-  "step_3": "Hotový master dostaneš do 5 pracovních dnů od zaplacení.",
+  "step_1": "Vyber si službu a termín a zaplať předem.",
+  "step_2": "Nahraj svůj mix přímo tady na webu.",
+  "step_3": "Do 5 pracovních dnů od obdržení zdrojových souborů si tady stáhneš hotový master. Soubory po 30 dnech mažeme.",
   "action_title": "Objednávka masteringu · G.A.W.Studio",
   "quote": "Jejich mastery slyším i přes dvoje dveře...",
-  "quote_by": "Soused odvedle"
+  "quote_by": "Soused odvedle",
+  "meta_description": "Mix je hotový? Dáme mu poslední lesk, ať zní dobře na streamu, v rádiu i v autě.",
+  "action_description": "Vyber si zvukaře a počet skladeb a hned uvidíš, na kolik tě mastering vyjde."
 }

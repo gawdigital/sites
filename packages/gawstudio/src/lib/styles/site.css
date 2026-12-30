@@ -3,13 +3,13 @@
    that is only its own: two columns under a claim, and the cards with a picture. Lengths are the shared design's
    pixels. The artwork alone (a picture's fade, the hatch) is measured in the studio design's, --px: its card is
    750 px wide, a column here 570. */
-:root{--bg:#1c2734;--ink:#0d0e11;--panel:#202932;--orange:#db8e5a;--green:#00ffbc;--shade:rgba(13,14,17,.6);--chipbg:rgba(255,255,255,.2);--rule:rgba(255,255,255,.12);--faint:rgba(255,255,255,.55);
+:root{--bg:#1c2734;--ink:#0d0e11;--panel:#202932;--orange:#db8e5a;--green:#00ffbc;--chipbg:rgba(255,255,255,.2);--rule:rgba(255,255,255,.12);--faint:rgba(255,255,255,.55);
   --page:var(--bg);--card:var(--ink);--blob:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:219,142,90;--xr2:219,142,90;--xm:219,142,90;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
   --chip:var(--chipbg);--line:transparent;--noise-op:.12;--px:.76px;
   /* a bordered control's edge and the verification box's fill, the indicator's two colours: the form spec's tokens */
   --fb:var(--line);--fbg:var(--chip);--fok:var(--green);--fbad:var(--pink)}
 /* Day: a light page and light panels; the cards with pictures stay as dark as they are drawn. */
-:root[data-theme="light"]{--bg:#eef1f5;--panel:#fff;--orange:#c8703a;--shade:rgba(40,55,75,.22);--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
+:root[data-theme="light"]{--bg:#eef1f5;--panel:#fff;--orange:#c8703a;--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
   --page:var(--bg);--card:var(--ink);--blob:#b9c6d6;--text:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:200,112,58;--xr2:200,112,58;--xm:200,112,58;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
   --chip:var(--chipbg);--line:transparent;--noise-op:.1}
 .home,.card:not(.plain),.hatch,.mmenu.mm-a{--orange:#db8e5a;--x:#db8e5a;--xt:#db8e5a;--xg:#db8e5a;--on-x:#0d0e11}
@@ -50,8 +50,8 @@ html.fit .blob{--spx:calc(min(100vw,1292px)/1680/var(--fit,1))}
 .col.a{grid-column:1;grid-row:1/3}
 .head{grid-column:2;grid-row:1;min-height:318px;margin-bottom:60px;display:flex;flex-direction:column;justify-content:flex-end;gap:36px}
 .col.b{grid-column:2;grid-row:2}
-/* the other sites' 96 px, or what the claim's longest line (--n letters) leaves room for (`claim.ts`) */
-h1{font-size:min(96px,calc(570px/(var(--n)*.585)));line-height:.9583}
+/* one size for every page in the menu, or what a longer claim's longest line (--n letters) leaves room for (`claim.ts`) */
+h1{font-size:min(80px,calc(570px/(var(--n)*.585)));line-height:.9583}
 h1 em{color:var(--orange)}
 h2 em{color:var(--green)}
 .tabs{display:flex;align-items:center;gap:12px;margin:0;height:44px}
@@ -64,9 +64,9 @@ h2 em{color:var(--green)}
 /* The card: a dimmed picture that fades into the dark at its foot and sides (the design's inner shadow, drawn as
    two gradients: a blurred inset shadow this large shows seams), the content standing on that. A card is as tall as
    it is drawn (--tall), and its picture with it; a long text starts below the picture's faces (--from) and makes the
-   card grow under the picture, which fades out, rather than cover it or be cut off. Its shadow is two blurs and no
-   spread, which Safari is suspected of drawing with square corners. */
-.card{--tall:calc(950*var(--px));--from:calc(430*var(--px));isolation:isolate;flex:none;min-height:var(--tall);color:#fff;box-shadow:0 0 calc(50*var(--px)) var(--shade),0 0 calc(100*var(--px)) var(--shade)}
+   card grow under the picture, which fades out, rather than cover it or be cut off. Its shadow is the
+   other sites': one of its own, blurred evenly around the card, showed square corners on an iPad once a card tilted. */
+.card{--tall:calc(950*var(--px));--from:calc(430*var(--px));isolation:isolate;flex:none;min-height:var(--tall);color:#fff}
 .card.sq{--tall:calc(750*var(--px));--from:calc(260*var(--px))}
 .card.plain{background:var(--panel);color:var(--text)}
 /* Nothing in it reaches its corners, so it is not clipped: Safari clips a form's own layers (a text area, a select)
@@ -79,6 +79,10 @@ h2 em{color:var(--green)}
 .in>:is(h2,.tag){margin-bottom:0}
 .card h2{text-wrap:balance;overflow-wrap:break-word}
 .card p{max-width:100%;color:inherit;text-wrap:pretty}
+/* the map, as bright as it is drawn, fades into its own ground; it stands higher than the card, so that the pin is clear of the text */
+.card.map{background:#202932}
+.card.map>img{top:calc(-170*var(--px));opacity:1;-webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent 92%);mask-image:linear-gradient(to bottom,#000 60%,transparent 92%)}
+.card.map>img+.in::before{background:linear-gradient(to top,rgba(32,41,50,.9) 0,rgba(32,41,50,.72) 45%,rgba(32,41,50,0) 72%)}
 /* The tilt's sheen is drawn for the theme's own cards, a shade in the light one: over a picture, dark in both, it is
    turned to light and as faint as in the dark theme. */
 :root[data-theme="light"] .card:not(.plain).tilt:after{filter:brightness(0) invert(1)}
@@ -142,6 +146,7 @@ h2 em{color:var(--green)}
   .card{--from:calc(540*var(--px))}
   .card.sq{--from:calc(330*var(--px))}
   .card>img{height:auto;aspect-ratio:1;-webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent);mask-image:linear-gradient(to bottom,#000 45%,transparent)}
+  .card.map>img{top:0;aspect-ratio:1}
   .card>img+.in{padding-top:max(0px,var(--from) - 24px)}
   .room{display:none}
 }

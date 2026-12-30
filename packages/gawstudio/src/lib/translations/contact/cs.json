@@ -1,9 +1,9 @@
 {
   "page_title": "Kontakt · G.A.W.Studio",
-  "claim": "Ozvi<br>se...",
+  "claim": "Napiš<br>nám...",
   "billing": "Fakturační údaje",
   "vat": "DIČ: {{dic}}",
-  "write": "Napiš nám",
+  "write": "Co máš na srdci?",
   "write_text": "Řekni nám, na čem pracuješ. Zpráva dorazí přímo do studia.",
   "topic": "Téma",
   "other": "Něco jiného",
@@ -16,5 +16,6 @@
   "invalid": "Zkontroluj prosím formulář: potřebujeme platný e-mail a zprávu.",
   "verification": "Ověření se nezdařilo. Zkus to prosím znovu.",
   "rate": "Příliš mnoho zpráv za krátkou dobu. Počkej prosím minutu a zkus to znovu.",
-  "failed": "Zprávu se nepodařilo odeslat. Zkus to prosím později."
+  "failed": "Zprávu se nepodařilo odeslat. Zkus to prosím později.",
+  "meta_description": "Máš dotaz nebo chceš nahrávat? Napiš nám. Najdeš tu i adresu studia."
 }

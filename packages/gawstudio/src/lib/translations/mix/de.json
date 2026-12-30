@@ -1,11 +1,13 @@
 {
   "page_title": "Mix · G.A.W.Studio",
   "claim": "Gib ihm<br>Wumms...",
-  "sample_text": "Hören Sie den Unterschied: derselbe Song vor dem Mix und danach.",
-  "step_1": "Laden Sie Ihre Spuren über WeTransfer hoch (ein kostenloser Dienst zum Teilen von Dateien).",
-  "step_2": "Bestellen Sie über unser Buchungssystem und fügen Sie Ihren WeTransfer-Link bei.",
-  "step_3": "Ihren Stem-Mix erhalten Sie innerhalb von 5 Werktagen nach der Zahlung.",
+  "sample_text": "Hör dir den Unterschied an: derselbe Song vor dem Mix und danach.",
+  "step_1": "Wähl deine Leistung und einen Termin aus und bezahl im Voraus.",
+  "step_2": "Lade deine Spuren direkt hier auf der Website hoch.",
+  "step_3": "Innerhalb von 5 Werktagen nach Erhalt der Quelldateien lädst du hier auch den fertigen Mix herunter. Nach 30 Tagen löschen wir die Dateien.",
   "action_title": "Mix bestellen · G.A.W.Studio",
   "quote": "Mit ihren Mixes bin ich immer zufrieden...",
-  "quote_by": "Deine stylische Oma"
+  "quote_by": "Deine stylische Oma",
+  "meta_description": "Alles aufgenommen, aber es zündet noch nicht? Schick uns deine Spuren, wir mischen sie so, dass sie Leute bewegen.",
+  "action_description": "Wähl Toningenieur und Anzahl der Songs und sieh sofort, was dein Mix kostet."
 }
