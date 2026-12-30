@@ -80,8 +80,10 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
   what the visitor has taken, and say so. The checkout judges again and, given `expectedTotal`, answers
   `price-changed` with the new quote instead of charging more than the page showed.
 - **The visitor's.** `__Host-discounts` holds the id of the offer taken and of the discount a code belongs to. The id
-  of a discount with a code is random, never in any page, and as good as the code; a discount that was open cannot
-  be given a code later, since its id has been public.
+  of a discount with a code is random and as good as the code: only whoever has given the code gets it, in their cookie
+  and in the pages made for them, and the admin has it. So a new code does not take the discount from those who have
+  activated it with the old one; for that it is switched off and another is added. A discount that was open cannot be
+  given a code later, since its id has been public.
 - **Lowest price of 30 days.** Worked out from `price_history` and `discount_history`, and shown when a discount open
   to everybody is in the price (not for tiers, codes, chosen customers or a first order).
 
@@ -265,7 +267,9 @@ credentials never go into the repository.
 
 1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
-   needs them is uploaded: without migrations 0003 and 0004 the order pages answer 503. Migrations are append-only: add
+   needs them is uploaded: without migrations 0003 and 0004 the order pages answer 503. Save no
+   price until the version that came with 0004 is live everywhere: the one before it writes no `price_history`, so the
+   lowest price of 30 days would be wrong. Migrations are append-only: add
    `0005_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`

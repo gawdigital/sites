@@ -36,7 +36,7 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
   JavaScript (Turnstile excepted). `/api/contact` is the only server route. Exceptions, in gawstudio only: `/mix/order`,
   `/mastering/order`, `/offer` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians,
   their capacity, their prices and the discounts are data, edited in `/admin`, never constants in the code. A
-  prerendered page names no discount, and no page or HTML shows a discount code.
+  prerendered page names no discount, and no page or HTML outside `/admin` shows a discount code.
 - English paths in every locale: `/de/contact`, never `/de/kontakt`. English is unprefixed.
 - Background hatch groups never sit on the page's centre line (the gap between two columns) one under another: one
   on it is fine, two in a row look like a column. Alternate them left and right (see `hatch.ts`, `hatch.test.ts`).

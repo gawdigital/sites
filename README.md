@@ -210,7 +210,8 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
    `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --remote`. No workflow does it.
    **Migration 0004 (discounts, prices with VAT) goes before the first version that has them**, previews included:
    without it the order pages and `/offer` answer 503 and the admin fails. The version before it goes on working with
-   it, but takes every price as one without VAT: do not save prices with VAT until the new version is live everywhere.
+   it, but takes every price as one without VAT and notes no change in `price_history`, from which the lowest price of
+   30 days is worked out: **save no price in the admin until the new version is live everywhere**, previews included.
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
    the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
    `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several
