@@ -89,6 +89,11 @@ export class TourRepository {
     return changesOf(results[0]) === 1;
   }
 
+  /** Whether another request has just taken a time in `[start, end)`, which the calendar may not show yet. */
+  async justTaken({ start, end }: Pick<Tour, 'start' | 'end'>, now: number): Promise<boolean> {
+    return (await this.#db.prepare(`SELECT 1 AS found FROM tours WHERE status <> 'declined' AND ${RECENT} ? AND start_at < ? AND end_at > ?`).bind(now - WRITING, end, start).first()) !== null;
+  }
+
   /** How far the same visitor's request for the same time got, if there was one just now: the form sent twice is one request. */
   async justAsked(email: string, start: number, now: number): Promise<'announced' | 'writing' | undefined> {
     const row = await this.#db
@@ -169,11 +174,14 @@ export class TourRepository {
     await this.#db.prepare('UPDATE tours SET decided_at = 0 WHERE id = ? AND told_at IS NULL').bind(id).run();
   }
 
-  /** The tours still to come that were decided without their visitors knowing. */
-  async unfinished(now: number, limit = 10): Promise<Tour[]> {
+  /**
+   * The tours still to come that were decided without their visitors knowing. The confirmed ones also when their time
+   * passed after `since`: the calendar may have them later.
+   */
+  async unfinished(now: number, since = now, limit = 10): Promise<Tour[]> {
     const result = await this.#db
-      .prepare(`SELECT ${COLUMNS} FROM tours WHERE status <> 'pending' AND told_at IS NULL AND decided_at <= ? AND start_at > ? ORDER BY start_at LIMIT ?`)
-      .bind(now - WRITING, now, limit)
+      .prepare(`SELECT ${COLUMNS} FROM tours WHERE status <> 'pending' AND told_at IS NULL AND decided_at <= ?1 AND (start_at > ?2 OR (status = 'confirmed' AND start_at > ?3)) ORDER BY start_at <= ?2, start_at LIMIT ?4`)
+      .bind(now - WRITING, now, since, limit)
       .all<Row>();
     return rowsOf<Row>(result).map(tour);
   }

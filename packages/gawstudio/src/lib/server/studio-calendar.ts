@@ -115,6 +115,8 @@ export async function studioBusy(
 export interface StudioCalendar {
   write(event: StudioEvent): Promise<void>;
   remove(bookingId: string): Promise<void>;
+  /** Whether an event is in it, whenever that is. */
+  has(bookingId: string): Promise<boolean>;
   read(from: number, to: number): Promise<Busy[]>;
 }
 
@@ -148,6 +150,7 @@ export function studioCalendar(binding: CalendarBinding, now: number, fetch: typ
       remembered = undefined;
       await change(work);
     },
+    has: (bookingId) => at((provider, calendar) => provider.has(calendar, bookingId)),
     read: (from, to) => studioBusy(binding, from, to, now, fetch, { fresh: true }),
   };
 }

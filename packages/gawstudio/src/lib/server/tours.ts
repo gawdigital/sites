@@ -140,7 +140,7 @@ export async function requestTour(wish: TourWish, context: TourContext): Promise
       if (own >= OWN || waiting >= WAITING) return 'many';
       if (takenBy(tour, busy, rangeAt(now))) return 'taken';
       if (await tours.request(tour, await hashToken(token), revision, now)) break;
-      if (round === ROUNDS) return 'failed';
+      if (round === ROUNDS) return (await tours.justTaken(tour, now)) ? 'taken' : 'failed';
     }
   } catch (cause) {
     console.error('tour: what is free could not be read', cause);
@@ -185,10 +185,10 @@ export async function asInCalendar(tour: Tour, { db, calendar, now }: Pick<TourC
 /**
  * Makes the decision ours to carry out. A confirmation needs the time to be the request's still: somebody may have
  * deleted its event, and somebody else taken the time. One moved in the calendar takes its new time over, and is only
- * confirmed when the studio has seen that. A confirmation that only its visitor's mail is missing from is not written
- * again when its event is gone (`gone`): somebody called the tour off.
+ * confirmed when the studio has seen that. Nothing is written or sent (`gone`) when its event is somewhere far off, or is
+ * no more although the tour was confirmed: somebody called it off.
  */
-async function claim(tour: Tour, status: Decision, { db, now }: TourContext): Promise<'claimed' | 'settled' | 'moved' | 'gone' | 'clash'> {
+async function claim(tour: Tour, status: Decision, { db, calendar, now }: TourContext): Promise<'claimed' | 'settled' | 'moved' | 'gone' | 'clash'> {
   const tours = new TourRepository(db);
   if (status === 'declined') return (await tours.decide(tour.id, status, now)) ? 'claimed' : 'settled';
   for (let round = 0; round < ROUNDS; round++) {
@@ -199,7 +199,7 @@ async function claim(tour: Tour, status: Decision, { db, now }: TourContext): Pr
       await tours.move(tour.id, own);
       return own.start <= now ? 'settled' : 'moved';
     }
-    if (!own && tour.status === 'confirmed') return 'gone';
+    if (!own && (tour.status === 'confirmed' || (await calendar.has(tour.id)))) return 'gone';
     if (busy.some((entry) => entry !== own && entry.start < tour.end && entry.end > tour.start)) return 'clash';
     if (await tours.decide(tour.id, status, now, revision)) return 'claimed';
   }
@@ -250,7 +250,7 @@ export async function afterTours(context: TourContext): Promise<void> {
   const tours = new TourRepository(db);
   await tours.purge(now);
   await tidy(tours, context);
-  for (const tour of await tours.unfinished(now)) {
+  for (const tour of await tours.unfinished(now, now - BEHIND)) {
     const outcome = await decideTour(tour, tour.status as Decision, context);
     if (outcome !== 'done') console.error(`tour: a decision its visitor does not know of could not be finished: ${outcome}`);
   }

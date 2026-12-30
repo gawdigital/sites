@@ -371,6 +371,39 @@ describe('a tour', () => {
     expect(both.sort()).toEqual(['many', 'sent']);
   });
 
+  test('is called taken while the event of whoever has the time is still being written', async () => {
+    expect(await requestTour(WISH, await context())).toBe('sent');
+    account.written.clear();
+    expect(await requestTour({ ...WISH, email: 'petr@example.com' }, await context())).toBe('taken');
+  });
+
+  test('confirmed without its visitor knowing, and moved to a later time, is finished after the first one has passed', async () => {
+    const tour = await ask();
+    delivers = false;
+    await decideTour(tour, 'confirmed', await context());
+    delivers = true;
+    moveTo('20270107T140000Z', '20270107T143000Z');
+    const params = { token: token() };
+    setSystemTime(TEN.end);
+    expect(await decisionPage({ params, url: new URL(`${ORIGIN}/cs/recording/tour/${params.token}`), setHeaders: () => {} })).toMatchObject({ when: 'čtvrtek 7. ledna 2027, 15:00–15:30', over: false });
+    setSystemTime(NOW);
+    db.sqlite.run(`UPDATE tours SET start_at = ${TEN.start}, end_at = ${TEN.end}`);
+    await afterTours(await context(TEN.end));
+    await afterTours(await context(TEN.end + 1000));
+    expect(mails).toHaveLength(2);
+    expect(mails[1]!.text).toContain('čtvrtek 7. ledna 2027, 15:00–15:30');
+  });
+
+  test('moved to another year is not written back to its first time', async () => {
+    const tour = await ask();
+    for (const [start, end] of [['20260106T090000Z', '20260106T093000Z'], ['20280106T090000Z', '20280106T093000Z']] as const) {
+      moveTo(start, end);
+      expect(await decideTour(tour, 'confirmed', await context())).toBe('gone');
+      expect(event()).toContain(start);
+    }
+    expect([mails.length, rows()]).toEqual([1, ['pending']]);
+  });
+
   test('is not called taken when only the state kept changing', async () => {
     const prepare = spyOn(db, 'batch').mockImplementation(async () => [{ meta: { changes: 0 } }, { meta: { changes: 0 } }] as never);
     expect(await requestTour(WISH, await context())).toBe('failed');
@@ -421,19 +454,16 @@ describe('a tour', () => {
   });
 
   test('the form whose verification the same form has just spent ends as that one does', async () => {
-    // The first one is not in the database yet when the second one looks; by the time Turnstile refuses, it is.
+    // The first one is still looking at what is free when Turnstile refuses the second one.
     const real = network.getMockImplementation()!;
-    let first: Promise<unknown> | undefined;
+    let checks = 0;
     network.mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (!first && String(input).startsWith('https://challenges.cloudflare.com/')) {
-        first = post();
-        await first;
-        return Response.json({ success: false });
-      }
+      if (String(input).startsWith('https://challenges.cloudflare.com/')) return Response.json({ success: ++checks === 1 });
+      await Bun.sleep(50);
       return real(input, init);
     }) as typeof fetch);
-    expect(await post()).toMatchObject({ status: 303, location: '/cs/recording/tour?sent#contact' });
-    expect(await first).toMatchObject({ status: 303 });
+    for (const each of await Promise.all([post(), post()])) expect(each).toMatchObject({ status: 303, location: '/cs/recording/tour?sent#contact' });
+    expect([checks, mails.length]).toEqual([2, 1]);
     expect(rows()).toEqual(['pending']);
   });
 

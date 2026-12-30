@@ -54,13 +54,18 @@ function readWish(values: TourValues, locale: string): TourWish | undefined {
 /** How often, and how many times, the second of two same requests looks how the first one ends: for about as long as that can take. */
 const LOOK_AGAIN = 300;
 const LOOKS = 60;
+/** How many times it looks for the first one that has spent its verification but not taken the time yet: for some three seconds. */
+const UNTIL_SEEN = 10;
 
-/** How a request just sent by the same visitor for the same time ends; `undefined` when there is none. */
-async function sameRequest(tours: TourRepository, { email, start }: TourWish, now: number): Promise<'sent' | 'processing' | 'failed' | undefined> {
+/** How a request just sent by the same visitor for the same time ends; `undefined` when there is none, or none turns up. */
+async function sameRequest(tours: TourRepository, { email, start }: TourWish, now: number, wait = 0): Promise<'sent' | 'processing' | 'failed' | undefined> {
+  let seen = false;
   for (let look = 0; look < LOOKS; look++) {
     const state = await tours.justAsked(email, start, now);
     if (state === 'announced') return 'sent';
-    if (state === undefined) return look === 0 ? undefined : 'failed';
+    if (state === 'writing') seen = true;
+    else if (seen) return 'failed';
+    else if (look >= wait) return undefined;
     await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN));
   }
   return 'processing';
@@ -84,10 +89,11 @@ export async function askForTour({ request, url }: Pick<RequestEvent, 'request' 
     // The same form sent twice: its verification holds only once, and the first one has taken the time already. Its end is this one's.
     outcome = await sameRequest(new TourRepository(db), wish, now);
     if (!outcome) {
-      if (await verified(secrets.TURNSTILE_SECRET_KEY, field(data, 'cf-turnstile-response'), ip)) outcome = await toTheEnd(requestTour(wish, await tourContext(db, url.origin, secrets, env, now)));
+      const proof = field(data, 'cf-turnstile-response');
+      if (await verified(secrets.TURNSTILE_SECRET_KEY, proof, ip)) outcome = await toTheEnd(requestTour(wish, await tourContext(db, url.origin, secrets, env, now)));
       else {
         // It may have been spent by the same form, which had not taken the time yet when this one looked.
-        outcome = await sameRequest(new TourRepository(db), wish, now);
+        outcome = proof ? await sameRequest(new TourRepository(db), wish, now, UNTIL_SEEN) : undefined;
         if (!outcome) return refuse('verification');
       }
     }
@@ -119,7 +125,7 @@ export async function decisionPage({ params, url, setHeaders }: DecisionEvent & 
   let tour = await tourOf(db, params.token);
   if (!tour) error(404, 'No such request');
   const now = Date.now();
-  if (tour.status === 'pending' && isOver(tour, now)) {
+  if ((tour.status === 'pending' || (tour.status === 'confirmed' && !tour.told)) && isOver(tour, now)) {
     try {
       tour = await asInCalendar(tour, await tourContext(db, url.origin, await mailSecrets(), await bindings(), now));
     } catch (cause) {
