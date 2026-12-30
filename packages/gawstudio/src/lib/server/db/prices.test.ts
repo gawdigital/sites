@@ -63,10 +63,20 @@ describe('the prices a new database gets after the migrations', () => {
     const past = all()[1]!.length;
     run();
     const after = (await catalogue.technicians())[0]!;
-    expect(after.prices).toEqual({ mix: { EUR: 20_000, CZK: 555_500 }, 'mix-preprocess': { CZK: 960_000 } });
+    expect(after.prices).toEqual({ mix: { EUR: 20_000, CZK: 555_500 } });
     expect((await recording.read()).prices).toEqual({ hour: { EUR: 9_900 }, block: { EUR: 13_500 }, day: { EUR: 27_000 } });
-    // Libor's prepared mix, and Nèro's two and Risto's one.
-    expect(all()[1]!.length).toBe(past + 4);
+    // Nèro's two and Risto's one.
+    expect(all()[1]!.length).toBe(past + 3);
+  });
+
+  test('add no prepared mix where the admin removed the mix, so that the form can still be saved', async () => {
+    const { catalogue, run } = onD1();
+    const { name, weeklyCapacity, position } = (await catalogue.technicians())[0]!;
+    const kept = { service: 'mastering', currency: 'EUR', amount: 10_000 } as const;
+    await catalogue.update('libor', 0, { name, weeklyCapacity, position, prices: [kept, { service: 'mix', currency: 'CZK', amount: 1_000_000 }] });
+    await catalogue.update('libor', 1, { name, weeklyCapacity, position, prices: [kept] });
+    run();
+    expect((await catalogue.technicians())[0]!.prices).toEqual({ mastering: { EUR: 10_000, CZK: 240_000 } });
   });
 
   test('turn away a form of the admin opened before them', async () => {

@@ -23,7 +23,7 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | `files`     | Order files on R2: presigned multipart uploads and downloads, the upload plan, pasted links, retention and the deletion plan.                                                                                |
 | `checkout`  | The use cases that put the above together: `startCheckout`, `handlePaymentNotification`, `sweep`, and `checkoutReport`. Side effects leave as data (`Effect`).                                               |
 | `admin`     | The admin's three pages, load and actions (`adminPage`, `recordingPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
-| `db`        | D1: the schema (`migrations/`), `CatalogueRepository`, `RecordingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
+| `db`        | D1: the schema (`migrations/`), the prices a new database gets once (`prices.sql`), `CatalogueRepository`, `RecordingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
 
 Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the order pages' load and the code's action),
 `offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
@@ -35,8 +35,8 @@ Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the or
 - **Data, in D1** (`technicians`, `technician_prices`; migration 0003): each technician's id, name, weekly capacity in
   load units (1000 = one plain mix), place in the list, whether they are switched on, and one price per service
   and currency, in minor units, as it was typed: `includes_vat` (migration 0004) says whether with VAT.
-  `CatalogueRepository` reads and writes them, notes every change in `price_history`, and the admin is their only
-  editor.
+  `CatalogueRepository` reads and writes them, notes every change in `price_history`, and once `db/prices.sql` has run the admin
+  is their only editor.
 - **Data, in D1** (`recording_prices`; migration 0005): what a block, a day and an hour of a free window cost, in each
   currency. One list with one `revision` (`price_lists`), its changes in `recording_price_history`;
   `RecordingRepository` reads and writes it for the admin.
@@ -223,9 +223,10 @@ discount (`discount_customers`) is not touched: it is taken off in the admin.
 
 ## Owner decisions
 
-- **Prices.** The seeds of migrations 0003 and 0005 are a starting point: recording 800 Kč an hour net, the old store's EUR
-  prices taken as net, no add-on prices. Still to be set in the admin: every technician's prices in CZK and the recording
-  prices in EUR. Until then mix and mastering cannot be ordered in crowns, nor recording in euros. The two AI services (`ai-mix`, `ai-mastering`) are placeholders: prices, queue
+- **Prices.** The seeds of migrations 0003 and 0005 are a starting point, completed for both currencies by
+  `db/prices.sql`, which is run once by hand (Libor's mix is 250 EUR there, not the old 200): recording 800 Kč an hour net, the old store's EUR
+  prices taken as net, no add-on prices.
+  The two AI services (`ai-mix`, `ai-mastering`) are placeholders: prices, queue
   weights and who curates them.
 - **Discounts.** The seed of migration 0004 is a starting point too: 5 % from 5 songs, and 10 % for a first order. How
   the lowest price of 30 days is worded and when it is shown should be checked by whoever advises on consumer law.

@@ -223,8 +223,11 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
    and with the same consequence without it. The version before it cannot read a discount set in euros only, so **save
    no such discount until the new version is live everywhere**.
    On a new database, the production one before the launch included, run the prices once after the migrations:
-   `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql`. Without them mixing and
-   mastering have no price in crowns and recording has none in euros. It replaces nothing set in the admin.
+   `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql` (`gawstudio-preview` has
+   them; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording
+   has none in euros and Libor's mix is still 200 EUR instead of 250. It keeps every price changed in the admin. Never
+   run it after the launch: it enters its prices as if they had always been so, and the lowest price of 30 days goes by
+   that.
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
    the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
    `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several
