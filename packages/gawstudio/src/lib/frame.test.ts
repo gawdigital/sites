@@ -45,7 +45,6 @@ describe('the hatch at the foot of the shorter column', () => {
     const [room, phone] = rules(site, '.room');
     for (const part of ['flex:1 1 0', 'min-height:0', 'container-type:size', 'z-index:-1']) expect(room).toContain(part);
     expect(phone).toBe('display:none');
-    expect(rules(site, '.hatch').join(';')).toStartWith('--orange:#db8e5a');
     expect(rules(site, '.hatch').join(';')).toContain('display:none;position:absolute');
     expect(site).toMatch(/@container \(min-height:\d+px\)\{\.hatch\{display:block\}\}/);
   });
@@ -68,4 +67,25 @@ test('the icons are the ones the page and its manifest ask for', async () => {
   const linked = [...app.matchAll(/href="(\/[^"]+)"/g)].map(([, href]) => href!);
   const icons = [...linked, '/favicon-light.png', '/favicon.ico', ...manifest.icons.map((icon: { src: string }) => icon.src)];
   for (const icon of icons) expect(await Bun.file(new URL(`../../static${icon}`, import.meta.url)).exists()).toBe(true);
+});
+
+// The logo, the claims, the menu, the quotes and the hatch are one orange. Each theme names it once; the glows need it as r,g,b.
+describe('one orange in each theme', () => {
+  const themes = { dark: ':root', light: ':root[data-theme="light"]' };
+  const value = (body: string, name: string) => body.match(new RegExp(`(?:^|;|\\s)${name}:([^;]+)`))?.[1];
+
+  for (const [theme, selector] of Object.entries(themes))
+    test(theme, () => {
+      const [root] = rules(site, selector);
+      const orange = value(root!, '--orange')!;
+      expect(orange).toMatch(/^#[0-9a-f]{6}$/);
+      const rgb = [1, 3, 5].map((at) => parseInt(orange.slice(at, at + 2), 16)).join();
+      for (const name of ['--xr', '--xr2', '--xm']) expect(value(root!, name)).toBe(rgb);
+      for (const name of ['--x', '--xt', '--xg', '--sel']) expect(value(root!, name)).toBe('var(--orange)');
+    });
+
+  test('and nothing else sets it', async () => {
+    const css = site + (await read('./styles/form.css')) + (await read('./styles/admin.css'));
+    expect([...css.matchAll(/--orange:/g)]).toHaveLength(2);
+  });
 });

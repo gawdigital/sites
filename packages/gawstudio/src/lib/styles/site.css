@@ -8,13 +8,11 @@
   --chip:var(--chipbg);--line:transparent;--noise-op:.12;--px:.76px;
   /* a bordered control's edge and the verification box's fill, the indicator's two colours: the form spec's tokens */
   --fb:var(--line);--fbg:var(--chip);--fok:var(--green);--fbad:var(--pink)}
-/* Day: a light page and light panels; the cards with pictures stay as dark as they are drawn. */
-:root[data-theme="light"]{--bg:#eef1f5;--panel:#fff;--orange:#c8703a;--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
-  --page:var(--bg);--card:var(--ink);--blob:#b9c6d6;--text:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:200,112,58;--xr2:200,112,58;--xm:200,112,58;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
-  --chip:var(--chipbg);--line:transparent;--noise-op:.1}
-.home,.card:not(.plain),.hatch,.mmenu.mm-a{--orange:#db8e5a;--x:#db8e5a;--xt:#db8e5a;--xg:#db8e5a;--on-x:#0d0e11}
-:root[data-theme="light"] .card.plain{--green:#00a67a}
-:root[data-theme="light"] .mm-a{--mm-hi:#fff}
+/* Day: a light page, the shape a shade under it, and every card near white, its picture fading into that. The orange
+   is one in each theme: a warm one here, from the recording picture's ground, so that it reads on the light. */
+:root[data-theme="light"]{--bg:#edf2f7;--panel:#fcfdfe;--orange:#bd491b;--green:#00847b;--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
+  --page:var(--bg);--card:var(--panel);--blob:#e2e9f0;--text:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:189,73,27;--xr2:189,73,27;--xm:189,73,27;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
+  --chip:var(--chipbg);--line:transparent;--noise-op:.3}
 em{font-style:normal}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
 
@@ -27,7 +25,8 @@ em{font-style:normal}
 /* the shape keeps its size on screen in a window the frame is scaled to (--fit), so its scale is taken out of it */
 .blob{--spx:calc(min(100vw,1292px)/1680);top:calc(148*var(--spx));height:calc(2207*var(--spx));opacity:.25}
 html.fit .blob{--spx:calc(min(100vw,1292px)/1680/var(--fit,1))}
-:root[data-theme="light"] .blob{opacity:.45}
+/* by day it starts under the logo, which shows the page through it */
+:root[data-theme="light"] .blob{top:210px;opacity:1}
 .home{color:var(--orange)}
 .lang:empty{display:none}
 .lang:empty+*{margin-left:auto}
@@ -57,6 +56,7 @@ h2 em{color:var(--green)}
 .tabs{display:flex;align-items:center;gap:12px;margin:0;height:44px}
 .tabs .tag{height:44px;margin:0;padding:0 32px;background:none;color:inherit}
 .tabs .tag.cur{background:var(--chipbg);color:var(--orange)}
+:root[data-theme="light"] .tabs .tag.cur{background:var(--panel)}
 .tabs a.tag{transition:color .2s}
 @media (hover:hover){.tabs a.tag:hover{color:var(--orange)}}
 .tabs a.tag:active{color:var(--orange)}
@@ -79,19 +79,27 @@ h2 em{color:var(--green)}
 .in>:is(h2,.tag){margin-bottom:0}
 .card h2{text-wrap:balance;overflow-wrap:break-word}
 .card p{max-width:100%;color:inherit;text-wrap:pretty}
+/* By day the picture is as bright as it is, and fades into the light card under the text: the fade hangs on the
+   content's first line, wherever that is, and the card clips it. */
+:root[data-theme="light"] .card:not(.plain){color:var(--text)}
+:root[data-theme="light"] .card>img{opacity:1;-webkit-mask-image:linear-gradient(to bottom,#000 75%,transparent);mask-image:linear-gradient(to bottom,#000 75%,transparent)}
+:root[data-theme="light"] .card>img+.in::before{content:none}
+:root[data-theme="light"] .card>img+.in>:first-child{position:relative}
+:root[data-theme="light"] .card>img+.in>:first-child::after{content:"";position:absolute;z-index:-1;left:-600px;right:-600px;top:-60px;height:2400px;background:linear-gradient(to bottom,rgba(252,253,254,0) 0,rgba(252,253,254,.35) 45px,rgba(252,253,254,.74) 95px,rgba(252,253,254,.88) 170px,#fcfdfe 290px);pointer-events:none}
+/* small text, not a heading, stands at the fade's start: it begins higher */
+:root[data-theme="light"] .card>img+.in>p:first-child::after{top:-130px}
 /* an address (`Address.svelte`): a line each, never broken inside */
 .adr>*{display:block;white-space:nowrap}
 /* the map, as bright as it is drawn, fades into its own ground; it stands higher than the card, so that the pin is clear of the text */
 .card.map{background:#202932}
 .card.map>img{top:calc(-170*var(--px));opacity:1;-webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent 92%);mask-image:linear-gradient(to bottom,#000 60%,transparent 92%)}
+:root[data-theme="light"] .card.map{background:var(--card)}
+:root[data-theme="light"] .card.map>img{filter:invert(1) hue-rotate(180deg)}
 .card.map>img+.in::before{background:linear-gradient(to top,rgba(32,41,50,.9) 0,rgba(32,41,50,.72) 45%,rgba(32,41,50,0) 72%)}
-/* The tilt's sheen is drawn for the theme's own cards, a shade in the light one: over a picture, dark in both, it is
-   turned to light and as faint as in the dark theme. */
-:root[data-theme="light"] .card:not(.plain).tilt:after{filter:brightness(0) invert(1)}
-:root[data-theme="light"] .card:not(.plain).mv:after{opacity:.34}
 /* a card's button: its label's own width at least the shared one, 36 px under the text */
 .in>.btn{align-self:flex-end;max-width:100%;margin-top:var(--foot)}
 .btn.go{--br:0,255,188;background:var(--green);color:var(--ink)}
+:root[data-theme="light"] .btn.go{--br:0,132,123;color:#fff}
 .steps{counter-reset:step}
 .steps li{counter-increment:step}
 .steps li::before{content:counter(step);flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 4px currentColor;font-weight:800;font-size:32px;line-height:1}
@@ -100,8 +108,9 @@ h2 em{color:var(--green)}
 .audio .toggle{color:var(--green);font-weight:800;text-transform:uppercase;border-radius:20px}
 .toggle i{background:var(--green);transition:background .15s}
 .toggle i::after{background:var(--panel);transition:translate .15s}
-.audio .toggle.off{color:#fff}
+.audio .toggle.off{color:inherit}
 .toggle.off i{background:rgba(255,255,255,.3)}
+:root[data-theme="light"] .toggle.off i{background:rgba(13,14,17,.3)}
 .toggle.off i::after{right:5px;left:auto;translate:-40px;background:#fff}
 .audio .player{display:grid;place-items:center;width:70px;height:70px;box-shadow:inset 0 0 0 4px currentColor;border-radius:50%}
 .player svg{grid-area:1/1;width:40%;rotate:90deg}
@@ -132,6 +141,7 @@ h2 em{color:var(--green)}
   :root{--px:calc((100vw - 32px)/750)}
   /* the arc as on the phone's original: lower, and wider than the window, so it runs flat on the left and falls gently to the right */
   .blob{top:130px;left:-25%;width:185%;height:calc(2207*var(--px))}
+  :root[data-theme="light"] .blob{top:150px}
   .cols{display:flex;flex-direction:column;gap:28px;margin-bottom:60px}
   .footer .fm{justify-content:center;gap:8px 20px}
   .col{display:contents}
