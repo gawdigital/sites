@@ -32,7 +32,7 @@ export function conditionsText(discount: Omit<Discount, 'active'>, t: Translate,
   const names = (list: readonly DiscountedService[]) => list.map((service) => serviceText(service, t));
   const least = Object.entries(minAmount ?? {}).map(([currency, amount]) => moneyText(amount, currency, locale));
   return [
-    ...(value.kind === 'tiers' ? value.tiers.map((tier) => t('discount.tier', { count: tier.minTracks, percent: rateText(tier.rateBp, locale) })) : []),
+    ...(value.kind === 'tiers' ? value.tiers.map((tier) => t(tier.minTracks === 1 ? 'discount.tier_one' : 'discount.tier', { count: tier.minTracks, percent: rateText(tier.rateBp, locale) })) : []),
     t('discount.services', { services: names(services).join(', ') }),
     ...(value.kind === 'amount' ? [t('discount.czk')] : []),
     ...(minTracks === undefined ? [] : [t('discount.songs', { count: minTracks })]),
@@ -43,7 +43,7 @@ export function conditionsText(discount: Omit<Discount, 'active'>, t: Translate,
     ...(discount.validTo === undefined ? [] : [t('discount.until', { day: momentText(discount.validTo, locale, true) })]),
     // A first order is one order: a limit of one adds nothing to it.
     ...(customerLimit === undefined || (discount.firstOrder && customerLimit === 1) ? [] : [t('discount.per_customer', { count: customerLimit })]),
-    ...(totalLimit === undefined ? [] : [t('discount.total', { count: totalLimit })]),
-    ...(discount.stackable ? [] : [t('discount.alone')]),
+    ...(totalLimit === undefined ? [] : [totalLimit === 1 ? t('discount.total_one') : t('discount.total', { count: totalLimit })]),
+    ...(discount.stackable ? [] : [t(value.kind === 'tiers' ? 'discount.alone_tiers' : 'discount.alone')]),
   ];
 }

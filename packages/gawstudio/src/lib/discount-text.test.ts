@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { conditionsText, momentText, valueText } from './discount-text.ts';
 import type { Discount } from './server/orders/discounts.ts';
 import cs from './translations/cs.json';
+import de from './translations/de.json';
 import en from './translations/en.json';
 
 /** The strings as the page's `t` gives them. */
@@ -51,9 +52,27 @@ describe('a discount in words', () => {
       'Until January 31, 2027',
       'Uses per customer: 2',
       'For the first 50 orders only',
-      'Combines with the quantity discount only',
+      'Does not combine with any other discount',
     ]);
     expect(conditionsText(all, words(cs), 'cs')).toHaveLength(texts.length);
+  });
+
+  test('a discount that applies alone goes with a quantity one at most, and a quantity one that does with none', () => {
+    const last = (value: Discount['value'], stackable: boolean) => conditionsText({ ...base, value, stackable }, words(en), 'en').at(-1);
+    const tiers = { kind: 'tiers', tiers: [{ minTracks: 5, rateBp: 500 }] } as const;
+    expect(last(base.value, false)).toBe('Combines with the quantity discount at most');
+    expect(last(tiers, false)).toBe('Does not combine with any other discount');
+    for (const value of [base.value, tiers]) expect(last(value, true)).toBe('For: Mix');
+  });
+
+  test('one song and one order are said as one, in every language', () => {
+    const one = { ...base, value: { kind: 'tiers', tiers: [{ minTracks: 1, rateBp: 300 }, { minTracks: 2, rateBp: 500 }] } as const, minTracks: 1, totalLimit: 1 };
+    const of = (tree: object, locale: string, over: Partial<Discount> = {}) => conditionsText({ ...one, ...over }, words(tree), locale).map(plain);
+    expect(of(en, 'en')).toEqual(['1 song or more: 3% off', '2 songs or more: 5% off', 'For: Mix', 'Number of songs: 1 or more', 'For one order in total']);
+    expect(of(cs, 'cs')).toEqual(['Od 1 skladby: sleva 3 %', 'Od 2 skladeb: sleva 5 %', 'Na: Mix', 'Počet skladeb: od 1', 'Celkem jen na jednu objednávku']);
+    expect(of(de, 'de')).toEqual(['Ab 1 Song: 3 % Rabatt', 'Ab 2 Songs: 5 % Rabatt', 'Für: Mix', 'Anzahl der Songs: ab 1', 'Insgesamt nur für eine Bestellung']);
+    // Czech has another form for 2 to 4 than from 5 on.
+    expect([3, 50].map((totalLimit) => of(cs, 'cs', { totalLimit }).at(-1))).toEqual(['Celkový počet objednávek se slevou: 3', 'Celkový počet objednávek se slevou: 50']);
   });
 
   test('an end is on the studio’s clock, and one at midnight is the day before', () => {
