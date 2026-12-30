@@ -13,7 +13,7 @@ export type Taken = 'taken' | 'pending';
 
 /** The days a recording can be booked on, as the page gets them. Dates are the studio's, `YYYY-MM-DD`. */
 export interface BookableDays {
-  /** The first and the last day with a free time; absent when there is none. */
+  /** The first and the last day with a time that is free, or would be but for what is not confirmed yet; absent when there is none. */
   from?: string;
   to?: string;
   /** Between them, the days on which some times cannot be booked, which, and why. */

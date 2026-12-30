@@ -22,7 +22,8 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
 - **Secrets live only in Cloudflare**, on each site's Worker (`wrangler secret put`, or `wrangler versions secret put`
   while the latest version is an undeployed preview; `.dev.vars` locally, never committed): `TURNSTILE_SECRET_KEY`,
   `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`; gawstudio also has `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`,
-  `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and its previews their own set of them.
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `ICLOUD_USER` and `ICLOUD_APP_PASSWORD`, and its previews their own set
+  of them.
 - Each site's Turnstile widget lists its production domain only, so previews cannot send mail (they carry the
   production secrets). gawstudio's previews are the exception until the form has been tried: they have secrets and a
   recipient of their own ("Previews Base"), Turnstile's public test key, and Cloudflare Access in front. Do not add
@@ -35,7 +36,7 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
 - Uppercase comes from CSS `text-transform:uppercase`, never typed into the copy (acronyms and names excepted).
 - Pages are prerendered with `csr = false`; behaviour comes from small inline scripts and must work without
   JavaScript (Turnstile excepted). `/api/contact` is the only server route. Exceptions, in gawstudio only: `/mix/order`,
-  `/mastering/order`, `/offer` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians,
+  `/mastering/order`, `/recording/book`, `/offer` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians,
   their capacity, their prices and the discounts are data, edited in `/admin`, never constants in the code. A
   prerendered page names no discount, and no page or HTML outside `/admin` shows a discount code.
 - English paths in every locale: `/de/contact`, never `/de/kontakt`. English is unprefixed.

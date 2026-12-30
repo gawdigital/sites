@@ -63,9 +63,39 @@ describe('the studio’s calendar', () => {
     await expect(read([event('0900', '1000'), ['UID:x', 'SUMMARY:No start']])).rejects.toThrow('not read whole');
   });
 
-  test('refused credentials and a silent server fail it', async () => {
-    const refused = (async () => new Response(null, { status: 401 })) as unknown as typeof fetch;
-    await expect(studioBusy(binding, NOW, TO, NOW, refused)).rejects.toMatchObject({ kind: 'auth' });
+  test('a silent server fails it once the patience is over', async () => {
+    const silent = ((_: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))) as unknown as typeof fetch;
+    await expect(studioBusy(binding, NOW, TO, NOW, silent, 5)).rejects.toMatchObject({ name: 'TimeoutError' });
+  });
+
+  test('refused credentials fail it, and are not tried again for ten minutes', async () => {
+    let asked = 0;
+    const refused = (async () => (asked++, new Response(null, { status: 401 }))) as unknown as typeof fetch;
+    for (const later of [0, 599_000]) await expect(studioBusy(binding, NOW, TO, NOW + later, refused)).rejects.toMatchObject({ kind: 'auth' });
+    expect(asked).toBe(1);
+    await expect(studioBusy(binding, NOW, TO, NOW + 600_000, refused)).rejects.toMatchObject({ kind: 'auth' });
+    expect(asked).toBe(2);
+  });
+
+  test('any other failure stands for half a minute, and says nothing of the account’s address', async () => {
+    await read([]);
+    let asked = 0;
+    const down = (async () => (asked++, new Response(null, { status: 503 }))) as unknown as typeof fetch;
+    const failed = (later: number) => studioBusy(binding, NOW, TO, NOW + 60_000 + later, down).catch((cause: Error) => cause.message);
+    expect(await failed(0)).toBe('REPORT: HTTP 503');
+    const once = asked;
+    await failed(29_000);
+    expect(asked).toBe(once);
+    // The address is still good: only the events are asked for again.
+    const { fetch, asked: requests } = icloud([['Studio - Test', []]]);
+    await studioBusy(binding, NOW, TO, NOW + 90_000, fetch);
+    expect(requests).toHaveLength(1);
+  });
+
+  test('a room and somebody only told of it need not answer', async () => {
+    const busy = await read([event('0900', '1000', 'ATTENDEE;CUTYPE=ROOM:mailto:room@example.com', 'ATTENDEE;ROLE=NON-PARTICIPANT:mailto:name@example.com')]);
+    expect(busy).toMatchObject([{ kind: 'calendar' }]);
+    expect(busy[0]!.unconfirmed).toBeUndefined();
   });
 
   test('is asked once a minute, and its address is looked up once', async () => {
@@ -92,7 +122,7 @@ describe('the studio’s calendar', () => {
     const gone = (async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
     await expect(studioBusy(binding, NOW, TO, NOW + 60_000, gone)).rejects.toMatchObject({ kind: 'not-found' });
     const { fetch, asked } = icloud([['Studio - Test', []]]);
-    await studioBusy(binding, NOW, TO, NOW + 60_000, fetch);
+    await studioBusy(binding, NOW, TO, NOW + 90_000, fetch);
     expect(asked).toHaveLength(4);
   });
 });

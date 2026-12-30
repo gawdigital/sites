@@ -45,7 +45,10 @@ describe('the days to choose from', () => {
     expect(days(tentative, busy('calendar', DAY, '09:00', '10:00')).taken).toEqual({ [DAY]: { morning: 'taken', day: 'taken' } });
   });
 
-  test('the range begins with the first day that has something free; with none there is no range', () => {
+  test('the range begins and ends with a day that has something free or pending; with none there is no range', () => {
+    const until = (day: string, more: Partial<Busy> = {}): Busy => ({ kind: 'calendar', start: NOW, end: at(day, '00:00'), ...more });
+    expect(days(until('2027-01-08', { unconfirmed: true }))).toMatchObject({ from: '2027-01-05', taken: { '2027-01-05': { morning: 'pending', afternoon: 'pending', day: 'pending' } } });
+    expect(days(until('2028-01-01', { unconfirmed: true }))).toMatchObject({ from: '2027-01-05', to: '2027-04-04' });
     expect(days({ kind: 'calendar', start: NOW, end: at('2027-01-08', '00:00') }).from).toBe('2027-01-08');
     expect(days({ kind: 'calendar', start: NOW, end: at('2028-01-01', '00:00') })).toEqual({ taken: {} });
   });

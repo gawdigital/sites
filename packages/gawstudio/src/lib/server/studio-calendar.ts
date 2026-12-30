@@ -7,7 +7,8 @@
 //
 // iCloud is several requests away (whose account, where its calendars are, which of them, what is in it), so the
 // Worker's instance remembers the calendar's address, and what was in it for a minute. That is good enough to show a
-// page; whoever holds a slot for a customer reads the calendar again (`BookingContext`), not from here.
+// page; whoever holds a slot for a customer reads the calendar again (`BookingContext`), not from here. A failure is
+// remembered too, so that a page many people open does not knock on a door that is shut.
 import type { Busy } from './booking/index.ts';
 import { CalDavProvider, CalendarError, ICLOUD_CALDAV, isOurUid } from './calendars/index.ts';
 import type { CalendarBinding } from './platform.ts';
@@ -16,10 +17,13 @@ import type { CalendarBinding } from './platform.ts';
 const KEPT = 60_000;
 /** How long the page waits for iCloud, all its requests together. */
 const PATIENCE = 6_000;
+/** How long a failure stands before iCloud is asked again; one of the credentials longer, since it takes a person to mend. */
+const failureStands = (cause: unknown): number => (cause instanceof CalendarError && cause.kind === 'auth' ? 10 * 60_000 : 30_000);
 
 interface Remembered {
   account: string;
-  url: string;
+  url?: string;
+  failure?: { until: number; cause: unknown };
   reading?: { at: number; from: number; to: number; busy: Busy[] };
 }
 // Values only, never a promise: workerd does not let one request wait for what another one started.
@@ -38,23 +42,28 @@ async function addressOf(provider: CalDavProvider, name: string): Promise<string
 }
 
 /** Everything in the studio's calendar within `[from, to)`. Throws when it cannot be read whole. */
-export async function studioBusy(binding: CalendarBinding, from: number, to: number, now: number, fetch: typeof globalThis.fetch = globalThis.fetch): Promise<Busy[]> {
+export async function studioBusy(binding: CalendarBinding, from: number, to: number, now: number, fetch: typeof globalThis.fetch = globalThis.fetch, patience = PATIENCE): Promise<Busy[]> {
   const account = `${binding.username}\n${binding.name}`;
   const known = remembered?.account === account ? remembered : undefined;
   const last = known?.reading;
+  if (known?.failure && now < known.failure.until) throw known.failure.cause;
   if (last && now >= last.at && now - last.at < KEPT && last.from <= from && last.to >= to) return last.busy;
 
-  const signal = AbortSignal.timeout(PATIENCE);
+  const signal = AbortSignal.timeout(patience);
   const provider = new CalDavProvider({
     fetch: ((input: string, init?: RequestInit) => fetch(input, { ...init, signal })) as typeof globalThis.fetch,
     account: { serverUrl: ICLOUD_CALDAV, username: binding.username, password: binding.password },
     now: () => now,
   });
+  let url = known?.url;
   try {
-    const url = known?.url ?? (await addressOf(provider, binding.name));
+    url ??= (await addressOf(provider, binding.name));
     const { intervals, problems } = await provider.busy({ id: url, ours: true }, from, to);
     if (problems.length > 0) {
-      const kinds = problems.map((problem) => (problem.kind === 'unsupported-recurrence' ? `${problem.kind} ${problem.rule}: ${problem.reason}` : `${problem.kind}: ${problem.reason}`));
+      const kinds = problems.map((problem) => {
+        const what = problem.kind === 'unsupported-recurrence' ? `${problem.kind} ${problem.rule}` : problem.kind;
+        return `${what}${'eventId' in problem && problem.eventId ? ` (${problem.eventId})` : ''}: ${problem.reason}`;
+      });
       throw new CalendarError('protocol', `The calendar was not read whole: ${[...new Set(kinds)].join('; ')}`);
     }
     // A session we wrote is a session, not a rehearsal: it keeps the sessions' distance and does not break the day.
@@ -62,8 +71,9 @@ export async function studioBusy(binding: CalendarBinding, from: number, to: num
     remembered = { account, url, reading: { at: now, from, to, busy } };
     return busy;
   } catch (cause) {
-    // The calendar may have moved: the next reading looks for it again.
-    forgetCalendar();
+    // A calendar that is not there may have moved: the next reading looks for it again.
+    const gone = cause instanceof CalendarError && cause.kind === 'not-found';
+    remembered = { account, ...(!gone && url !== undefined && { url }), failure: { until: now + failureStands(cause), cause } };
     throw cause;
   }
 }

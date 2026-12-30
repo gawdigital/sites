@@ -35,7 +35,7 @@ export function timesOffered({ date, slots }: DayAvailability, settings: Booking
 }
 
 /**
- * The days that can be booked at `now`, and what on them cannot; no `from` and `to` when nothing at all is free. A time is
+ * The days that can be booked at `now`, and what on them cannot; no `from` and `to` when nothing is free or pending. A time is
  * `pending` when it would be free but for what is not confirmed yet: a tentative entry, or a slot somebody is paying for.
  */
 export function bookableDays(busy: readonly Busy[], settings: BookingSettings, now: number): BookableDays {
@@ -45,8 +45,10 @@ export function bookableDays(busy: readonly Busy[], settings: BookingSettings, n
     availability({ from: today, to: addDays(today, settings.horizonDays) }, settings, taking, [], now).map((day) => ({ date: day.date, free: timesOffered(day, settings) }));
   const days = offered(busy);
   const agreed = new Map(offered(busy.filter(({ kind, unconfirmed }) => kind !== 'hold' && !unconfirmed)).map(({ date, free }) => [date, free]));
-  const first = days.findIndex(({ free }) => free.length > 0);
-  const last = days.findLastIndex(({ free }) => free.length > 0);
+  // Whatever is free is agreed to be free, so these are the days with something free or pending.
+  const some = ({ date }: { date: string }) => agreed.get(date)!.length > 0;
+  const first = days.findIndex(some);
+  const last = days.findLastIndex(some);
   if (first < 0) return { taken: {} };
   const open = days.slice(first, last + 1);
   return {

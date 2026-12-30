@@ -18,18 +18,17 @@
 //    credentials survive), and hrefs are resolved against the URL that answered. Either way the credentials only
 //    go over https to the configured host or to a host under a domain trusted by name (`icloud.com` for iCloud,
 //    `CalDavAccount.trustedDomains` otherwise), never to a domain guessed from the host's name.
-//  - UNVERIFIED: whether iCloud honours `<C:expand>` in a calendar-query. It is asked for; if the server refuses
-//    the report, it is repeated without; if the server ignores it and returns the series with its RRULE, the
-//    iCalendar reader expands it (see `ical.ts` for the supported forms).
-//  - UNVERIFIED: whether iCloud returns an ETag on PUT; `etag` is simply absent from the result when it does not.
+//  - Seen on 2026-12-30 with a real account and a Worker: discovery works, iCloud returns an ETag on PUT, in a report and
+//    for a PROPFIND on a single event, and a monthly series by an ordinal weekday (`BYDAY=1MO`), which the reader here
+//    does not expand, came back as its occurrences. So `<C:expand>` is honoured. Where a server refuses the report it is
+//    repeated without it, and where one returns the series with its RRULE the iCalendar reader expands it (`ical.ts`).
 //  - UNVERIFIED by us, measured by others (python-caldav, `caldav/compatibility_hints.py`, read on 2026-12-24,
 //    https://github.com/python-caldav/caldav): iCloud refuses a UID that another calendar of the account holds, with
 //    a bare 412, whether or not the PUT carries `If-None-Match: *`; and it takes `If-Match: *` backwards (412 for an
 //    event that is there, a new event where there is none). So the UID differs per calendar (`uidInCalendar`), a 412
 //    is never read as "it is there already" without looking, and `If-Match` carries a real ETag, never `*`.
 //    `If-None-Match: *` is not reported to misbehave.
-//  - UNVERIFIED: whether iCloud answers a PROPFIND on a single event with its ETag; where a server gives none, an
-//    event that is there is replaced without a condition.
+//  - Where a server gives no ETag for a single event, one that is there is replaced without a condition.
 //  - UNVERIFIED: iCloud's request limits; nothing here retries.
 //
 // Protocol: PROPFIND/REPORT bodies and the 207 answers are RFC 4918 §9.1 and RFC 4791 §7.8; a new resource is
@@ -217,13 +216,13 @@ export class CalDavClient {
     if (answer.response.status !== 207) return answer.response.status;
     const text = await answer.response.text();
     // Anything else, or half of one, would read as "nothing there".
-    if (!isWholeMultistatus(text)) throw new CalendarError('protocol', `${method} ${url}: the answer is not a whole multistatus`, 207);
+    if (!isWholeMultistatus(text)) throw new CalendarError('protocol', `${method}: the answer is not a whole multistatus`, 207);
     return { responses: parseMultistatus(text), url: answer.url };
   }
 
   async #propfind(url: string, depth: '0' | '1', props: readonly string[]): Promise<{ responses: DavResponse[]; url: string }> {
     const answer = await this.#multistatus('PROPFIND', url, depth, propfindBody(props));
-    if (typeof answer === 'number') throw failure(answer, `PROPFIND ${url}`);
+    if (typeof answer === 'number') throw failure(answer, 'PROPFIND');
     return answer;
   }
 
@@ -263,7 +262,7 @@ export class CalDavClient {
     if (typeof answer === 'number' && expand && answer >= 400 && answer !== 404) {
       answer = await this.#multistatus('REPORT', calendarUrl, '1', calendarQueryBody(from, to, false));
     }
-    if (typeof answer === 'number') throw failure(answer, `REPORT ${calendarUrl}`);
+    if (typeof answer === 'number') throw failure(answer, 'REPORT');
     const base = new URL(answer.url).href;
     const collection = base.endsWith('/') ? base : `${base}/`;
     const objects: CalDavObject[] = [];
@@ -295,11 +294,11 @@ export class CalDavClient {
   async version(url: string): Promise<{ etag?: string } | undefined> {
     const answer = await this.#multistatus('PROPFIND', url, '0', propfindBody(['d:getetag']));
     if (answer === 404 || answer === 410) return undefined;
-    if (typeof answer === 'number') throw failure(answer, `PROPFIND ${url}`);
+    if (typeof answer === 'number') throw failure(answer, 'PROPFIND');
     const response = answer.responses[0];
-    if (!response) throw new CalendarError('protocol', `PROPFIND ${url}: the answer names no resource`, 207);
+    if (!response) throw new CalendarError('protocol', 'PROPFIND: the answer names no resource', 207);
     if (response.status === 404 || response.status === 410) return undefined;
-    if (response.status !== undefined && (response.status < 200 || response.status > 299)) throw failure(response.status, `PROPFIND ${url}`);
+    if (response.status !== undefined && (response.status < 200 || response.status > 299)) throw failure(response.status, 'PROPFIND');
     return withEtag(response.props.getetag?.text);
   }
 
@@ -310,7 +309,7 @@ export class CalDavClient {
     else if ('ifMatch' in condition) headers['If-Match'] = condition.ifMatch;
     const { response } = await this.request('PUT', url, headers, ics);
     if (response.status === 412) return { ok: false };
-    if (response.status < 200 || response.status > 299) throw failure(response.status, `PUT ${url}`);
+    if (response.status < 200 || response.status > 299) throw failure(response.status, 'PUT');
     return { ok: true, ...withEtag(response.headers.get('ETag')) };
   }
 
@@ -319,7 +318,7 @@ export class CalDavClient {
     const { response } = await this.request('DELETE', url, etag === undefined ? {} : { 'If-Match': etag });
     if (response.status === 404 || response.status === 410) return false;
     if (response.status === 412) throw new CalendarError('conflict', 'The event changed since it was read.', 412);
-    if (response.status < 200 || response.status > 299) throw failure(response.status, `DELETE ${url}`);
+    if (response.status < 200 || response.status > 299) throw failure(response.status, 'DELETE');
     return true;
   }
 }
@@ -330,6 +329,7 @@ function withEtag(text: string | null | undefined): { etag?: string } {
   return etag === '' || etag.startsWith('W/') ? {} : { etag };
 }
 
+/** Says what was asked, never the URL: it holds the account's number, and an error is logged. */
 function failure(status: number, what: string): CalendarError {
   if (status === 404) return new CalendarError('not-found', `${what}: not found`, 404);
   return new CalendarError('http', `${what}: HTTP ${status}`, status);

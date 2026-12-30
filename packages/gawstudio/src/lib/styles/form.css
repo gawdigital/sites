@@ -40,7 +40,8 @@
 .note{align-self:stretch;margin:0;padding:14px 18px;border-radius:18px;background:var(--chipbg);font-size:16px;line-height:1.4}
 .note.ok{box-shadow:inset 0 0 0 2px var(--green)}
 .note.bad{box-shadow:inset 0 0 0 2px var(--pink)}
-.fday[hidden]{display:none}
+/* what the chosen day comes to: always in the page, so that a screen reader hears it fill, and out of the way while empty */
+.fday:empty{position:absolute}
 .cform .help{margin:-8px 0 0;font-size:15px;line-height:1.4;color:var(--soft)}
 .cform .ferr{margin:8px 0 0;padding:0;border:0;font-size:15px;line-height:1.4;font-weight:700;color:var(--text)}
 .cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}
@@ -73,7 +74,7 @@
 .ftimes input[data-why="pending"]+span{color:var(--soft);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--orange) 26%,transparent) 0 2px,transparent 2px 9px)}
 /* a price: with VAT and large, what it was and what came off it above, what it is made of below */
 .fsum{display:flex;flex-direction:column;gap:6px;padding-top:22px;border-top:2px solid var(--rule)}
-.fsum [hidden]{display:none}
+.fsum[hidden],.fsum [hidden]{display:none}
 .card .fsum p:not(.fprice),.fcuts{font-size:16px;line-height:1.45;color:var(--soft)}
 .fsum .fwas{font-size:19px}
 .fcuts,.fdisc,.fdisc ul{list-style:none;margin:0;padding:0}

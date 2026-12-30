@@ -272,11 +272,12 @@ Each is marked in the code where it matters, with what the code does instead.
   counts from completion.
 - **D1** (`db/d1.ts`): the values `bind()` takes; `ON CONFLICT` and partial indexes (core SQLite, not named in
   D1's pages). `wrangler d1 migrations apply --local` settles the second.
-- **iCloud CalDAV** (`calendars/caldav.ts`): how the partition host is reached; whether `<C:expand>` is honoured;
-  an ETag on PUT, and on a PROPFIND of a single event; request limits. Reported by python-caldav's compatibility
-  list, not tried by us: a UID is refused (bare 412) while another calendar of the account holds it, and
-  `If-Match: *` works backwards. The code relies on neither: one UID per calendar, a real ETag in `If-Match` (a server that sends
-  no strong ETag gets an unconditional PUT).
+- **iCloud CalDAV** (`calendars/caldav.ts`), tried on 2026-12-30 from a Worker with the test calendar: discovery, the
+  query with `<C:expand>` honoured, a write, an overwrite and a removal work, and an ETag comes on a PUT and on a
+  PROPFIND of a single event. Not tried: how a redirect to the partition host answers, a refused `If-Match`, request
+  limits. Reported by python-caldav's compatibility list, not tried by us: a UID is refused (bare 412) while another
+  calendar of the account holds it, and `If-Match: *` works backwards. The code relies on neither: one UID per
+  calendar, a real ETag in `If-Match` (a server that sends no strong ETag gets an unconditional PUT).
 - **Google Calendar** (`calendars/google.ts`): 409 on inserting an existing or deleted id; 410 or 404 on delete;
   the format of `X-Goog-Channel-Expiration`; the longest channel lifetime and free/busy window.
 

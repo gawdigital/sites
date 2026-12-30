@@ -15,8 +15,9 @@
   import { FIELDS, script } from '@gaw/ui/scripts.ts';
   import { page } from '$app/state';
 
-  import { rowsByTime, timesSold, type BookableDays } from './booking-times.ts';
+  import { rowsByTime, timesSold, type BookableDays, type Taken } from './booking-times.ts';
   import Card from './Card.svelte';
+  import { DAY_TIMES } from './day-times.ts';
   import { moneyText, rateText } from './discount-text.ts';
   import DiscountCard from './DiscountCard.svelte';
   import HowCard from './HowCard.svelte';
@@ -44,16 +45,15 @@
   /** The first and the last day to book; none when everything is taken. */
   const open = $derived(days?.from && days.to ? { from: days.from, to: days.to, taken: days.taken } : undefined);
   const dayText = (date: string, style: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(locale, { ...style, timeZone: 'UTC' }).format(new Date(`${date}T00:00Z`));
-  /** What cannot be booked, in words: all that says so where no script runs. */
-  const takenText = $derived(
+  /** What cannot be booked, for that reason, in words: all that says so where no script runs. */
+  const listed = (reason: Taken) =>
     Object.entries(open?.taken ?? {})
-      .map(([date, taken]) => {
-        const free = times.filter(({ value }) => !taken[value]);
+      .flatMap(([date, taken]) => {
+        const own = times.filter(({ value }) => taken[value] === reason);
         const short = dayText(date, { day: 'numeric', month: 'numeric' });
-        return free.length === 0 ? short : `${short} (${times.filter(({ value }) => taken[value]).map(({ label }) => label).join(', ')})`;
+        return own.length === 0 ? [] : own.length === times.length ? [short] : [`${short} (${own.map(({ label }) => label).join(', ')})`];
       })
-      .join('; '),
-  );
+      .join('; ');
   /** The price list the page starts with; none when nobody offers the service. */
   const list = $derived(order.lists.find(({ currency }) => currency === order.currency));
   /** The lowest price, of one song or of a session, which the page starts with. */
@@ -77,8 +77,10 @@
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
         each: t('form.each', { price: '{}' }),
         lowest: t(lowest, { price: '{}' }),
-        ...(open && { days: open, taken: t('form.taken'), pending: t('form.pending'), full: t('form.day_full', { day: '{}' }), none: t('form.no_dates'), range: t('form.day_range', { from: dayText(open.from), to: dayText(open.to) }) }),
       }).replace(/</g, '\\u003c'),
+  );
+  const daysConfig = $derived(
+    first && open && JSON.stringify({ locale, days: open, taken: t('form.taken'), pending: t('form.pending'), full: t('form.day_full', { day: '{}' }), held: t('form.day_held', { day: '{}' }), none: t('form.no_dates'), range: t('form.day_range', { from: dayText(open.from), to: dayText(open.to) }) }).replace(/</g, '\\u003c'),
   );
 </script>
 
@@ -145,13 +147,16 @@
             <h2>{t('form.when')}</h2>
             {#if open}
               <Field label={t('form.date')} name="date" type="date" min={open.from} max={open.to} status={empty} />
-              <p class="help fday" aria-live="polite" hidden></p>
+              <p class="help fday" id="fday" aria-live="polite"></p>
               <!-- All three stay in sight: one that is taken says so, one not confirmed yet is hatched. -->
               <fieldset class="ftimes">
                 <legend>{t('form.time')}</legend>
                 {#each times as { value, label } (value)}<label><input type="radio" name="time" {value} required /><span><b>{label}</b> <small></small></span></label>{/each}
               </fieldset>
-              {#if takenText}<noscript><p class="help">{t('form.taken_list', { list: takenText })}</p></noscript>{/if}
+              <noscript>
+                {#if listed('taken')}<p class="help">{t('form.taken_list', { list: listed('taken') })}</p>{/if}
+                {#if listed('pending')}<p class="help">{t('form.pending_list', { list: listed('pending') })}</p>{/if}
+              </noscript>
             {:else}
               <!-- Nothing to choose from. Once the form is wired, its button stays disabled here. -->
               <p><strong>{t(days ? 'form.no_dates' : 'form.dates_failed')}</strong></p>
@@ -180,3 +185,4 @@
 </Shell>
 {@html script(FIELDS, { FILLED: t('form.filled'), INVALID: t('form.not_valid'), EMPTY: empty })}
 {#if config}{@html `<script>${ORDER_PRICE}(${config})</`+`script>`}{/if}
+{#if daysConfig}{@html `<script>${DAY_TIMES}(${daysConfig})</`+`script>`}{/if}

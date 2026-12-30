@@ -173,13 +173,14 @@ function wallIn(when: When, zone: string): number {
 
 // Events
 
-/** An invitation without PARTSTAT is an unanswered one (RFC 5545, 3.2.12). Whoever invites need not answer. */
+/** An invitation without PARTSTAT is an unanswered one (RFC 5545, 3.2.12). Whoever invites need not answer, nor need a room or somebody who is only told of it. */
 function isUnconfirmed(lines: readonly ContentLine[]): boolean {
   const value = (name: string): string | undefined => lines.find((l) => l.name === name)?.value.trim().toUpperCase();
   const organizer = value('ORGANIZER');
+  const asked = ({ params }: ContentLine): boolean => !['ROOM', 'RESOURCE'].includes(params.CUTYPE?.toUpperCase() ?? '') && params.ROLE?.toUpperCase() !== 'NON-PARTICIPANT';
   return (
     value('STATUS') === 'TENTATIVE' ||
-    lines.some((l) => l.name === 'ATTENDEE' && l.value.trim().toUpperCase() !== organizer && ['NEEDS-ACTION', 'TENTATIVE'].includes(l.params.PARTSTAT?.toUpperCase() ?? 'NEEDS-ACTION'))
+    lines.some((l) => l.name === 'ATTENDEE' && asked(l) && l.value.trim().toUpperCase() !== organizer && ['NEEDS-ACTION', 'TENTATIVE'].includes(l.params.PARTSTAT?.toUpperCase() ?? 'NEEDS-ACTION'))
   );
 }
 
