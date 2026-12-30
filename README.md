@@ -150,7 +150,8 @@ Both need the repository secrets `CLOUDFLARE_API_TOKEN` (Workers edit rights) an
 The recording studio's site, planned in issue #29. So far it is the five pages of the design (home, recording, mix,
 mastering, contact) and each service's form page (`/recording/book`, `/mix/order`, `/mastering/order`) in English,
 German and Czech: no client framework, and no script but the small inline ones the other sites have, the
-fields' indicator and the sound sample's player. All are prerendered but the two order pages and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
+fields' indicator and the sound sample's player. All are prerendered but the two order
+pages, the offer (`/offer`) and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
 
 - **Design**: the other sites' frame, header, footer, phone menu, type sizes, buttons and spacing come from
   `common/ui`, so they are changed there for all three. `src/lib/styles/site.css` over it holds only what is the
@@ -161,8 +162,22 @@ fields' indicator and the sound sample's player. All are prerendered but the two
   description is provisional, in all three languages, until the owner approves it.
 - **Technicians**: who mixes and masters, how much they get through in a week and what they charge are rows in the
   D1 database (binding `DB`), edited at `/admin` without a deploy. `/mix/order` and `/mastering/order` show them on
-  the next request; when the database cannot be read they answer 503, never an old price. What the services are,
-  VAT, discounts, add-ons and the recording prices are still code (`src/lib/server/README.md`).
+  the next request; when the database cannot be read they answer 503, never an old price. A price is typed without
+  or with VAT (a switch in the form) and the form shows the other one; the typed one is kept, so a round price with
+  VAT stays round. What the services are, the VAT rate, add-ons and the recording prices are still code
+  (`src/lib/server/README.md`).
+- **Prices on the pages** are with VAT, with the net price, the VAT and the price per song under them. Page, payment
+  and invoice compute them with the same functions; the rate is written once, `vatRateBp` in
+  `src/lib/server/orders/rules.ts`.
+- **Discounts** are rows in the same database, edited at `/admin/discounts` without a deploy: per cent, per cent by
+  the number of songs, or an amount in CZK; applied by itself, taken by the visitor, or by a code; for everyone or for
+  chosen e-mail addresses; with a period, services, conditions and limits. One that was ever used is switched off,
+  never deleted. How several of them meet is in `src/lib/server/README.md`.
+- **The offer**: the sale card on the prerendered pages names no discount, so it cannot go stale. It leads to `/offer`
+  (`noindex`), which reads the current one from the database and, when the visitor has to take it, does so with a plain
+  form. What a visitor has taken, there or with a code on an order page, is in one strictly necessary cookie,
+  `__Host-discounts` (httpOnly, 30 days, the discounts' ids and nothing else). Guessing codes is limited to 10 tries a
+  minute per address (`CODE_LIMITER`).
 - **Admin**: `/admin` has one address and no language switch: it speaks the browser's language (English, German or
   Czech, else English). Cloudflare Access stands in front of it, and the Worker checks Access's token itself on
   every request; without `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` it answers 403 to everyone. There is no way around
@@ -183,8 +198,8 @@ fields' indicator and the sound sample's player. All are prerendered but the two
   "Previews Base" secrets, not to the studio's mailbox. Turnstile's documented test secret (`previews.vars` in
   `wrangler.jsonc`) belongs to the test site key the pages carry, and lets everybody through; what keeps strangers out is
   Cloudflare Access in front of every preview. To switch it off, remove `previews.vars`.
-- **Not wired yet**: the booking and order forms are only drawn (their button is disabled); the offer's card leads
-  to the contact page; the cart is only drawn.
+- **Not wired yet**: the booking and order forms are only drawn (their button is disabled), so no discount is used up
+  yet; the cart is only drawn.
 - **Not launched**: the Worker has no route (gawstudio.cz still serves the old site) and is not in the deploy
   workflow; every page carries `noindex` until `LAUNCHED` in `src/lib/site.ts` is turned on. CI gives every pull
   request an isolated preview; the Worker `gawstudio` itself is on workers.dev only.
@@ -193,6 +208,9 @@ fields' indicator and the sound sample's player. All are prerendered but the two
 
 1. Apply the migrations to the database, before the version that needs them is uploaded or deployed: in
    `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --remote`. No workflow does it.
+   **Migration 0004 (discounts, prices with VAT) goes before the first version that has them**, previews included:
+   without it the order pages and `/offer` answer 503 and the admin fails. The version before it goes on working with
+   it, but takes every price as one without VAT: do not save prices with VAT until the new version is live everywhere.
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
    the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
    `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several

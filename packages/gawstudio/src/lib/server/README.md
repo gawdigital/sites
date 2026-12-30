@@ -1,9 +1,9 @@
 # G.A.W.Studio server groundwork
 
 The server side of gawstudio.cz (issue #29), as modules of plain TypeScript with their tests beside them. Wired to the
-site so far: the technicians and their prices, from D1 to the order pages and the admin. The rest has no route, no
-binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a store) as an argument,
-so each runs under `bun test` as it is.
+site so far: the technicians, their prices and the discounts, from D1 to the order pages, `/offer` and the admin. The
+rest has no route, no binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a
+store) as an argument, so each runs under `bun test` as it is.
 
 Conventions throughout: instants are epoch milliseconds (the orders keep ISO strings), money is a whole number of
 minor units beside its currency, failures a caller is expected to handle are returned as values, and anything the
@@ -14,7 +14,7 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | Module      | What it does                                                                                                                                                                                                 |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `shared`    | What two modules must agree on: money arithmetic (`lineAmount`, `documentTotals`, rounding half away from zero) and the technician id (`TechnicianId`, `technicianProblems`).                                |
-| `orders`    | The catalogue, what an order page shows of it (`offerOf`), the quote (`quote`), the order's lifecycle per flow (`transition`: classic, recording, AI) and the technicians' queue with delivery dates.                                                    |
+| `orders`    | The catalogue, the discounts (`discounts.ts`), what an order page shows of both (`offerOf`, `priceListOf`), the lowest price before a discount (`price-history.ts`), the quote (`quote`), the order's lifecycle per flow (`transition`: classic, recording, AI) and the technicians' queue with delivery dates.                                                    |
 | `booking`   | The studio's day: offered slots (`availability`), and the pure state machine of holds and sessions (`hold`, `confirm`, `confirmLate`, `expire`, `release`). `testing.ts` is its testing entry.               |
 | `calendars` | The shared calendars behind one interface: iCloud over CalDAV, Google Calendar, an iCalendar reader, the conflict report, a fake.                                                                            |
 | `payments`  | `PaymentProvider`, the Comgate adapter, `FakeProvider`, and `applyPaymentEvent`, which turns a provider's event into "confirm" or "release" at most once.                                                    |
@@ -22,20 +22,24 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | `auth`      | Accounts without passwords: magic links, Google and Apple sign-in, sessions in an HttpOnly cookie, behind `AuthStore`; for the admin, Cloudflare Access's token (`accessFailure`).                                                                                       |
 | `files`     | Order files on R2: presigned multipart uploads and downloads, the upload plan, pasted links, retention and the deletion plan.                                                                                |
 | `checkout`  | The use cases that put the above together: `startCheckout`, `handlePaymentNotification`, `sweep`, and `checkoutReport`. Side effects leave as data (`Effect`).                                               |
-| `admin`     | The admin page's load and actions (`adminPage`), its form in human units, and the headers of every answer under `/admin`. |
-| `db`        | D1: the schema (`migrations/`), `CatalogueRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
+| `admin`     | The admin's two pages, load and actions (`adminPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
+| `db`        | D1: the schema (`migrations/`), `CatalogueRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
 
-Two files stand beside them: `platform.ts` (the Worker's bindings) and `order-page.ts` (the order pages' load).
+Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the order pages' load and the code's action),
+`offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
 
 ### The catalogue: what is data and what is code
 
-`Catalogue` is put together (`catalogueOf`) from two halves:
+`Catalogue` is put together (`catalogueOf`) from:
 
 - **Data, in D1** (`technicians`, `technician_prices`; migration 0003): each technician's id, name, weekly capacity in
-  load units (1000 = one plain mix), place in the list, whether they are switched on, and one net price per service
-  and currency, in minor units. `CatalogueRepository` reads and writes them, and the admin is their only editor.
-- **Code, in `orders/rules.ts`** (`STUDIO_RULES`): the services and their weights in the queue, VAT, discounts,
-  add-ons and the recording prices. Changing them is a deploy.
+  load units (1000 = one plain mix), place in the list, whether they are switched on, and one price per service
+  and currency, in minor units, as it was typed: `includes_vat` (migration 0004) says whether with VAT.
+  `CatalogueRepository` reads and writes them, notes every change in `price_history`, and the admin is their only
+  editor.
+- **Data, in D1** (`discounts` and the tables named after it; migration 0004): see below.
+- **Code, in `orders/rules.ts`** (`STUDIO_RULES`): the services and their weights in the queue, the VAT rate, add-ons
+  and the recording prices. Changing them is a deploy.
 
 `CatalogueRepository.read()` holds active technicians only, so nobody who is switched off can be ordered, be
 "anyone's" choice or set a "from" price. A row is never deleted: orders and queued work name it by its id, which is
@@ -45,9 +49,39 @@ the row has moved on. The preparation surcharge an order page shows is the diffe
 
 `EXAMPLE_CATALOGUE` is the tests' fixture and nothing the site shows. A test holds it to the migration's seed.
 
+### Discounts
+
+A `Discount` is what it takes off (per cent, per cent by the number of tracks of a line, or an amount in CZK), how it
+comes to apply (`automatic`, `offer`: the visitor takes it, `code`), for whom, when, for which services, under which
+conditions and within which limits. `quote(catalogue, request, buyer)` is the only place that prices them; the order
+pages call it for each number of songs (`priceListOf`), the checkout for the order.
+
+- **Order.** Tiers first, then per cents from the reduced price, then amounts: 5 % and 20 % give 24 %. The base is the
+  services without add-ons, and VAT is counted once, from the sum after discounts. At least `LEAST_TO_PAY` stays.
+- **Which.** Either one discount alone, or all those marked `stackable` together; the lowest total wins. So a campaign
+  that is not stackable replaces the quantity discount instead of adding to it.
+- **Conditions.** `minTracks` and `requires` look at the whole order, `minAmount` at the discounted services' price
+  with VAT before discounts, in the order's currency (a discount with none in that currency does not apply). An
+  amount in CZK applies to orders in CZK only; the order pages are in EUR and never show one.
+- **Price with VAT.** When any price was typed with VAT, or an amount comes off, the whole quote is counted from
+  prices with VAT, so round ones stay exact; the net and the VAT are then derived. Otherwise from net prices.
+- **Uses.** A row in `discount_uses` is written in one batch with the order, by a statement that fails the batch when
+  a limit is reached (`DiscountSpent`; the checkout then prices the order again). A use counts while its order is neither
+  cancelled nor refunded, so whatever cancels an order returns it. Limits per customer and "first order" go by the
+  order's e-mail address (`normaliseEmail`); an order made anonymous counts only towards the total.
+- **What was shown.** The order pages cannot know who is ordering, so they take a condition on the buyer as met for
+  what the visitor has taken, and say so. The checkout judges again and, given `expectedTotal`, answers
+  `price-changed` with the new quote instead of charging more than the page showed.
+- **The visitor's.** `__Host-discounts` holds the id of the offer taken and of the discount a code belongs to. The id
+  of a discount with a code is random, never in any page, and as good as the code; a discount that was open cannot
+  be given a code later, since its id has been public.
+- **Lowest price of 30 days.** Worked out from `price_history` and `discount_history`, and shown when a discount open
+  to everybody is in the price (not for tiers, codes, chosen customers or a first order).
+
 ### The admin
 
-`/admin` lists the technicians, adds, edits and switches them off and on, with plain forms. Cloudflare Access is in
+`/admin` lists the technicians, adds, edits and switches them off and on, with plain forms; `/admin/discounts` does the
+same for the discounts, starts a new one from a template (`admin/templates.ts`), and deletes one that no order has. Cloudflare Access is in
 front of it, and `accessFailure` checks its `Cf-Access-Jwt-Assertion` again on every load and every action: the
 signature against the team's certs, audience, issuer, expiry and start. Anything short of that is a 403 with no data:
 a missing setting, certs that cannot be fetched, a cookie without the header. The certs are fetched for each request,
@@ -116,19 +150,22 @@ caller's queue still loses them; for a sweep that is the whole pass, since it re
 `CheckoutStore` has two implementations, and the checkout's behaviour tests run on both: `MemoryCheckoutStore`
 and `D1CheckoutStore`. On D1 the order and quote live in the `orders` tables, the checkout's version is the
 order's `revision`, the booking state goes through `BookingRepository`, and the rest is one row in `checkouts`.
+The uses of discounts are stored with the order (`insert(checkout, claims)`), and `history` tells what a customer has used.
 
 `OrderRepository.anonymise` (and `D1CheckoutStore.anonymise`, the same) clears the order's row and the checkout's
 in one batch and answers `anonymised`, `not-found`, or `unfinished`: refused, with nothing changed, while the
 payment is awaited or can still arrive, or the invoice, an e-mail or the refund is owed. From the checkout go the
 name, the fingerprint, the account, the customer's id at the invoicing provider, and the links to the public invoice
-and to the payment page; the amounts, the payment's id and the invoice's id stay.
+and to the payment page; the amounts, the payment's id and the invoice's id stay. An address the studio put on a
+discount (`discount_customers`) is not touched: it is taken off in the admin.
 
 ## Not wired yet
 
-- No route takes an order: only the two order pages and `/admin` are rendered on request, and only for the
-  catalogue. The order forms stay disabled, and nothing calls the checkout, booking, payments, files or sign-in.
-- The order pages show net EUR prices for the chosen number of songs; the quantity discount and VAT that `quote`
-  applies are not shown yet.
+- No route takes an order: only the two order pages, `/offer` and `/admin` are rendered on request, and only for the
+  catalogue and the discounts. The order forms stay disabled, and nothing calls the checkout, booking, payments, files or sign-in.
+- Whatever takes the order passes `startCheckout` what the visitor has taken (`unlockedBy(takenOf(cookies))` as
+  `unlocked`) and the total the page showed (`expectedTotal`). A discount that needs mix and mastering together shows on
+  the order pages as a condition only, until there is a cart.
 - The upload route has to keep the storage from being used by anyone but paying customers. It asks `acceptsSources`
   when an upload starts, when more parts are signed and when it completes (a refund can come in between); checks
   `validateUpload` and stores the record in one step, so that two starts at once cannot share the same room; signs
@@ -165,6 +202,8 @@ and to the payment page; the amounts, the payment's id and the invoice's id stay
 - **Prices.** The seed of migration 0003 and `STUDIO_RULES` are a starting point: recording 800 Kč an hour net, the old store's EUR prices
   taken as net, no add-on prices. The two AI services (`ai-mix`, `ai-mastering`) are placeholders: prices, queue
   weights and who curates them.
+- **Discounts.** The seed of migration 0004 is a starting point too: 5 % from 5 songs, and 10 % for a first order. How
+  the lowest price of 30 days is worded and when it is shown should be checked by whoever advises on consumer law.
 - **Booking.** Lead time (24 h), horizon, opening hours and "every day of the week" are placeholders.
 - **Hold against payment expiry.** Keep the 10-minute hold and accept that a Comgate payment can outlive it by
   20 minutes or more (late acceptance, or a refund), or hold for 30 minutes. Also whether to set
@@ -218,8 +257,8 @@ credentials never go into the repository.
 
 1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
-   needs them is uploaded: without migration 0003 the order pages answer 503. Migrations are append-only: add
-   `0004_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
+   needs them is uploaded: without migrations 0003 and 0004 the order pages answer 503. Migrations are append-only: add
+   `0005_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`
    jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's

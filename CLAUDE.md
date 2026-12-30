@@ -34,11 +34,13 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
 - Uppercase comes from CSS `text-transform:uppercase`, never typed into the copy (acronyms and names excepted).
 - Pages are prerendered with `csr = false`; behaviour comes from small inline scripts and must work without
   JavaScript (Turnstile excepted). `/api/contact` is the only server route. Exceptions, in gawstudio only: `/mix/order`,
-  `/mastering/order` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians, their
-  capacity and their prices are data, edited in `/admin`, never constants in the code.
+  `/mastering/order`, `/offer` and `/admin` are rendered on request from D1 (still `csr = false`); its technicians,
+  their capacity, their prices and the discounts are data, edited in `/admin`, never constants in the code. A
+  prerendered page names no discount, and no page or HTML shows a discount code.
 - English paths in every locale: `/de/contact`, never `/de/kontakt`. English is unprefixed.
 - Background hatch groups never sit on the page's centre line (the gap between two columns) one under another: one
   on it is fine, two in a row look like a column. Alternate them left and right (see `hatch.ts`, `hatch.test.ts`).
 - `src/params.ts` is loaded by the runtime directly: it must not import anything that pulls in CSS.
 - The language redirect is an inline script in the `<head>` of the English pages (`common/i18n/src/scripts`); the
   switch's choice is kept in localStorage `lang`, like the theme. No cookie, no Worker of our own, no language bar.
+- The one cookie is gawstudio's `__Host-discounts`: the ids of the discounts a visitor has taken, nothing else.
