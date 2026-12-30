@@ -222,6 +222,9 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
    **Migration 0005 (two price lists, recording prices) goes before the first version that has them** in the same way,
    and with the same consequence without it. The version before it cannot read a discount set in euros only, so **save
    no such discount until the new version is live everywhere**.
+   On a new database, the production one before the launch included, run the prices once after the migrations:
+   `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql`. Without them mixing and
+   mastering have no price in crowns and recording has none in euros. It replaces nothing set in the admin.
 2. In Cloudflare Zero Trust, add a self-hosted Access application for the path `/admin` on every hostname that serves
    the Worker (its workers.dev and preview addresses included: `gawstudio.<account>.workers.dev/admin` and
    `*-gawstudio.<account>.workers.dev/admin`), with a policy naming who may enter. One application with several
