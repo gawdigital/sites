@@ -1,6 +1,6 @@
 <script lang="ts">
   // The current offer: what it is, what it asks for, and the button that takes it, a plain form. Once the visitor has
-  // it, the page leads to the services it is for.
+  // it, the page says so first and leads to the services it is for; what applies follows below.
   import { localeOf, pathOf } from '@gaw/i18n/locale.ts';
   import { page } from '$app/state';
 
@@ -28,6 +28,10 @@
   <div class="olinks">{#each services as service (service)}<a class="btn" href={pathOf((offer ? PAGES[`${service}_action`] : PAGES[service]).route, locale)}>{t(`common.${service}`)}</a>{/each}</div>
 {/snippet}
 
+{#snippet conditions(of: NonNullable<typeof offer>)}
+  <ul class="olist">{#each conditionsText(of, t, locale) as condition (condition)}<li>{condition}</li>{/each}</ul>
+{/snippet}
+
 <Shell name="offer" noindex title={t('offer.page_title')} claim={t('offer.claim')}>
   {#snippet left()}
     <Card image={sale} square eager order={1}>
@@ -46,12 +50,21 @@
         <div class="cform">
           {#if changed}<p class="note bad" role="alert">{t('offer.changed')}</p>{/if}
           {#if offer}
-            <h2 class="big">{t('offer.conditions')}</h2>
-            <ul class="olist">{#each conditionsText(offer, t, locale) as condition (condition)}<li>{condition}</li>{/each}</ul>
             {#if taken}
-              <p class="note ok" role="status">{t(offer.application === 'automatic' ? 'offer.automatic' : 'offer.active')}</p>
+              {@const kind = offer.application === 'automatic' ? 'automatic' : 'active'}
+              <div class="otaken" role="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.7 3.7 7.3-8" /></svg>
+                <h2 class="big">{t(`offer.${kind}_title`)}</h2>
+                <p>{t(`offer.${kind}`)}</p>
+              </div>
               {@render links()}
+              <div class="oterms">
+                <h2>{t('offer.conditions')}</h2>
+                {@render conditions(offer)}
+              </div>
             {:else}
+              <h2 class="big">{t('offer.conditions')}</h2>
+              {@render conditions(offer)}
               <form class="cform" method="POST">
                 <input type="hidden" name="offer" value={offer.id} />
                 <button class="btn" type="submit">{t('offer.activate')}</button>

@@ -96,6 +96,8 @@
     <!-- The cart comes with the orders (issue #29); until then it is only drawn. -->
     <span class="icons" aria-hidden="true"><span class="ico">{@html cart}</span></span>
   </Header>
+  <!-- A phone has no room for the menu, so the cart stands beside its three dots. -->
+  <span class="ico mcart" aria-hidden="true">{@html cart}</span>
   <main class="cols">
     <div class="head">
       <h1 style="--n:{claimLength(claim)}">{@html accent(claim)}</h1>

@@ -64,6 +64,13 @@
 .card .cform.fcode h2:first-child{font-size:24px;line-height:1.25}
 /* the offer's page */
 .olist{margin:0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:10px;font-size:19px;line-height:1.4737;color:var(--soft)}
+/* taken: a tick in the button's green beside the heading and what happens next, on the card itself */
+.otaken{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px 20px}
+.otaken svg{width:64px;height:64px;border-radius:50%;background:var(--green);fill:none;stroke:var(--on-green);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.otaken p{grid-column:1/-1}
+.oterms{display:flex;flex-direction:column;gap:16px;padding-top:28px;border-top:2px solid var(--rule)}
+.card .cform .oterms h2:first-child{font-size:24px;line-height:1.25}
+.oterms .olist{font-size:16px;line-height:1.5}
 .olinks{display:flex;flex-wrap:wrap;gap:14px}
 .cform .olinks .btn{min-width:0;background:var(--blue);color:var(--on-blue)}
 @media (max-width:768px){
@@ -71,6 +78,9 @@
   .formc .sent h2{font-size:32px}
   .card .cform.fcode h2:first-child{font-size:20px}
   .olist{font-size:16px;line-height:1.4375}
+  .otaken{gap:16px 14px}
+  .otaken svg{width:48px;height:48px}
+  .card .cform .oterms h2:first-child{font-size:20px}
   .card .cform h2{font-size:20px}
   .card .cform h2:is(.big,:first-child){font-size:26px;line-height:1.1538}
   .cform>p:not([class]){font-size:16px;line-height:1.4375}

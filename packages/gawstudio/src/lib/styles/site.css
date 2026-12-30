@@ -40,6 +40,7 @@ html.fit .blob{--spx:calc(min(100vw,1292px)/1680/var(--fit,1))}
 /* the cart at the menu's end */
 .icons{display:contents}
 .ico{display:block;width:26px}
+.mcart{display:none}
 .ico svg,.player svg,.hatch svg{display:block;width:100%;height:auto}
 
 /* Two columns, as on the other sites' contact pages: the left one starts at once, the right one under the claim.
@@ -148,6 +149,8 @@ h2 em{color:var(--green)}
   :root[data-theme="light"] .blob{top:150px}
   .cols{display:flex;flex-direction:column;gap:28px;margin-bottom:60px}
   .footer .fm{justify-content:center;gap:8px 20px}
+  /* level with the three dots, whose middle is 45px down */
+  .mcart{display:block;position:absolute;right:72px;top:45px;width:24px;translate:0 -50%;z-index:5}
   .col{display:contents}
   .card{order:var(--o)}
   .head{order:-1;min-height:0;margin:0 0 4px;gap:20px}
