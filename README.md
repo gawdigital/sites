@@ -236,11 +236,11 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
    `ffmpeg -i mix-before.wav -ar 44100 -ac 2 -c:a libmp3lame -b:a 192k -map_metadata -1 mix-before.mp3`, and put it over
    the file of that name in `packages/gawstudio/src/lib/audio` (`recording-`, `mix-` and `mastering-`, each `before` and
    `after`). `bun run test` fails when a pair's lengths or formats differ; that they start together is for the ear.
-7. For the contact form in production, create a Turnstile widget for the hostname gawstudio.cz alone. Put its public site
-   key in place of the test key, the default of `PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY` in `packages/gawstudio/src/env.ts`,
-   and its secret in the Worker's production secret `TURNSTILE_SECRET_KEY`. The widget runs on gawstudio.cz only, so
-   from then on the form works neither on workers.dev nor in a preview. Remove `previews.vars` from `wrangler.jsonc` with
-   it: the test secret there would go on accepting posts made without the page. Do not put `TURNSTILE_SECRET_KEY` into
+7. The contact form's Turnstile widget exists: its public site key is the default of
+   `PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY` in `packages/gawstudio/src/env.ts`, its secret is the Worker's production secret
+   `TURNSTILE_SECRET_KEY`. Previews run on Cloudflare's test pair: the site key in `ci.yml`, the secret in `previews.vars`
+   of `wrangler.jsonc`. At launch leave gawstudio.cz as the widget's only hostname (it has the production Worker's
+   workers.dev one until then), and remove the test pair: its secret accepts posts made without the page. Do not put `TURNSTILE_SECRET_KEY` into
    Previews Base.
 8. `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_TO` are in both sets of secrets, each with its own recipient. For
    the `send_email` fallback, enable Email Routing on the sender's domain and verify the `MAIL_TO` address as a

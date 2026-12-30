@@ -46,7 +46,7 @@
   // holds a key to the production storage. The database is the same one until the launch gives production its own.
   "previews": {
     // Not a secret: Turnstile's documented test key (developers.cloudflare.com/turnstile/troubleshooting/testing), the
-    // pair of the test site key in `src/env.ts`. It lets everybody through, so that the contact form can be tried in a
+    // pair of the test site key CI builds the previews with. It lets everybody through, so that the contact form can be tried in a
     // preview; only Cloudflare Access in front of the previews keeps strangers out. Never in production's `vars`.
     "vars": { "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA" },
     "ratelimits": [

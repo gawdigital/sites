@@ -9,10 +9,10 @@ export const variables = defineEnvVars({
   PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY: {
     public: true,
     static: true,
-    // gawstudio.cz has no Turnstile widget yet, so this is Cloudflare's documented test key, which passes in the page
-    // and at the endpoint only in a preview (`previews.vars` in wrangler.jsonc). When the widget exists, its site key goes here, as gawgroup's is in its `env.ts`: it
-    // is public, printed in every page. The name is this site's own, so one build of the workspace cannot mix them up.
-    schema: (value) => value || '1x00000000000000000000AA',
+    // The site key of the studio's own Turnstile widget: public, printed in every page. The name is this site's own, so
+    // one build of the workspace cannot mix them up. CI builds the previews with Cloudflare's documented test key
+    // instead, the pair of the test secret in `previews.vars` (wrangler.jsonc).
+    schema: (value) => value || '0x4AAAAAAHIrRmfN_S9FcidA',
     description: 'Turnstile site key of the contact form (a build-time variable, not a secret).',
   },
   TURNSTILE_SECRET_KEY: { schema: optional, description: 'Turnstile secret key, verified server-side.' },

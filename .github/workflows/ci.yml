@@ -37,6 +37,8 @@ jobs:
           # gawdigital's public build-time value (a repository variable, not a secret); unset, the Turnstile test key
           # is used. gawgroup's site key is in its `src/env.ts`.
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          # Not a secret: Turnstile's documented test key, so that the contact form works in gawstudio's previews.
+          PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       - name: Upload a preview version of gawdigital
         # Secrets are not available to pull requests from forks.
         if: github.event.pull_request.head.repo.full_name == github.repository
