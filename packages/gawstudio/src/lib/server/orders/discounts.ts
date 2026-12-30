@@ -115,6 +115,10 @@ export function isOpenTo(discount: Discount, { now, unlocked = [], history }: Bu
   return !discount.firstOrder || (history?.ordered === undefined ? taken : !history.ordered);
 }
 
+/** Whether the discount can take anything from a service sold in a currency, given an order that meets the rest. */
+export const canTakeFrom = ({ services, value, minAmount }: Pick<Discount, 'services' | 'value' | 'minAmount'>, service: DiscountedService, currency: Currency): boolean =>
+  services.includes(service) && (value.kind !== 'amount' || currency === 'CZK') && (!minAmount || minAmount[currency] !== undefined);
+
 /** A line of an order that a discount can take from. */
 export interface DiscountableLine {
   service: DiscountedService;
@@ -147,9 +151,8 @@ export function tierRate(tiers: readonly DiscountTier[], tracks: number): number
 
 /** Whether an order meets the discount's own conditions. */
 function isMet(discount: Discount, lines: readonly DiscountableLine[], { currency, vatRateBp, pricesIncludeVat }: DiscountBasis): boolean {
-  const own = lines.filter((line) => discount.services.includes(line.service));
+  const own = lines.filter((line) => canTakeFrom(discount, line.service, currency));
   if (own.length === 0) return false;
-  if (discount.value.kind === 'amount' && currency !== 'CZK') return false;
   if (discount.minTracks !== undefined && own.reduce((sum, line) => sum + line.tracks, 0) < discount.minTracks) return false;
   if (!discount.requires.every((service) => lines.some((line) => line.service === service))) return false;
   if (!discount.minAmount) return true;

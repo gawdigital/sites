@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { startCheckout } from '../checkout/index.ts';
 import { NOW, studio, tracksCart } from '../checkout/testing.ts';
-import { EXAMPLE_DISCOUNTS, LOOK_BACK, lowestBefore, startedAt, STUDIO_RULES } from '../orders/index.ts';
-import type { Discount } from '../orders/index.ts';
+import { EXAMPLE_DISCOUNTS, LOOK_BACK, lowestBefore, priceListOf, startedAt, STUDIO_RULES, withLowest } from '../orders/index.ts';
+import type { Discount, OrderedService } from '../orders/index.ts';
 import { CatalogueRepository } from './catalogue.ts';
 import type { PriceEntry } from './catalogue.ts';
 import { D1CheckoutStore } from './checkout-store.ts';
@@ -273,5 +273,52 @@ describe('what was before', () => {
     base.clock.now = NOW + 5 * DAY;
     await base.discounts.setActive(id, 2, true);
     expect(await start(NOW + 6 * DAY)).toBe(NOW + 5 * DAY);
+  });
+
+  describe('is compared with the days before the discount was one to announce', () => {
+    /** The figure an order page shows beside one track by Libor. */
+    const shown = async ({ catalogue, discounts, clock: { now } }: ReturnType<typeof onD1>, service: OrderedService = 'mix') =>
+      withLowest(priceListOf(await catalogue.read(), service, 'EUR', { now }), service, { ...(await discounts.past('EUR')), rules: STUDIO_RULES }, now).rows['libor']![0]!.lowest;
+    /** 100.00 for ten days, up to ten days before the discount changes. */
+    const cheaper = async (base: ReturnType<typeof onD1>) => {
+      base.clock.now = NOW + 40 * DAY;
+      await setMix(base, mix(10_000));
+      base.clock.now = NOW + 50 * DAY;
+      await setMix(base, mix(20_000));
+      base.clock.now = NOW + 60 * DAY;
+    };
+
+    test('not one with a code, for chosen customers or for a first order', async () => {
+      for (const hidden of [{ application: 'code', code: 'SPRING-26' }, { audience: 'customers', customers: ['a@example.com'] }, { application: 'offer', firstOrder: true }] as Partial<DiscountDetails>[]) {
+        const base = onD1();
+        const id = await added(base.discounts, hidden);
+        await cheaper(base);
+        expect(await base.discounts.update(id, 0, details())).toEqual({ ok: true });
+        expect(await shown(base)).toBe(12_100);
+      }
+    });
+
+    test('nor one for other services', async () => {
+      const base = onD1();
+      const id = await added(base.discounts);
+      const mastering = (amount: number): PriceEntry[] => [...mix(20_000), { service: 'mastering', currency: 'EUR', amount, withVat: false }];
+      base.clock.now = NOW + 5 * DAY;
+      await setMix(base, mastering(9_000));
+      base.clock.now = NOW + 12 * DAY;
+      await setMix(base, mastering(18_000));
+      base.clock.now = NOW + 20 * DAY;
+      await base.discounts.update(id, 0, details({ services: ['mix', 'mastering'] }));
+      expect(await shown(base, 'mastering')).toBe(10_890);
+      // For the mix it has run since the first day.
+      expect(await shown(base)).toBe(24_200);
+    });
+
+    test('nor one in crowns, which no price in euros had', async () => {
+      const base = onD1();
+      const id = await added(base.discounts, { value: { kind: 'amount', amount: 20_000 } });
+      await cheaper(base);
+      await base.discounts.update(id, 0, details());
+      expect(await shown(base)).toBe(12_100);
+    });
   });
 });

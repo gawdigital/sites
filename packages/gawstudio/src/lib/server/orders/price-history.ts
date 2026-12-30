@@ -3,7 +3,7 @@
 // moment is priced by `quote` as it would have been priced then.
 import { ANYONE, catalogueOf } from './catalogue.ts';
 import type { StudioRules } from './catalogue.ts';
-import { isRunning } from './discounts.ts';
+import { canTakeFrom, isRunning } from './discounts.ts';
 import type { Discount } from './discounts.ts';
 import type { Currency } from './money.ts';
 import { PREPARED } from './offers.ts';
@@ -44,12 +44,15 @@ export const isPublic = ({ value, application, audience, firstOrder }: Discount)
 /** The last change at or before a moment, from changes in the order they were made. */
 const lastAt = <T extends { at: number }>(changes: readonly T[], at: number): T | undefined => changes.findLast((change) => change.at <= at);
 
-/** When a discount that runs now began to, through every write that did not interrupt it; `undefined` when it does not run. */
-export function startedAt(changes: readonly DiscountChange[], now: number): number | undefined {
+/**
+ * When a discount that runs now began to, through every write that did not interrupt it; `undefined` when it does not
+ * run. A version that does not `count` interrupts it as one switched off does.
+ */
+export function startedAt(changes: readonly DiscountChange[], now: number, counts: (discount: Discount) => boolean = () => true): number | undefined {
   let start: number | undefined;
   for (let moment = now; ; moment = start - 1) {
     const change = lastAt(changes, moment);
-    if (!change || !isRunning(change.discount, moment)) return start;
+    if (!change || !isRunning(change.discount, moment) || !counts(change.discount)) return start;
     start = Math.max(change.at, change.discount.validFrom);
     if (start > change.at) return start;
   }
@@ -84,10 +87,10 @@ export function lowestBefore(
 
 /**
  * An order page's prices with that figure (`lowest`) on each that a public discount has reduced: before the earliest
- * of its discounts began. For the price before a technician is chosen it is the lowest of them all.
+ * of its discounts began to be a public one for this service. For the price before a technician is chosen it is the lowest of them all.
  */
 export function withLowest(list: PriceList, name: OrderedService, past: Past, now: number): PriceList {
-  const starts = new Map(list.discounts.filter(isPublic).map(({ id }) => [id, startedAt(past.discounts.get(id) ?? [], now)]));
+  const starts = new Map(list.discounts.filter(isPublic).map(({ id }) => [id, startedAt(past.discounts.get(id) ?? [], now, (then) => isPublic(then) && canTakeFrom(then, name, list.currency))]));
   const known = new Map<string, number | undefined>();
   const before = (technician: string, service: string, start: number): number | undefined => {
     const key = `${technician} ${service} ${start}`;
