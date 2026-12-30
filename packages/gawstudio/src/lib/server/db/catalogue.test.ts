@@ -271,13 +271,13 @@ describe('capacity and the queue', () => {
 describe('what is stored and not understood', () => {
   test('a price for a service that is no longer sold is left out', async () => {
     const { db, catalogue } = onD1();
-    db.sqlite.run("INSERT INTO technician_prices VALUES ('libor', 'cassette', 'EUR', 100)");
+    db.sqlite.run("INSERT INTO technician_prices (technician_id, service, currency, amount) VALUES ('libor', 'cassette', 'EUR', 100)");
     expect(await catalogue.read()).toEqual(EXAMPLE_CATALOGUE);
   });
 
   test('a currency nobody knows is an error, and so is a database without the tables', async () => {
     const { db, catalogue } = onD1();
-    db.sqlite.run("INSERT INTO technician_prices VALUES ('libor', 'mix', 'USD', 100)");
+    db.sqlite.run("INSERT INTO technician_prices (technician_id, service, currency, amount) VALUES ('libor', 'mix', 'USD', 100)");
     await expect(catalogue.read()).rejects.toThrow(/technician_prices\.currency/);
     db.sqlite.run('DROP TABLE technician_prices');
     await expect(catalogue.read()).rejects.toThrow(/no such table/);
@@ -288,8 +288,8 @@ describe('what is stored and not understood', () => {
     for (const sql of [
       "INSERT INTO technicians (id, name, weekly_capacity, position) VALUES ('x', 'X', -1, 1)",
       "INSERT INTO technicians (id, name, weekly_capacity, position, active) VALUES ('x', 'X', 1, 1, 2)",
-      "INSERT INTO technician_prices VALUES ('libor', 'mix', 'CZK', 0)",
-      "INSERT INTO technician_prices VALUES ('guest', 'mix', 'EUR', 100)",
+      "INSERT INTO technician_prices (technician_id, service, currency, amount) VALUES ('libor', 'mix', 'CZK', 0)",
+      "INSERT INTO technician_prices (technician_id, service, currency, amount) VALUES ('guest', 'mix', 'EUR', 100)",
       "DELETE FROM technicians WHERE id = 'libor'",
     ])
       expect(() => db.sqlite.run(sql)).toThrow();

@@ -4,9 +4,11 @@
 // How the sums are made:
 // - Every amount is an integer in the minor unit of the quote's one currency. A quote never mixes currencies; an
 //   item with no price in the requested currency is an error, not a conversion.
-// - Lines are in the catalogue's price basis for that currency (`pricesIncludeVat`): net or gross, as stored.
-// - A discount is a line of its own, negative: the rate of the discounted amount, rounded half away from zero to
-//   the minor unit (`percentOf`). When several rules match a line, the highest rate applies; they do not stack.
+// - A price is net or gross as it was set (`askedPrice`). Lines are net when every price of the order is, and gross as
+//   soon as one price was set with VAT or a fixed amount comes off: the net ones among them get their VAT added
+//   (`grossOfNet`). So a round price with VAT stays exactly that on the page, in the payment and on the invoice.
+// - A discount is a line of its own, negative, rounded half away from zero to the minor unit (`percentOf`). Which
+//   apply, in which order and from what is `discounts.ts`.
 // - VAT is computed once per quote on the sum of the lines, not per line, so the totals never drift by rounding.
 //   Net prices: `vat = round(subtotal × rate)`, `total = subtotal + vat`. Gross prices: `total` is the sum,
 //   `subtotal = round(total / (1 + rate))`, `vat = total − subtotal`. Both round half away from zero.
@@ -14,9 +16,12 @@
 //   `../shared/money.ts`. The invoicing computes a document's total with the same two functions from the same
 //   quantities and unit prices, so an invoice made from a quote's lines has the quote's total by construction.
 import { ANYONE } from './catalogue.ts';
-import type { AddOn, Catalogue, DiscountRule, QueueKind, TrackService } from './catalogue.ts';
-import { formatRate, lineAmount, percentOf, totals } from './money.ts';
+import type { AddOn, Catalogue, QueueKind, TrackService } from './catalogue.ts';
+import { combinationsOf, isOpenTo, reductionsOf } from './discounts.ts';
+import type { Buyer, DiscountedService, Reduction } from './discounts.ts';
+import { formatRate, grossOfNet, lineAmount, netOfGross, totals } from './money.ts';
 import type { Currency, Prices } from './money.ts';
+import { STUDIO_RULES } from './rules.ts';
 
 /** A recording session: a fixed block, a whole day, or a free window paid by the hour. */
 export type SessionRequest = ({ type: 'block' | 'day' } | { type: 'window'; minutes: number }) & {
@@ -117,7 +122,17 @@ export interface QuoteError {
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; errors: QuoteError[] };
 
-type Draft = { lines: QuoteLine[]; work: WorkItem[]; errors: QuoteError[]; currency: Currency; vatRateBp: number };
+/** A priced line before the quote's basis is known. */
+type Item = QuoteLine & {
+  /** Whether its price was set with VAT. */
+  withVat: boolean;
+  /** What a discount knows it by; an add-on has none, since no discount takes from one. */
+  service?: DiscountedService;
+  /** The service's name, for the text of its quantity discount. */
+  name?: string;
+};
+
+type Draft = { lines: Item[]; work: WorkItem[]; errors: QuoteError[]; currency: Currency; vatRateBp: number; withVat: boolean };
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
@@ -127,33 +142,41 @@ const priceIn = (prices: Prices | undefined, currency: Currency): number | undef
   return p !== undefined && Number.isSafeInteger(p) && p >= 0 ? p : undefined;
 };
 
-/**
- * The per-track price of a service for the customer's choice. "Anyone" pays the catalogue's `anyonePrices`, or
- * else the lowest price any technician asks: nobody pays more for not choosing.
- */
-export function trackPrice(service: TrackService, technician: string, currency: Currency): number | undefined {
-  if (technician !== ANYONE) return Object.hasOwn(service.prices, technician) ? priceIn(service.prices[technician], currency) : undefined;
-  const fixed = priceIn(service.anyonePrices, currency);
-  if (fixed !== undefined) return fixed;
-  const asked = Object.values(service.prices).flatMap((p) => priceIn(p, currency) ?? []);
-  return asked.length ? Math.min(...asked) : undefined;
+/** A price as it was set: the amount, and whether it is with VAT. */
+export interface AskedPrice {
+  amount: number;
+  withVat: boolean;
 }
 
-/** The rule that takes the most off a line of this kind and size, if any. */
-export function discountFor(rules: readonly DiscountRule[], kind: QueueKind, tracks: number): DiscountRule | undefined {
-  let best: DiscountRule | undefined;
-  for (const rule of rules) {
-    if (!rule.kinds.includes(kind) || tracks < rule.minTracks || rule.rateBp <= 0) continue;
-    if (!best || rule.rateBp > best.rateBp) best = rule;
-  }
-  return best;
+/**
+ * The per-track price of a service for the customer's choice. "Anyone" pays the catalogue's `anyonePrices`, or
+ * else the lowest price any technician asks, compared with VAT: nobody pays more for not choosing.
+ */
+export function askedPrice(catalogue: Pick<Catalogue, 'pricesIncludeVat' | 'vatRateBp'>, service: TrackService, technician: string, currency: Currency): AskedPrice | undefined {
+  const usual = catalogue.pricesIncludeVat[currency];
+  const of = (id: string): AskedPrice | undefined => {
+    const amount = Object.hasOwn(service.prices, id) ? priceIn(service.prices[id], currency) : undefined;
+    const set = service.withVat && Object.hasOwn(service.withVat, id) ? service.withVat[id]! : [];
+    return amount === undefined ? undefined : { amount, withVat: usual || set.includes(currency) };
+  };
+  if (technician !== ANYONE) return of(technician);
+  const fixed = priceIn(service.anyonePrices, currency);
+  if (fixed !== undefined) return { amount: fixed, withVat: usual };
+  const gross = (price: AskedPrice) => (price.withVat ? price.amount : grossOfNet(price.amount, catalogue.vatRateBp));
+  return Object.keys(service.prices).flatMap((id) => of(id) ?? []).reduce<AskedPrice | undefined>((low, price) => (low && gross(low) <= gross(price) ? low : price), undefined);
+}
+
+/** `askedPrice` without VAT. */
+export function trackPrice(service: TrackService, technician: string, currency: Currency, rules: Pick<Catalogue, 'pricesIncludeVat' | 'vatRateBp'> = STUDIO_RULES): number | undefined {
+  const asked = askedPrice(rules, service, technician, currency);
+  return asked?.withVat ? netOfGross(asked.amount, rules.vatRateBp) : asked?.amount;
 }
 
 function priceSession(catalogue: Catalogue, session: SessionRequest, path: string, draft: Draft): void {
   const recording = catalogue.recording;
   if (!recording) return void draft.errors.push({ code: 'no-recording', path });
   const on = session.date ? ` (${session.date})` : '';
-  const base = { type: 'recording', vatRateBp: draft.vatRateBp } as const;
+  const base = { type: 'recording', service: 'recording', withVat: draft.withVat, vatRateBp: draft.vatRateBp } as const;
 
   if (session.type === 'window') {
     const step = recording.windowStepMinutes;
@@ -184,8 +207,8 @@ function priceAddOns(
   request: TrackRequest,
   path: string,
   draft: Draft,
-): { lines: QuoteLine[]; load: number } | undefined {
-  const lines: QuoteLine[] = [];
+): { lines: Item[]; load: number } | undefined {
+  const lines: Item[] = [];
   const seen = new Set<string>();
   let load = 0;
   let failed = false;
@@ -215,6 +238,7 @@ function priceAddOns(
       unitPrice: price,
       amount: lineAmount(tracks, price),
       vatRateBp: draft.vatRateBp,
+      withVat: draft.withVat,
     });
   });
   return failed ? undefined : { lines, load };
@@ -230,44 +254,28 @@ function priceTracks(catalogue: Catalogue, request: TrackRequest, path: string, 
     if (!technician) return void draft.errors.push({ code: 'unknown-technician', path });
     if (!Object.hasOwn(service.prices, technician.id)) return void draft.errors.push({ code: 'not-offered', path });
   }
-  const price = trackPrice(service, request.technician, draft.currency);
+  const price = askedPrice(catalogue, service, request.technician, draft.currency);
   if (price === undefined) return void draft.errors.push({ code: 'no-price', path });
 
   const addOns = priceAddOns(catalogue, service, request, path, draft);
   if (!addOns) return;
 
   const by = technician ? ` — ${technician.name}` : '';
-  const line: QuoteLine = {
+  const line: Item = {
     type: 'service',
     code: service.id,
     description: `${service.name}${by}`,
     technician: request.technician,
     quantity: request.tracks,
     unit: 'track',
-    unitPrice: price,
-    amount: lineAmount(request.tracks, price),
+    unitPrice: price.amount,
+    amount: lineAmount(request.tracks, price.amount),
     vatRateBp: draft.vatRateBp,
+    withVat: price.withVat,
+    service: service.kind,
+    name: service.name,
   };
   draft.lines.push(line, ...addOns.lines);
-
-  const rule = discountFor(catalogue.discounts, service.kind, request.tracks);
-  if (rule) {
-    const discounted = line.amount + (rule.includesAddOns ? addOns.lines.reduce((sum, l) => sum + l.amount, 0) : 0);
-    const amount = -percentOf(discounted, rule.rateBp);
-    if (amount !== 0) {
-      draft.lines.push({
-        type: 'discount',
-        code: rule.id,
-        description: `${rule.name} −${formatRate(rule.rateBp)} (${service.name}, ${request.tracks} tracks)`,
-        technician: request.technician,
-        quantity: 1,
-        unit: 'discount',
-        unitPrice: amount,
-        amount,
-        vatRateBp: draft.vatRateBp,
-      });
-    }
-  }
 
   draft.work.push({
     service: service.id,
@@ -280,9 +288,53 @@ function priceTracks(catalogue: Catalogue, request: TrackRequest, path: string, 
 
 export { totals };
 
-/** Prices an order in the requested currency: every problem in the request is reported, not only the first. */
-export function quote(catalogue: Catalogue, request: QuoteRequest): QuoteResult {
-  const draft: Draft = { lines: [], work: [], errors: [], currency: request.currency, vatRateBp: catalogue.vatRateBp };
+/** The order with these discounts, all of which apply together: its lines, in one basis, and their totals. */
+function withDiscounts(catalogue: Catalogue, items: readonly Item[], discounts: ReturnType<typeof combinationsOf>[number], currency: Currency) {
+  const { vatRateBp } = catalogue;
+  const build = (gross: boolean) => {
+    const lines = items.map((item): Item => {
+      if (!gross || item.withVat) return item;
+      const unitPrice = grossOfNet(item.unitPrice, vatRateBp);
+      return { ...item, unitPrice, amount: lineAmount(item.quantity, unitPrice) };
+    });
+    const own = lines.filter((line) => line.service !== undefined);
+    const sum = lines.reduce((total, line) => total + line.amount, 0);
+    const discountable = own.map((line) => ({ service: line.service!, tracks: line.unit === 'track' ? line.quantity : 0, amount: line.amount }));
+    return { gross, lines, own, sum, reductions: reductionsOf(discounts, discountable, { currency, vatRateBp, pricesIncludeVat: gross, sum }) };
+  };
+  let built = build(items.some((item) => item.withVat));
+  if (!built.gross && built.reductions.some(({ discount }) => discount.value.kind === 'amount')) built = build(true);
+
+  const { gross, lines, own, sum, reductions } = built;
+  const lineOf = ({ discount, amount, tier }: Reduction): QuoteLine => {
+    const { value, names } = discount;
+    const base = { type: 'discount', code: discount.id, quantity: 1, unit: 'discount', unitPrice: -amount, amount: -amount, vatRateBp } as const;
+    if (!tier) return { ...base, description: value.kind === 'percent' ? `${names.en} −${formatRate(value.rateBp)}` : names.en };
+    const { name, quantity, technician } = own[tier.line]!;
+    return { ...base, description: `${names.en} −${formatRate(tier.rateBp)} (${name}, ${quantity} tracks)`, ...(technician === undefined ? {} : { technician }) };
+  };
+  // A line's quantity discount stands under the line and its add-ons, the discounts of the whole order at the end.
+  const out: QuoteLine[] = [];
+  lines.forEach(({ withVat: _, service, name: __, ...line }, i) => {
+    out.push(line);
+    const next = lines[i + 1];
+    if (next && next.service === undefined) return;
+    const group = own.indexOf(lines.slice(0, i + 1).findLast((l) => l.service !== undefined)!);
+    out.push(...reductions.filter(({ tier }) => tier?.line === group).map(lineOf));
+  });
+  out.push(...reductions.filter(({ tier }) => !tier).map(lineOf));
+  const taken = reductions.reduce((total, reduction) => total + reduction.amount, 0);
+  return { pricesIncludeVat: gross, lines: out, used: new Set(reductions.map(({ discount }) => discount.id)).size, ...totals(sum - taken, vatRateBp, gross) };
+}
+
+/**
+ * Prices an order in the requested currency for a buyer: every problem in the request is reported, not only the
+ * first. Without a buyer it is anybody, now. A discount that needs something of the buyer is left out rather than
+ * guessed (`isOpenTo`), and one the order does not meet is not an error.
+ */
+export function quote(catalogue: Catalogue, request: QuoteRequest, buyer: Buyer = { now: Date.now() }): QuoteResult {
+  const { currency } = request;
+  const draft: Draft = { lines: [], work: [], errors: [], currency, vatRateBp: catalogue.vatRateBp, withVat: catalogue.pricesIncludeVat[currency] };
   const sessions = request.recording ?? [];
   const tracks = request.tracks ?? [];
   if (!sessions.length && !tracks.length) draft.errors.push({ code: 'empty', path: '' });
@@ -291,16 +343,16 @@ export function quote(catalogue: Catalogue, request: QuoteRequest): QuoteResult 
   tracks.forEach((line, i) => priceTracks(catalogue, line, `tracks[${i}]`, draft));
   if (draft.errors.length) return { ok: false, errors: draft.errors };
 
-  const pricesIncludeVat = catalogue.pricesIncludeVat[request.currency];
-  const sum = draft.lines.reduce((total, line) => total + line.amount, 0);
+  const open = catalogue.discounts.filter((discount) => isOpenTo(discount, buyer));
+  const { used: _, ...best } = combinationsOf(open)
+    .map((discounts) => withDiscounts(catalogue, draft.lines, discounts, currency))
+    .reduce((low, next) => (next.total < low.total || (next.total === low.total && next.used < low.used) ? next : low));
   return {
     ok: true,
     quote: {
-      currency: request.currency,
-      pricesIncludeVat,
+      currency,
       vatRateBp: catalogue.vatRateBp,
-      lines: draft.lines,
-      ...totals(sum, catalogue.vatRateBp, pricesIncludeVat),
+      ...best,
       work: draft.work,
       ...(request.company ? { company: request.company } : {}),
     },

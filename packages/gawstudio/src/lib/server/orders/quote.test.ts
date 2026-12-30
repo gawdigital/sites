@@ -2,8 +2,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { ANYONE, techniciansFor } from './catalogue.ts';
 import type { Catalogue } from './catalogue.ts';
+import type { Discount } from './discounts.ts';
 import { EXAMPLE_CATALOGUE } from './example.ts';
-import { discountFor, quote, totals, trackPrice } from './quote.ts';
+import { quote, totals, trackPrice } from './quote.ts';
 import type { Quote, QuoteRequest } from './quote.ts';
 
 /** The example catalogue with add-ons and CZK prices for Libor's mix: prices made up for the tests. */
@@ -191,24 +192,36 @@ describe('the quantity discount', () => {
     expect(priced(at(334), mix(5)).lines[1]!.amount).toBe(-84); // 83.5
   });
 
-  test('add-ons are discounted only when the rule says so', () => {
+  test('add-ons are never discounted', () => {
     const request: QuoteRequest = { currency: 'EUR', tracks: [{ service: 'mix', technician: 'libor', tracks: 5, addOns: [{ id: 'post' }] }] };
     expect(priced(CATALOGUE, request).lines.map((l) => l.amount)).toEqual([100_000, 25_000, -5_000]);
-    const all: Catalogue = { ...CATALOGUE, discounts: [{ ...CATALOGUE.discounts[0]!, includesAddOns: true }] };
-    expect(priced(all, request).lines.map((l) => l.amount)).toEqual([100_000, 25_000, -6_250]);
   });
 
-  test('of several rules the highest rate applies, alone', () => {
-    const rules = [
-      ...EXAMPLE_CATALOGUE.discounts,
-      { id: 'quantity-10', name: 'Quantity discount', kinds: ['mix'] as const, minTracks: 10, rateBp: 1000, includesAddOns: false },
-    ];
-    expect(discountFor(rules, 'mix', 4)).toBeUndefined();
-    expect(discountFor(rules, 'mix', 9)?.id).toBe('quantity-5');
-    expect(discountFor(rules, 'mix', 10)?.id).toBe('quantity-10');
-    expect(discountFor(rules, 'mastering', 10)?.id).toBe('quantity-5');
-    const q = priced({ ...EXAMPLE_CATALOGUE, discounts: rules }, mix(10));
-    expect(q.lines.map((l) => l.amount)).toEqual([200_000, -20_000]);
+  test('has tiers: the highest one a line reaches applies, alone', () => {
+    const [quantity] = EXAMPLE_CATALOGUE.discounts as [Discount];
+    const tiers: Discount = { ...quantity, value: { kind: 'tiers', tiers: [{ minTracks: 5, rateBp: 500 }, { minTracks: 10, rateBp: 1000 }] } };
+    const at = (tracks: number) => priced({ ...EXAMPLE_CATALOGUE, discounts: [tiers] }, mix(tracks)).lines.map((l) => l.amount);
+    expect(at(4)).toEqual([80_000]);
+    expect(at(9)).toEqual([180_000, -9_000]);
+    expect(at(10)).toEqual([200_000, -20_000]);
+    expect(at(50)).toEqual([1_000_000, -100_000]);
+  });
+
+  test('stands under its own line, before the next one', () => {
+    const q = priced(CATALOGUE, {
+      currency: 'EUR',
+      tracks: [
+        { service: 'mix', technician: 'libor', tracks: 5, addOns: [{ id: 'post', tracks: 1 }] },
+        { service: 'mastering', technician: 'risto', tracks: 5 },
+      ],
+    });
+    expect(q.lines.map((l) => [l.type, l.technician, l.amount])).toEqual([
+      ['service', 'libor', 100_000],
+      ['addon', 'libor', 5_000],
+      ['discount', 'libor', -5_000],
+      ['service', 'risto', 90_000],
+      ['discount', 'risto', -4_500],
+    ]);
   });
 });
 

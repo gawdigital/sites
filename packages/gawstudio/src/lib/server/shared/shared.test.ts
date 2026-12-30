@@ -41,7 +41,7 @@ describe('a quote and the invoice made from its lines', () => {
     recording: { block: { hours: 4, prices: { CZK: 333_333 } }, day: { hours: 8, prices: { CZK: 640_001 } }, hour: { CZK: 79_999 }, windowStepMinutes: 10 },
     services: [{ id: 'mix', name: 'Mix', kind: 'mix', load: 1000, prices: { libor: { CZK: 33_333, EUR: 1_999 } } }],
     addOns: [{ id: 'tuning', name: 'Tuning', kinds: ['mix'], prices: { CZK: 1_111, EUR: 333 }, load: 0 }],
-    discounts: [{ id: 'q', name: 'Quantity', kinds: ['mix'], minTracks: 3, rateBp: 750, includesAddOns: true }],
+    discounts: [{ ...EXAMPLE_CATALOGUE.discounts[0]!, value: { kind: 'tiers', tiers: [{ minTracks: 3, rateBp: 750 }] } }],
   };
 
   const carts: QuoteRequest[] = [

@@ -1,6 +1,7 @@
 // The technicians on D1: who works for the studio, how much they get through in a week and what they ask per track.
-// Read as a `Catalogue` (active technicians only) for the order pages and the checkout, and as whole records for the
-// admin, which writes them back. The rest of the catalogue is code (`../orders/rules.ts`).
+// Read as a `Catalogue` (active technicians only, with the discounts of `discounts.ts`) for the order pages and the
+// checkout, and as whole records for the admin, which writes them back. The rest of the catalogue is code
+// (`../orders/rules.ts`). A change of a price also adds a row to its history, which is never rewritten.
 //
 // A technician and their prices are one record with one revision: a write names the revision it read, every
 // statement of its batch applies only while the row still has it, and the last one moves it on. So of two people
@@ -8,10 +9,11 @@
 import { ANYONE, catalogueOf } from '../orders/catalogue.ts';
 import type { Catalogue, PricedTechnician, StudioRules } from '../orders/catalogue.ts';
 import { CURRENCIES, isCurrency } from '../orders/money.ts';
-import type { Prices } from '../orders/money.ts';
+import type { Currency, Prices } from '../orders/money.ts';
 import { STUDIO_RULES } from '../orders/rules.ts';
 import { changesOf, oneOf, rowsOf } from './d1.ts';
-import type { D1Like, D1StatementLike } from './d1.ts';
+import type { D1Like, D1ResultLike, D1StatementLike } from './d1.ts';
+import { termsOf, termsStatements } from './discounts.ts';
 
 /** A technician as stored, a switched-off one included. Fits the queue's `QueueTechnician`. */
 export interface TechnicianRecord extends PricedTechnician {
@@ -26,8 +28,10 @@ export interface TechnicianRecord extends PricedTechnician {
 export interface PriceEntry {
   service: string;
   currency: string;
-  /** Per track, minor units. */
+  /** Per track, minor units, as it was typed. */
   amount: number;
+  /** Whether that is with VAT; without it, it is not. */
+  withVat?: boolean;
 }
 
 /** What the admin sets. A price that is not listed is not asked: the service is not offered in that currency. */
@@ -99,6 +103,7 @@ interface PriceRow {
   service: string;
   currency: string;
   amount: number;
+  includes_vat: number;
 }
 
 /** Applies only while the technician (`?1`) is at the revision (`?2`) the caller read. */
@@ -107,32 +112,47 @@ const UNCHANGED = 'EXISTS (SELECT 1 FROM technicians WHERE id = ?1 AND revision 
 export class CatalogueRepository {
   readonly #db: D1Like;
   readonly #rules: StudioRules;
+  readonly #now: () => number;
 
-  constructor(db: D1Like, rules: StudioRules = STUDIO_RULES) {
+  constructor(db: D1Like, rules: StudioRules = STUDIO_RULES, now: () => number = Date.now) {
     this.#db = db;
     this.#rules = rules;
+    this.#now = now;
   }
 
   /**
-   * The catalogue the pages show and the server charges by: the active technicians, in their order. A switched-off
-   * one is in no list and no price. Throws when the database cannot be read: there is nothing to fall back on.
+   * The catalogue the pages show and the server charges by: the active technicians, in their order, and every
+   * discount, of which `quote` applies those open to its buyer. A switched-off technician is in no list and no price.
+   * Throws when the database cannot be read: there is nothing to fall back on.
    */
   async read(): Promise<Catalogue> {
-    return catalogueOf(this.#rules, (await this.technicians()).filter((technician) => technician.active));
+    const results = await this.#db.batch([...this.#statements(), ...termsStatements(this.#db)]);
+    const discounts = termsOf(results.slice(2)).map(({ revision: _, ...discount }) => discount);
+    return catalogueOf(this.#rules, this.#records(results).filter((technician) => technician.active), discounts);
   }
 
   /** Every technician, the switched-off ones too: for the admin, and to name and schedule what they still have. */
   async technicians(): Promise<TechnicianRecord[]> {
-    // One batch is one transaction, so a technician never comes with the prices of another revision.
-    const [technicians, prices] = await this.#db.batch([
-      this.#db.prepare('SELECT * FROM technicians ORDER BY position, id'),
-      this.#db.prepare('SELECT * FROM technician_prices'),
-    ]);
+    return this.#records(await this.#db.batch(this.#statements()));
+  }
+
+  /** Always read in one batch, which is one transaction, so a technician never comes with the prices of another revision. */
+  #statements(): D1StatementLike[] {
+    return [this.#db.prepare('SELECT * FROM technicians ORDER BY position, id'), this.#db.prepare('SELECT * FROM technician_prices')];
+  }
+
+  #records([technicians, prices]: readonly D1ResultLike[]): TechnicianRecord[] {
     const priced = new Map<string, Record<string, Prices>>();
+    const gross = new Map<string, Record<string, Currency[]>>();
     for (const row of rowsOf<PriceRow>(prices)) {
       const own = priced.get(row.technician_id) ?? {};
       priced.set(row.technician_id, own);
-      own[row.service] = { ...own[row.service], [oneOf(CURRENCIES, row.currency, 'technician_prices.currency')]: row.amount };
+      const currency = oneOf(CURRENCIES, row.currency, 'technician_prices.currency');
+      own[row.service] = { ...own[row.service], [currency]: row.amount };
+      if (row.includes_vat !== 1) continue;
+      const withVat = gross.get(row.technician_id) ?? {};
+      gross.set(row.technician_id, withVat);
+      withVat[row.service] = [...(withVat[row.service] ?? []), currency];
     }
     return rowsOf<TechnicianRow>(technicians).map((row) => ({
       id: row.id,
@@ -142,6 +162,7 @@ export class CatalogueRepository {
       active: row.active === 1,
       revision: row.revision,
       prices: priced.get(row.id) ?? {},
+      ...(gross.has(row.id) ? { withVat: gross.get(row.id)! } : {}),
     }));
   }
 
@@ -156,6 +177,7 @@ export class CatalogueRepository {
     try {
       await this.#db.batch([
         this.#db.prepare('INSERT INTO technicians (id, name, weekly_capacity, position) VALUES (?, ?, ?, ?)').bind(id, details.name.trim(), details.weeklyCapacity, details.position),
+        ...this.#history(id, 0, details.prices),
         ...this.#prices(id, 0, details.prices),
       ]);
     } catch (error) {
@@ -171,6 +193,8 @@ export class CatalogueRepository {
     const problems = detailProblems(details, this.#rules);
     if (problems.length > 0) return { ok: false, reason: 'invalid', problems };
     const results = await this.#db.batch([
+      // Before the prices are replaced: it compares the new ones with them.
+      ...this.#history(id, revision, details.prices),
       this.#db.prepare(`DELETE FROM technician_prices WHERE technician_id = ?1 AND ${UNCHANGED}`).bind(id, revision),
       ...this.#prices(id, revision, details.prices),
       this.#db
@@ -190,11 +214,32 @@ export class CatalogueRepository {
   }
 
   #prices(id: string, revision: number, prices: readonly PriceEntry[]): D1StatementLike[] {
-    return prices.map(({ service, currency, amount }) =>
+    return prices.map(({ service, currency, amount, withVat = false }) =>
       this.#db
-        .prepare(`INSERT INTO technician_prices (technician_id, service, currency, amount) SELECT ?1, ?3, ?4, ?5 WHERE ${UNCHANGED}`)
-        .bind(id, revision, service, currency, amount),
+        .prepare(`INSERT INTO technician_prices (technician_id, service, currency, amount, includes_vat) SELECT ?1, ?3, ?4, ?5, ?6 WHERE ${UNCHANGED}`)
+        .bind(id, revision, service, currency, amount, withVat ? 1 : 0),
     );
+  }
+
+  /** What changes of the technician's prices, as rows of their history: a new or another price, and one that ends. */
+  #history(id: string, revision: number, prices: readonly PriceEntry[]): D1StatementLike[] {
+    const now = this.#now();
+    return [
+      ...prices.map(({ service, currency, amount, withVat = false }) =>
+        this.#db
+          .prepare(
+            `INSERT INTO price_history (technician_id, service, currency, amount, includes_vat, at) SELECT ?1, ?3, ?4, ?5, ?6, ?7
+             WHERE ${UNCHANGED} AND NOT EXISTS (SELECT 1 FROM technician_prices WHERE technician_id = ?1 AND service = ?3 AND currency = ?4 AND amount = ?5 AND includes_vat = ?6)`,
+          )
+          .bind(id, revision, service, currency, amount, withVat ? 1 : 0, now),
+      ),
+      this.#db
+        .prepare(
+          `INSERT INTO price_history (technician_id, service, currency, amount, includes_vat, at) SELECT technician_id, service, currency, NULL, includes_vat, ?4 FROM technician_prices
+           WHERE technician_id = ?1 AND ${UNCHANGED} AND service || ' ' || currency NOT IN (SELECT value FROM json_each(?3))`,
+        )
+        .bind(id, revision, JSON.stringify(prices.map(({ service, currency }) => `${service} ${currency}`)), now),
+    ];
   }
 
   async #refusal(id: string): Promise<'conflict' | 'not-found'> {

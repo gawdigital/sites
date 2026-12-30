@@ -1,8 +1,9 @@
-// A catalogue without a database: the tests' fixture, and nothing the site shows or charges. Its technicians are the
-// ones the database starts with (migration 0003; `../db/catalogue.test.ts` holds the two to each other). From then
-// on the admin changes them, and this does not follow.
+// A catalogue without a database: the tests' fixture, and nothing the site shows or charges. Its technicians and
+// discounts are the ones the database starts with (migrations 0003 and 0004; `../db/catalogue.test.ts` holds the two to
+// each other). From then on the admin changes them, and this does not follow.
 import { catalogueOf, LOAD_UNIT } from './catalogue.ts';
 import type { Catalogue, PricedTechnician } from './catalogue.ts';
+import type { Discount } from './discounts.ts';
 import { STUDIO_RULES } from './rules.ts';
 
 /**
@@ -26,4 +27,38 @@ export const EXAMPLE_TECHNICIANS: readonly PricedTechnician[] = [
   { id: 'risto', name: 'Risto', weeklyCapacity: 6 * LOAD_UNIT, prices: { mastering: { EUR: 18_000 } } },
 ];
 
-export const EXAMPLE_CATALOGUE: Catalogue = catalogueOf(STUDIO_RULES, EXAMPLE_TECHNICIANS);
+/** 1 January 2026 in Prague. */
+const START_OF_2026 = Date.UTC(2025, 11, 31, 23);
+
+/** Issue #29's 5 % from five tracks, and the offer on the sale card. */
+export const EXAMPLE_DISCOUNTS: readonly Discount[] = [
+  {
+    id: 'quantity-5',
+    names: { en: 'Quantity discount', de: 'Mengenrabatt', cs: 'Množstevní sleva' },
+    value: { kind: 'tiers', tiers: [{ minTracks: 5, rateBp: 500 }] },
+    application: 'automatic',
+    audience: 'everyone',
+    validFrom: START_OF_2026,
+    services: ['mix', 'mastering'],
+    requires: [],
+    firstOrder: false,
+    stackable: true,
+    active: true,
+  },
+  {
+    id: 'first-order',
+    names: { en: 'First order discount', de: 'Rabatt auf die erste Bestellung', cs: 'Sleva na první objednávku' },
+    value: { kind: 'percent', rateBp: 1000 },
+    application: 'offer',
+    audience: 'everyone',
+    validFrom: START_OF_2026,
+    services: ['mix', 'mastering', 'ai-mix', 'ai-mastering', 'recording'],
+    requires: [],
+    firstOrder: true,
+    customerLimit: 1,
+    stackable: false,
+    active: true,
+  },
+];
+
+export const EXAMPLE_CATALOGUE: Catalogue = catalogueOf(STUDIO_RULES, EXAMPLE_TECHNICIANS, EXAMPLE_DISCOUNTS);

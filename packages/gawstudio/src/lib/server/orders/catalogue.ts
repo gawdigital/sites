@@ -1,8 +1,9 @@
 // The studio's catalogue: services, technicians, prices, add-ons, discounts, the VAT rate and the queue weights as
 // data of one shape, passed into `quote` and the queue. Nothing here is logic but putting it together: the
-// technicians and their prices are rows of the database (`../db/catalogue.ts`), everything else is still code
+// technicians, their prices and the discounts are rows of the database (`../db`), everything else is still code
 // (`rules.ts`), and `catalogueOf` makes one catalogue of the two. `example.ts` has a catalogue without a database.
 import type { TechnicianId, TechnicianRef } from '../shared/technician.ts';
+import type { Discount } from './discounts.ts';
 import type { Currency, Prices } from './money.ts';
 
 /** The four kinds of work the technicians' queue holds. AI-assisted work is curated, so it queues too. */
@@ -38,6 +39,8 @@ export interface TrackService {
   load: number;
   /** Price per track by technician id; the price may differ per technician. */
   prices: Record<TechnicianId, Prices>;
+  /** The currencies in which a technician's price was set with VAT, by technician id; the others follow `pricesIncludeVat`. */
+  withVat?: Record<TechnicianId, readonly Currency[]>;
   /** Price per track when the customer chooses "anyone"; without it, the lowest technician price applies. */
   anyonePrices?: Prices;
 }
@@ -52,17 +55,6 @@ export interface AddOn {
   prices: Prices;
   /** Load it adds per track, in load units (post-production: 500, half a track); 0 for none. */
   load: number;
-}
-
-/** A quantity discount: `rateBp` off every order line of the listed kinds that has at least `minTracks` tracks. */
-export interface DiscountRule {
-  id: string;
-  name: string;
-  kinds: readonly QueueKind[];
-  minTracks: number;
-  rateBp: number;
-  /** Whether the line's add-ons are discounted with the service, or the service price alone. */
-  includesAddOns: boolean;
 }
 
 /**
@@ -83,42 +75,51 @@ export interface Catalogue {
   /** The VAT rate on everything the studio sells, in basis points. */
   vatRateBp: number;
   /**
-   * Per currency, whether the catalogue's prices in it include VAT. `false`: prices are net and VAT is added on
-   * top; `true`: prices are what the customer pays and the VAT is taken out of them.
+   * Per currency, whether the catalogue's prices in it include VAT, unless a price says so itself (`withVat`).
+   * `false`: prices are net and VAT is added on top; `true`: prices are what the customer pays and the VAT is taken
+   * out of them.
    */
   pricesIncludeVat: Record<Currency, boolean>;
   technicians: readonly Technician[];
   recording?: RecordingPrices;
   services: readonly TrackService[];
   addOns: readonly AddOn[];
-  discounts: readonly DiscountRule[];
+  /** Every discount, whoever can have it: `quote` applies those open to its buyer. */
+  discounts: readonly Discount[];
 }
 
 /** A service without its prices, which belong to the technicians. */
 export type ServiceDefinition = Omit<TrackService, 'prices'>;
 
-/** What the studio sells and how it counts, whoever does the work: the catalogue less its technicians and their prices. */
-export interface StudioRules extends Omit<Catalogue, 'technicians' | 'services'> {
+/** What the studio sells and how it counts, whoever does the work: the catalogue less its technicians, their prices and the discounts. */
+export interface StudioRules extends Omit<Catalogue, 'technicians' | 'services' | 'discounts'> {
   services: readonly ServiceDefinition[];
 }
 
 /** A technician with what they ask: prices per track by service id. No entry for a service: they do not offer it. */
 export interface PricedTechnician extends Technician {
   prices: Readonly<Record<string, Prices>>;
+  /** The currencies in which a service's price was set with VAT, by service id; absent when none was. */
+  withVat?: Readonly<Record<string, readonly Currency[]>>;
 }
 
 /**
  * The catalogue of these technicians under these rules, in the order given. Whoever is left out is in no price, so
  * neither "anyone" nor a lowest price can come from them.
  */
-export function catalogueOf(rules: StudioRules, technicians: readonly PricedTechnician[]): Catalogue {
+export function catalogueOf(rules: StudioRules, technicians: readonly PricedTechnician[], discounts: readonly Discount[] = []): Catalogue {
   return {
     ...rules,
+    discounts,
     technicians: technicians.map(({ id, name, weeklyCapacity }) => ({ id, name, weeklyCapacity })),
-    services: rules.services.map((service) => ({
-      ...service,
-      prices: Object.fromEntries(technicians.flatMap(({ id, prices }) => (Object.hasOwn(prices, service.id) ? [[id, prices[service.id]!]] : []))),
-    })),
+    services: rules.services.map((service) => {
+      const withVat = technicians.flatMap(({ id, withVat = {} }) => (Object.hasOwn(withVat, service.id) ? [[id, withVat[service.id]!] as const] : []));
+      return {
+        ...service,
+        prices: Object.fromEntries(technicians.flatMap(({ id, prices }) => (Object.hasOwn(prices, service.id) ? [[id, prices[service.id]!]] : []))),
+        ...(withVat.length > 0 ? { withVat: Object.fromEntries(withVat) } : {}),
+      };
+    }),
   };
 }
 

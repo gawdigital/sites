@@ -1,6 +1,6 @@
 // What an order page offers, taken from the catalogue: the engineers of a service with their prices, and the price
-// before one is chosen. Pure, and priced by the same `trackPrice` the quote uses, so the page never names a price
-// the server would not charge for a track.
+// before one is chosen, without VAT. Pure, and priced by the same `askedPrice` the quote uses. What a number of
+// tracks comes to with VAT and the discounts is `price-list.ts`.
 import { ANYONE, techniciansFor } from './catalogue.ts';
 import type { Catalogue } from './catalogue.ts';
 import type { Currency } from './money.ts';
@@ -13,9 +13,9 @@ export interface EngineerOffer {
   /** The technician's id, which the form sends: a name can change, and two can share one. */
   id: string;
   name: string;
-  /** Per track, minor units. */
+  /** Per track without VAT, minor units. */
   price: number;
-  /** Per track with the preparation included, minor units; absent when they do not offer it. */
+  /** Per track with the preparation included, without VAT, minor units; absent when they do not offer it. */
   prepared?: number;
 }
 
@@ -28,17 +28,17 @@ export interface Offer {
 }
 
 /** The service that includes the preparation of the tracks, for a service that has one: a price of its own. */
-const PREPARED: Partial<Record<OrderedService, string>> = { mix: 'mix-preprocess' };
+export const PREPARED: Partial<Record<OrderedService, string>> = { mix: 'mix-preprocess' };
 
 export function offerOf(catalogue: Catalogue, name: OrderedService, currency: Currency): Offer {
   const service = catalogue.services.find((s) => s.id === name);
   if (!service) return { currency, engineers: [] };
   const withPreparation = catalogue.services.find((s) => s.id === PREPARED[name]);
   const engineers = techniciansFor(catalogue, name, currency).flatMap(({ id, name }): EngineerOffer[] => {
-    const price = trackPrice(service, id, currency);
-    const prepared = withPreparation && trackPrice(withPreparation, id, currency);
+    const price = trackPrice(service, id, currency, catalogue);
+    const prepared = withPreparation && trackPrice(withPreparation, id, currency, catalogue);
     return price === undefined ? [] : [{ id, name, price, ...(prepared === undefined ? {} : { prepared }) }];
   });
-  const from = trackPrice(service, ANYONE, currency);
+  const from = trackPrice(service, ANYONE, currency, catalogue);
   return { currency, engineers, ...(from === undefined || engineers.length === 0 ? {} : { from }) };
 }

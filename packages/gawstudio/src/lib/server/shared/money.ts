@@ -35,6 +35,11 @@ export function netOfGross(gross: number, vatRateBp: number): number {
   return roundDiv(gross * BASIS_POINTS, BASIS_POINTS + vatRateBp);
 }
 
+/** An amount with VAT added, rounded to the minor unit: what a net price of one thing comes to alone. */
+export function grossOfNet(net: number, vatRateBp: number): number {
+  return net + percentOf(net, vatRateBp);
+}
+
 /**
  * The amount of a line: its quantity times its unit price, rounded by the rule. A quantity may be a fraction
  * (an hour and a half of recording), so this one multiplication is done in floating point; the small tolerance

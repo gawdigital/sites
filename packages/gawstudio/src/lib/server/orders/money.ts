@@ -3,10 +3,10 @@
 // too; this file passes them on and adds what only the orders need. No floats touch an amount.
 import type { Currency } from '../shared/money.ts';
 
-export { BASIS_POINTS, CURRENCIES, documentTotals, isCurrency, lineAmount, netOfGross, percentOf, roundDiv, totals } from '../shared/money.ts';
+export { BASIS_POINTS, CURRENCIES, documentTotals, grossOfNet, isCurrency, lineAmount, netOfGross, percentOf, roundDiv, totals } from '../shared/money.ts';
 export type { Currency, Totals } from '../shared/money.ts';
 
-/** A catalogue price: one integer amount in minor units per currency the item is sold in. */
+/** A catalogue price: one integer amount in minor units per currency the item is sold in, as it was set. */
 export type Prices = Partial<Record<Currency, number>>;
 
 /** A rate as invoice text: 2100 → `21 %`, 550 → `5.5 %`. */
