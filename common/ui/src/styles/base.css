@@ -232,7 +232,7 @@ a.ln:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radi
 /* page changes: where the browser supports it, one page cross-fades into the next instead of blanking; a link to a
    place on the same page (Our brands) scrolls there smoothly */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}html{scroll-behavior:smooth}}
-::view-transition-group(root){animation-duration:.2s}
+::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
 @media (prefers-reduced-motion:reduce){
   *,*:before,*:after{transition-duration:.01ms!important;scroll-behavior:auto!important}
   :is(.card,.tile,.bcard,.tl).tilt{transform:none}
