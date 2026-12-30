@@ -83,7 +83,15 @@ export async function deliver(
           credentials: { username: SMTP_USER, password: SMTP_PASSWORD },
           authType: ['plain', 'login'],
         },
-        { from: SMTP_USER, to: mail.to ?? MAIL_TO, reply: mail.replyTo, subject: mail.subject, text: mail.text },
+        {
+          from: SMTP_USER,
+          to: mail.to ?? MAIL_TO,
+          reply: mail.replyTo,
+          subject: mail.subject,
+          text: mail.text,
+          // An address a visitor typed may not exist: let the server say so, which by default it is told not to.
+          ...(mail.to !== undefined && { dsnOverride: { NOTIFY: { FAILURE: true } } }),
+        },
       );
       return true;
     } catch (error) {

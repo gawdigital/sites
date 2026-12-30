@@ -75,6 +75,7 @@ const secrets = (values: Record<string, string>) =>
 secrets({});
 const smtp = mock(async (_account: unknown, _mail: { subject: string; to: string; reply: string }) => {});
 mock.module('worker-mailer', () => ({ WorkerMailer: { send: smtp } }));
+const { deliver } = await import('@gaw/contact/endpoint.ts');
 const route = await import('../../routes/api/contact/+server.ts');
 
 let human = true;
@@ -106,6 +107,13 @@ describe('POST /api/contact', () => {
     expect(await outcome()).toBe('/cs/contact/sent#contact');
     expect(smtp).toHaveBeenCalledTimes(1);
     expect(smtp.mock.calls[0]![1]).toMatchObject({ to: ALL.MAIL_TO, reply: valid.email, subject: '[gawstudio.cz] Mix' });
+  });
+
+  test('a server is asked to report a mail that did not arrive only when a visitor typed its address', async () => {
+    const mail = { subject: 'S', text: 'T', replyTo: 'studio@example.com' };
+    await deliver(mail, ALL, {});
+    await deliver({ ...mail, to: 'visitor@example.com' }, ALL, {});
+    expect(smtp.mock.calls.map(([, sent]) => (sent as { dsnOverride?: unknown }).dsnOverride)).toEqual([undefined, { NOTIFY: { FAILURE: true } }]);
   });
 
   test('a script gets JSON instead of a redirect', async () => {
