@@ -2,16 +2,20 @@
 // (Directive 98/6/EC, article 6a). Pure: the histories come from the database (`../db/discounts.ts`), and each past
 // moment is priced by `quote` as it would have been priced then.
 import { ANYONE, catalogueOf } from './catalogue.ts';
-import type { StudioRules } from './catalogue.ts';
+import type { Catalogue, RecordingKind, StudioRules } from './catalogue.ts';
 import { canTakeFrom, isRunning } from './discounts.ts';
 import type { Discount } from './discounts.ts';
 import type { Currency } from './money.ts';
 import { PREPARED } from './offers.ts';
-import type { OrderedService } from './offers.ts';
+import type { PagedService } from './offers.ts';
 import type { PriceList, PriceRow } from './price-list.ts';
 import { quote } from './quote.ts';
+import type { QuoteRequest } from './quote.ts';
 
-/** A technician's price for one service and currency from `at` on; without an `amount` it was not offered. */
+/**
+ * A technician's price for one service and currency from `at` on; without an `amount` it was not offered. Of the
+ * service `recording` the "technician" is what is booked, a `RecordingKind`: the studio itself sets those prices.
+ */
 export interface PriceChange {
   technician: string;
   service: string;
@@ -58,8 +62,14 @@ export function startedAt(changes: readonly DiscountChange[], now: number, count
   }
 }
 
+/** What an order came to at a moment, with these discounts taken; nothing when it could not be ordered. */
+const totalOf = (catalogue: Catalogue, request: QuoteRequest, taken: readonly Discount[], now: number): number[] => {
+  const result = quote(catalogue, request, { now, unlocked: taken.map(({ id }) => id) });
+  return result.ok ? [result.quote.total] : [];
+};
+
 /**
- * The lowest price with VAT of one track in the 30 days before `start`, the public discounts of those days counted
+ * The lowest price with VAT of one track, or of one session, in the 30 days before `start`, the public discounts of those days counted
  * in; `undefined` when it was not offered in them. A discount with a limit counts as if it had never run out: the
  * figure may only err to the low side.
  */
@@ -78,18 +88,18 @@ export function lowestBefore(
       const price = lastAt(own, now);
       if (price?.amount === undefined) return [];
       const then = [...discounts.values()].flatMap((changes) => lastAt(changes, now)?.discount ?? []).filter(isPublic);
+      if (service === 'recording') return totalOf(catalogueOf(rules, [], then, { prices: { [technician]: { [currency]: price.amount } }, ...(price.withVat ? { withVat: { [technician]: [currency] } } : {}) }), { currency, recording: [{ type: technician as Exclude<RecordingKind, 'hour'> }] }, then, now);
       const priced = { id: technician, name: technician, weeklyCapacity: 0, prices: { [service]: { [currency]: price.amount } }, ...(price.withVat ? { withVat: { [service]: [currency] } } : {}) };
-      const result = quote(catalogueOf(rules, [priced], then), { currency, tracks: [{ service, technician, tracks: 1 }] }, { now, unlocked: then.map(({ id }) => id) });
-      return result.ok ? [result.quote.total] : [];
+      return totalOf(catalogueOf(rules, [priced], then), { currency, tracks: [{ service, technician, tracks: 1 }] }, then, now);
     });
   return lowest.length > 0 ? Math.min(...lowest) : undefined;
 }
 
 /**
  * An order page's prices with that figure (`lowest`) on each that a public discount has reduced: before the earliest
- * of its discounts began to be a public one for this service. For the price before a technician is chosen it is the lowest of them all.
+ * of its discounts began to be a public one for this service. For the price before a technician or a length is chosen it is the lowest of them all.
  */
-export function withLowest(list: PriceList, name: OrderedService, past: Past, now: number): PriceList {
+export function withLowest(list: PriceList, name: PagedService, past: Past, now: number): PriceList {
   const starts = new Map(list.discounts.filter(isPublic).map(({ id }) => [id, startedAt(past.discounts.get(id) ?? [], now, (then) => isPublic(then) && canTakeFrom(then, name, list.currency))]));
   const known = new Map<string, number | undefined>();
   const before = (technician: string, service: string, start: number): number | undefined => {
@@ -111,5 +121,5 @@ export function withLowest(list: PriceList, name: OrderedService, past: Past, no
       ]),
     );
   };
-  return { ...list, rows: marked(list.rows, name), prepared: marked(list.prepared, PREPARED[name]) };
+  return { ...list, rows: marked(list.rows, name), prepared: marked(list.prepared, name === 'recording' ? undefined : PREPARED[name]) };
 }

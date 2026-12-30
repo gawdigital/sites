@@ -4,9 +4,9 @@
   // payments exist (issue #29) the form is only drawn, as it will be once they do. Its button is disabled meanwhile,
   // with the form given no method or action: sent, it would put the name, e-mail and note in the page's URL and
   // look as if something had gone out. Wiring the form means dropping `disabled` and giving it its endpoint.
-  // An order page's engineers, prices and discounts come from the database (`order`), with the request. Every price it
-  // can show is worked out there, for each currency, engineer and number of songs, by what charges the order; the script
-  // here only looks one up. Crowns and euros are two price lists, never converted: the visitor chooses one of them, and
+  // The engineers, prices and discounts come from the database (`order`), with the request. Every price the page can show
+  // is worked out there, for each currency, engineer and number of songs, or for a block and a day of recording, by what
+  // charges the order; the script here only looks one up. Crowns and euros are two price lists, never converted: the visitor chooses one of them, and
   // the choice is kept in this browser for the next page.
   import { localeOf } from '@gaw/i18n/locale.ts';
   import Field from '@gaw/ui/Field.svelte';
@@ -23,49 +23,81 @@
   import { ORDER_PRICE } from './order-price.ts';
   import Shell from './Shell.svelte';
   import type { ANYONE } from './server/orders/catalogue.ts';
+  import type { BOOKED_KINDS } from './server/orders/offers.ts';
+  import type { PriceRow } from './server/orders/price-list.ts';
   import type { CodeFailure, OrderPageData } from './server/order-page.ts';
   import { FORM_STYLES, type Service } from './site.ts';
   import { get } from './translations/index.ts';
 
-  let { name, how, image, order, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much: an order page's. */ order?: OrderPageData; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
+  let { name, how, image, order, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much. */ order: OrderPageData; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
 
   const { t } = get();
   /** Nobody chosen: whose row has the lowest price. */
   const anyone: typeof ANYONE = 'anyone';
   const locale = $derived(localeOf(page.url.pathname));
   const ordered = $derived(name === 'recording' ? undefined : name);
-  const action = $derived(t(order ? 'common.order_now' : 'common.book_now'));
+  const action = $derived(t(ordered ? 'common.order_now' : 'common.book_now'));
   const empty = $derived(t('form.required_empty'));
-  const times = $derived((['morning', 'afternoon'] as const).map((value) => ({ value, label: t(`form.${value}`) })));
+  /** The times a recording can be booked for, and what each is sold as. */
+  const TIMES = { morning: 'block', afternoon: 'block', day: 'day' } as const satisfies Record<string, (typeof BOOKED_KINDS)[number]>;
+  const times = $derived((['morning', 'afternoon', 'day'] as const).map((value) => ({ value, label: t(`form.${value}`) })));
+  /** A price list by what the form's choice sends: an engineer's id is that already, a time stands for a block or a day. */
+  const chosen = (rows: Record<string, PriceRow[]>): Record<string, PriceRow[] | undefined> =>
+    ordered ? rows : Object.fromEntries([...Object.entries(TIMES).map(([time, kind]) => [time, rows[kind]]), [anyone, rows[anyone]]]);
   const songs = Array.from({ length: 10 }, (_, i) => ({ value: `${i + 1}`, label: `${i + 1}` }));
   /** The price list the page starts with; none when nobody offers the service. */
-  const list = $derived(order?.lists.find(({ currency }) => currency === order.currency));
-  /** The lowest price of one song, which the page starts with. */
+  const list = $derived(order.lists.find(({ currency }) => currency === order.currency));
+  /** The lowest price, of one song or of a session, which the page starts with. */
   const first = $derived(list?.rows[anyone]?.[0]);
   const money = (amount: number) => moneyText(amount, list?.currency ?? 'EUR', locale);
   const rate = $derived(rateText(list?.vatRateBp ?? 0, locale));
   /** The discounts beside the order: those open to the visitor here, and any other they have taken. */
-  const discounts = $derived(order ? [...order.discounts, ...order.taken.filter(({ id }) => !order.discounts.some((each) => each.id === id))] : []);
+  const discounts = $derived([...order.discounts, ...order.taken.filter(({ id }) => !order.discounts.some((each) => each.id === id))]);
   // Without a script the price stays the lowest one in the page's currency, so the choice of the other one is hidden.
   const only = (currency: string) => t('form.only_in', { currency });
+  const lowest = $derived(ordered ? 'form.lowest' : 'form.lowest_session');
   const config = $derived(
-    order &&
-      first &&
+    first &&
       JSON.stringify({
         locale,
         currency: order.currency,
         anyone,
-        lists: Object.fromEntries(order.lists.map(({ currency, rows, prepared }) => [currency, { rows, prepared }])),
+        lists: Object.fromEntries(order.lists.map(({ currency, rows, prepared }) => [currency, { rows: chosen(rows), prepared }])),
         only: { CZK: only('EUR'), EUR: only('CZK') },
         from: t('form.from', { price: '{}' }),
         vat: t('form.with_vat', { net: '{}', percent: rate, vat: '{}' }),
         each: t('form.each', { price: '{}' }),
-        lowest: t('form.lowest', { price: '{}' }),
+        lowest: t(lowest, { price: '{}' }),
       }).replace(/</g, '\\u003c'),
   );
 </script>
 
 <svelte:head>{@html FORM_STYLES}</svelte:head>
+
+{#snippet currencies()}
+  {#if order.lists.length > 1}
+    <fieldset class="fcur" hidden>
+      <legend>{t('form.currency')}</legend>
+      {#each order.lists as { currency } (currency)}<label><input type="radio" name="currency" value={currency} checked={currency === order.currency} /><span>{currency}</span></label>{/each}
+    </fieldset>
+  {/if}
+{/snippet}
+{#snippet price(first: PriceRow)}
+  <!-- The price with VAT is the one that counts; what it is made of is under it. -->
+  <div class="fsum" aria-live="polite" aria-atomic="true">
+    <p class="fwas" hidden={first.before === undefined}>{t('form.before')} <s>{first.before === undefined ? '' : money(first.before)}</s></p>
+    <ul class="fcuts">
+      {#each order.discounts as { id, names } (id)}
+        {@const cut = first.discounts.find((each) => each.id === id)}
+        <li data-id={id} hidden={!cut}><span>{names[locale as 'en']}</span> <span>{cut ? `−${money(cut.amount)}` : ''}</span></li>
+      {/each}
+    </ul>
+    <p class="fprice">{t('form.from', { price: money(first.total) })}</p>
+    <p class="fvat">{t('form.with_vat', { net: money(first.net), percent: rate, vat: money(first.vat) })}</p>
+    {#if ordered}<p class="feach">{t('form.each', { price: money(first.each) })}</p>{/if}
+    <p class="flow" hidden={first.lowest === undefined}>{first.lowest === undefined ? '' : t(lowest, { price: money(first.lowest) })}</p>
+  </div>
+{/snippet}
 
 <Shell name={`${name}_action`} title={t(`${name}.action_title`)} description={t(`${name}.action_description`)} claim={t(`${name}.claim`)} tabs={{ info: name, action: `${name}_action`, label: action }}>
   {#snippet left()}
@@ -84,16 +116,11 @@
       <!-- The fields' script finds the form by this id. -->
       <div class="fg" id="contact" style="align-self:stretch">
         <form class="cform">
-          {#if order}
+          {#if ordered}
             <h2 class="big">{t('form.order')}</h2>
             <p>{t(`common.${name}_text`)}</p>
             {#if first}
-              {#if order.lists.length > 1}
-                <fieldset class="fcur" hidden>
-                  <legend>{t('form.currency')}</legend>
-                  {#each order.lists as { currency } (currency)}<label><input type="radio" name="currency" value={currency} checked={currency === order.currency} /><span>{currency}</span></label>{/each}
-                </fieldset>
-              {/if}
+              {@render currencies()}
               <Select label={t('form.engineer')} name="engineer" options={order.engineers.map((e) => ({ value: e.id, label: e.name }))} placeholder={t('form.choose_option')} status={empty} />
               {#if order.engineers.some((e) => e.prepares)}
                 <label class="fsw"><input type="checkbox" name="preprocess" /><span class="sw" aria-hidden="true"></span><span><b>{t('form.preprocess')}</b>{t('form.preprocess_text')}</span></label>
@@ -102,25 +129,9 @@
               <!-- The files themselves come after the payment (issue #46), on the order's own page. -->
               <p class="help">{t('form.upload')}</p>
               <TextArea label={t('form.notes')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
-              <!-- The price with VAT is the one that counts; what it is made of is under it. -->
-              <div class="fsum" aria-live="polite" aria-atomic="true">
-                <p class="fwas" hidden={first.before === undefined}>{t('form.before')} <s>{first.before === undefined ? '' : money(first.before)}</s></p>
-                <ul class="fcuts">
-                  {#each order.discounts as { id, names } (id)}
-                    {@const cut = first.discounts.find((each) => each.id === id)}
-                    <li data-id={id} hidden={!cut}><span>{names[locale as 'en']}</span> <span>{cut ? `−${money(cut.amount)}` : ''}</span></li>
-                  {/each}
-                </ul>
-                <p class="fprice">{t('form.from', { price: money(first.total) })}</p>
-                <p class="fvat">{t('form.with_vat', { net: money(first.net), percent: rate, vat: money(first.vat) })}</p>
-                <p class="feach">{t('form.each', { price: money(first.each) })}</p>
-                <p class="flow" hidden={first.lowest === undefined}>{first.lowest === undefined ? '' : t('form.lowest', { price: money(first.lowest) })}</p>
-              </div>
-            {:else}
-              <!-- Nobody offers the service at the moment: there is no price to name and nothing to fill in. -->
-              <p><strong>{t('form.unavailable')}</strong></p>
+              {@render price(first)}
             {/if}
-          {:else}
+          {:else if first}
             <h2>{t('form.when')}</h2>
             <div class="frow">
               <Field label={t('form.date')} name="date" type="date" status={empty} />
@@ -133,13 +144,19 @@
               <Field label={t('form.phone')} name="phone" type="tel" autocomplete="tel" required={false} status={empty} />
             </div>
             <TextArea label={t('form.note')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
+            {@render currencies()}
+            {@render price(first)}
+          {/if}
+          {#if !first}
+            <!-- The service is not sold at the moment: there is no price to name and nothing to fill in. -->
+            <p><strong>{t('form.unavailable')}</strong></p>
           {/if}
           <!-- Disabled until the form is wired (issue #29): nothing can be sent, by the button or by Enter. -->
-          {#if !order || first}<button class="btn" type="submit" disabled>{order ? t('form.add_to_cart') : action}</button>{/if}
+          {#if first}<button class="btn" type="submit" disabled>{ordered ? t('form.add_to_cart') : action}</button>{/if}
         </form>
       </div>
     </Card>
-    {#if order && first}<DiscountCard {discounts} taken={order.taken.map(({ id }) => id)} {locale} {refused} order={1} />{/if}
+    {#if first}<DiscountCard {discounts} taken={order.taken.map(({ id }) => id)} {locale} {refused} order={1} />{/if}
   {/snippet}
 </Shell>
 {@html script(FIELDS, { FILLED: t('form.filled'), INVALID: t('form.not_valid'), EMPTY: empty })}

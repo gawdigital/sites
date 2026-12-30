@@ -374,15 +374,16 @@ export class DiscountRepository {
 
   /** What prices in a currency and discounts were, in the order they changed: what `lowestBefore` works from. */
   async past(currency: Currency): Promise<{ prices: PriceChange[]; discounts: Map<string, DiscountChange[]> }> {
-    const [prices, writes] = await this.#db.batch([
+    const [prices, sessions, writes] = await this.#db.batch([
       this.#db.prepare('SELECT * FROM price_history WHERE currency = ? ORDER BY at, rowid').bind(oneOf(CURRENCIES, currency, 'the currency asked for')),
+      this.#db.prepare("SELECT kind AS technician_id, 'recording' AS service, amount, includes_vat, at FROM recording_price_history WHERE currency = ? ORDER BY at, rowid").bind(currency),
       this.#db.prepare('SELECT * FROM discount_history ORDER BY at, rowid'),
     ]);
     const discounts = new Map<string, DiscountChange[]>();
     for (const { discount_id, data, at } of rowsOf<{ discount_id: string; data: string; at: number }>(writes))
       discounts.set(discount_id, [...(discounts.get(discount_id) ?? []), { at, discount: writtenAs(data) }]);
     return {
-      prices: rowsOf<{ technician_id: string; service: string; amount: number | null; includes_vat: number; at: number }>(prices).map((row) => ({
+      prices: [prices, sessions].flatMap((rows) => rowsOf<{ technician_id: string; service: string; amount: number | null; includes_vat: number; at: number }>(rows)).map((row) => ({
         technician: row.technician_id,
         service: row.service,
         at: row.at,

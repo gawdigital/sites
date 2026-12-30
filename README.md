@@ -152,7 +152,7 @@ mastering, contact), each service's form page (`/recording/book`, `/mix/order`, 
 the privacy policy (`/terms`, `/privacy`), in English,
 German and Czech: no client framework, and no script but the small inline ones the other sites have, the
 fields' indicator and the sound sample's player. All are prerendered but the two order
-pages, the offer (`/offer`) and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
+pages, the booking (`/recording/book`), the offer (`/offer`) and the admin, which the Worker renders from its database. Booking, orders, payments and accounts come in the issue's later phases.
 
 - **Design**: the other sites' frame, header, footer, phone menu, type sizes, buttons and spacing come from
   `common/ui`, so they are changed there for all three. `src/lib/styles/site.css` over it holds only what is the
@@ -167,9 +167,9 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
   or with VAT (a switch in the form) and the form shows the other one; the typed one is kept, so a round price with
   VAT stays round. Every price is
   set twice, in crowns and in euros, and nothing converts one to the other; the recording prices are at
-  `/admin/recording`. What the services are, the VAT rate and add-ons are still code
+  `/admin/recording`, and `/recording/book` shows those of a block and of a whole day (an hour's price is only kept). What the services are, the VAT rate and add-ons are still code
   (`src/lib/server/README.md`).
-- **Prices on the pages** are with VAT, with the net price, the VAT and the price per song under them. Page, payment
+- **Prices on the pages** are with VAT, with the net price, the VAT and, for songs, the price of one under them. Page, payment
   and invoice compute them with the same functions; the rate is written once, `vatRateBp` in
   `src/lib/server/orders/rules.ts`.
 - **Discounts** are rows in the same database, edited at `/admin/discounts` without a deploy: per cent, per cent by
@@ -186,7 +186,7 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
   every request; without `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` it answers 403 to everyone. There is no way around
   that locally either.
 - **Local database**: in `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`
-  once, and after every new migration; until then the order pages answer 503 in `dev` and `serve`.
+  once, and after every new migration; until then the order pages and `/recording/book` answer 503 in `dev` and `serve`.
 - **Sound samples**: `/recording`, `/mix` and `/mastering` each play one sample in two versions, before and after, and
   a switch between them (`src/lib/Player.svelte`, `src/lib/scripts/player.js`). Both files are fetched on the first
   press of play, decoded whole and started together, so a switch keeps the place in the song. The six files in
@@ -216,7 +216,7 @@ pages, the offer (`/offer`) and the admin, which the Worker renders from its dat
 1. Apply the migrations to the database, before the version that needs them is uploaded or deployed: in
    `packages/gawstudio`, `bunx --bun wrangler d1 migrations apply gawstudio-preview --remote`. No workflow does it.
    **Migration 0004 (discounts, prices with VAT) goes before the first version that has them**, previews included:
-   without it the order pages and `/offer` answer 503 and the admin fails. The version before it goes on working with
+   without it the order pages, `/recording/book` and `/offer` answer 503 and the admin fails. The version before it goes on working with
    it, but takes every price as one without VAT and notes no change in `price_history`, from which the lowest price of
    30 days is worked out: **save no price in the admin until the new version is live everywhere**, previews included.
    **Migration 0005 (two price lists, recording prices) goes before the first version that has them** in the same way,

@@ -1,15 +1,16 @@
 // What an order page says about prices: for every engineer and every number of tracks the form offers, exactly what
-// `quote` would charge, already worked out. The page's script only looks a row up, so there is no second calculation
+// `quote` would charge, and for a recording the same for a block and a day, already worked out. The page's script only looks a row up, so there is no second calculation
 // that could round or discount in another way. Pure.
 import { ANYONE, techniciansFor } from './catalogue.ts';
 import type { Catalogue } from './catalogue.ts';
 import { canTakeFrom, isOpenTo } from './discounts.ts';
-import type { Buyer, Discount, DiscountedService } from './discounts.ts';
+import type { Buyer, Discount } from './discounts.ts';
 import { roundDiv, totals } from './money.ts';
 import type { Currency } from './money.ts';
-import { PREPARED } from './offers.ts';
-import type { OrderedService } from './offers.ts';
+import { BOOKED_KINDS, PREPARED } from './offers.ts';
+import type { PagedService } from './offers.ts';
 import { quote } from './quote.ts';
+import type { QuoteRequest } from './quote.ts';
 
 /** The most tracks one order line of the form can have. */
 export const MOST_TRACKS = 10;
@@ -20,20 +21,23 @@ export interface PriceRow {
   /** Without VAT. */
   net: number;
   vat: number;
-  /** What one of the tracks comes to after the discounts, rounded: the total is what is charged. */
+  /** What one of the tracks comes to after the discounts, rounded: the total is what is charged. A recording's is its total. */
   each: number;
   /** Before the discounts; absent when none applies. */
   before?: number;
   /** What each discount takes off, in the order they apply; together `before` less `total`. */
   discounts: { id: string; amount: number }[];
-  /** The lowest price of one track in the 30 days before a public discount that applies here (`withLowest`). */
+  /** The lowest price of one track, or of the session, in the 30 days before a public discount that applies here (`withLowest`). */
   lowest?: number;
 }
 
 export interface PriceList {
   currency: Currency;
   vatRateBp: number;
-  /** Rows for 1, 2 … `MOST_TRACKS` tracks by the technician's id; `ANYONE` is the lowest price. Empty when nobody offers it. */
+  /**
+   * Rows for 1, 2 … `MOST_TRACKS` tracks by the technician's id; for a recording one row by what is booked
+   * (`BOOKED_KINDS`). `ANYONE` is the lowest price. Empty when it is not sold in the currency.
+   */
   rows: Record<string, PriceRow[]>;
   /** The same with the preparation included, for those who offer it. */
   prepared: Record<string, PriceRow[]>;
@@ -41,9 +45,9 @@ export interface PriceList {
   discounts: Discount[];
 }
 
-function rowOf(catalogue: Catalogue, service: string, technician: string, tracks: number, currency: Currency, buyer: Buyer): PriceRow | undefined {
-  const priced = quote(catalogue, { currency, tracks: [{ service, technician, tracks }] }, buyer);
-  const plain = quote({ ...catalogue, discounts: [] }, { currency, tracks: [{ service, technician, tracks }] }, buyer);
+function rowOf(catalogue: Catalogue, request: QuoteRequest, buyer: Buyer, tracks = 1): PriceRow | undefined {
+  const priced = quote(catalogue, request, buyer);
+  const plain = quote({ ...catalogue, discounts: [] }, request, buyer);
   if (!priced.ok || !plain.ok) return undefined;
   const { lines, pricesIncludeVat, vatRateBp, subtotal, vat, total } = priced.quote;
   const before = plain.quote.total;
@@ -60,23 +64,32 @@ function rowOf(catalogue: Catalogue, service: string, technician: string, tracks
   return { total, net: subtotal, vat, each: roundDiv(total, tracks), ...(discounts.length > 0 ? { before } : {}), discounts };
 }
 
-/** The prices of a service with an order page, for this visitor. */
-export function priceListOf(catalogue: Catalogue, name: OrderedService, currency: Currency, buyer: Buyer): PriceList {
+/** The rows of the recording: a kind with no price in the currency has none, and before one is chosen it is the cheapest. */
+function sessionRows(catalogue: Catalogue, currency: Currency, buyer: Buyer): Record<string, PriceRow[]> {
+  const rows = BOOKED_KINDS.flatMap((type): [string, PriceRow[]][] => {
+    const row = rowOf(catalogue, { currency, recording: [{ type }] }, buyer);
+    return row ? [[type, [row]]] : [];
+  });
+  const cheapest = rows.map(([, own]) => own).reduce<PriceRow[] | undefined>((low, own) => (low && low[0]!.total <= own[0]!.total ? low : own), undefined);
+  return Object.fromEntries(cheapest ? [...rows, [ANYONE, cheapest]] : []);
+}
+
+/** The prices of a service with a page of its own, for this visitor. */
+export function priceListOf(catalogue: Catalogue, name: PagedService, currency: Currency, buyer: Buyer): PriceList {
   const rowsOf = (service: string | undefined): Record<string, PriceRow[]> => {
     const ids = service === undefined ? [] : techniciansFor(catalogue, service, currency).map(({ id }) => id);
     return Object.fromEntries(
       (ids.length > 0 ? [...ids, ANYONE] : []).map((id) => [
         id,
-        Array.from({ length: MOST_TRACKS }, (_, i) => rowOf(catalogue, service!, id, i + 1, currency, buyer)).filter((row) => row !== undefined),
+        Array.from({ length: MOST_TRACKS }, (_, i) => rowOf(catalogue, { currency, tracks: [{ service: service!, technician: id, tracks: i + 1 }] }, buyer, i + 1)).filter((row) => row !== undefined),
       ]),
     );
   };
-  const kind: DiscountedService = name;
   return {
     currency,
     vatRateBp: catalogue.vatRateBp,
-    rows: rowsOf(name),
-    prepared: rowsOf(PREPARED[name]),
-    discounts: catalogue.discounts.filter((discount) => canTakeFrom(discount, kind, currency) && isOpenTo(discount, buyer)),
+    rows: name === 'recording' ? sessionRows(catalogue, currency, buyer) : rowsOf(name),
+    prepared: name === 'recording' ? {} : rowsOf(PREPARED[name]),
+    discounts: catalogue.discounts.filter((discount) => canTakeFrom(discount, name, currency) && isOpenTo(discount, buyer)),
   };
 }

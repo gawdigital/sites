@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 
-import { CatalogueRepository, DiscountRepository } from './db/index.ts';
-import type { DiscountDetails } from './db/index.ts';
+import { CatalogueRepository, DiscountRepository, RecordingRepository } from './db/index.ts';
+import type { DiscountDetails, RecordingEntry } from './db/index.ts';
 import { memoryD1 } from './db/testing.ts';
 import type { MemoryD1 } from './db/testing.ts';
 import type { OrderPageData } from './order-page.ts';
@@ -13,6 +13,7 @@ mock.module('cloudflare:workers', () => ({ env }));
 // The routes themselves, not only what they call.
 const mix = await import('../../routes/[[lang=locale]]/mix/order/+page.server.ts');
 const mastering = await import('../../routes/[[lang=locale]]/mastering/order/+page.server.ts');
+const recording = await import('../../routes/[[lang=locale]]/recording/book/+page.server.ts');
 
 const failures = spyOn(console, 'error').mockImplementation(() => {});
 afterAll(() => failures.mockRestore());
@@ -25,7 +26,7 @@ const jar = () => {
 };
 let cookies = jar();
 
-const load = async (route: typeof mix | typeof mastering, path = '/mix/order') => {
+const load = async (route: typeof mix | typeof mastering | typeof recording, path = '/mix/order') => {
   const headers: Record<string, string> = {};
   const data = await route.load({ cookies, url: new URL(path, 'https://studio.example'), setHeaders: (more: Record<string, string>) => Object.assign(headers, more) } as never);
   const page = data as OrderPageData;
@@ -44,7 +45,7 @@ beforeEach(() => {
 
 describe('the order pages', () => {
   test('are rendered on request, and not kept by a browser', async () => {
-    expect([mix.prerender, mastering.prerender]).toEqual([false, false]);
+    expect([mix.prerender, mastering.prerender, recording.prerender]).toEqual([false, false, false]);
     expect((await load(mix)).headers).toEqual({ 'cache-control': 'no-cache' });
   });
 
@@ -206,6 +207,72 @@ describe('the two price lists', () => {
     expect(lists.map(({ rows }) => rows.libor![0]!.discounts.length)).toEqual([1, 0]);
     expect(discounts.map((d) => d.id)).toContain(id);
     expect(taken.map((d) => d.id)).toEqual([id]);
+  });
+});
+
+describe('the booking of a recording', () => {
+  const BOTH: RecordingEntry[] = [
+    { kind: 'block', currency: 'CZK', amount: 320_000 },
+    { kind: 'block', currency: 'EUR', amount: 13_500 },
+    { kind: 'day', currency: 'CZK', amount: 640_000 },
+    { kind: 'day', currency: 'EUR', amount: 27_000 },
+    { kind: 'hour', currency: 'CZK', amount: 80_000 },
+    { kind: 'hour', currency: 'EUR', amount: 3_500 },
+  ];
+  const set = async (entries: RecordingEntry[], at = NOW - 2 * DAY) => {
+    const store = new RecordingRepository(db, () => at);
+    expect(await store.update((await store.read()).revision, entries)).toEqual({ ok: true });
+  };
+  const book = (path = '/recording/book') => page(recording, path);
+
+  test('has the block and the day in both currencies, with VAT, and nobody to choose', async () => {
+    await set(BOTH);
+    const { lists, currency, engineers } = await book('/cs/recording/book');
+    expect(currency).toBe('CZK');
+    expect((await book()).currency).toBe('EUR');
+    expect(engineers).toEqual([]);
+    expect(lists.map(({ rows }) => Object.fromEntries(Object.entries(rows).map(([kind, own]) => [kind, own.map(({ total }) => total)])))).toEqual([
+      { block: [387_200], day: [774_400], anyone: [387_200] },
+      { block: [16_335], day: [32_670], anyone: [16_335] },
+    ]);
+    expect(lists[0]!.rows.block![0]).toEqual({ total: 387_200, net: 320_000, vat: 67_200, each: 387_200, discounts: [] });
+    expect(lists.map(({ prepared }) => prepared)).toEqual([{}, {}]);
+  });
+
+  test('has only what is sold: a kind without a price is missing, and an hour alone is no booking here', async () => {
+    await set(BOTH.filter(({ kind, currency }) => kind === 'day' || currency === 'EUR'));
+    expect((await book()).lists.map(({ rows }) => Object.keys(rows))).toEqual([['day', 'anyone'], ['block', 'day', 'anyone']]);
+    await set(BOTH.filter(({ kind }) => kind === 'hour'));
+    expect((await book()).lists).toEqual([]);
+  });
+
+  test('takes a discount for recording, and names the lowest price of the session before it', async () => {
+    // Cheaper for a day within the thirty days before the discount; one of them was typed with VAT.
+    await set([{ kind: 'block', currency: 'EUR', amount: 15_000, withVat: true }, ...BOTH.slice(2)], NOW - 5 * DAY);
+    await set(BOTH, NOW - 4 * DAY);
+    const id = await add({ services: ['recording'] });
+    await add({ services: ['mix'] });
+    const { prices, discounts } = await book();
+    expect(discounts.map((discount) => discount.id)).toEqual([id]);
+    expect(prices.rows.block![0]).toMatchObject({ before: 16_335, total: 13_068, discounts: [{ id, amount: 3_267 }], lowest: 15_000 });
+    expect(prices.rows.day![0]!.lowest).toBe(32_670);
+    expect(prices.rows.anyone![0]!.lowest).toBe(15_000);
+  });
+
+  test('fails with a 503 when the prices cannot be read', async () => {
+    db.sqlite.run('DROP TABLE recording_prices');
+    await expect(book()).rejects.toMatchObject({ status: 503 });
+  });
+
+  test('has the code field too', async () => {
+    env.CODE_LIMITER = { limit: async () => ({ success: true }) };
+    await set(BOTH);
+    const id = await add({ services: ['recording'], application: 'code', code: 'STUDIO-10' });
+    const body = new FormData();
+    body.set('code', 'STUDIO-10');
+    const url = new URL('https://studio.example/recording/book');
+    await expect(recording.actions.code!({ request: new Request(url, { method: 'POST', body }), cookies, url } as never)).rejects.toMatchObject({ status: 303, location: '/recording/book#discounts' });
+    expect((await book()).prices.rows.block![0]!.discounts.map((discount) => discount.id)).toEqual([id]);
   });
 });
 

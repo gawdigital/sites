@@ -1,6 +1,5 @@
-// The two order pages: what the service offers right now and what it comes to for this visitor in
-// each of the two price lists, read from the
-// database on every request, so a change in the admin shows at once and the page and the checkout go by one
+// The pages that name a price, the two orders and the booking of a recording: what the service offers right now and
+// what it comes to for this visitor in each of the two price lists, read from the database on every request, so a change in the admin shows at once and the page and the checkout go by one
 // calculation; and the action of the field for a discount's code.
 import { localeOf } from '@gaw/i18n/locale.ts';
 import { fail, redirect } from '@sveltejs/kit';
@@ -9,7 +8,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { DiscountRepository } from './db/index.ts';
 import { take } from './discount-cookie.ts';
 import { asSold, CURRENCIES, isOpenTo, isPublic, offerOf, priceListOf, soldIn, STUDIO_RULES, withLowest } from './orders/index.ts';
-import type { Currency, Discount, OrderedService, PriceList } from './orders/index.ts';
+import type { Currency, Discount, PagedService, PriceList } from './orders/index.ts';
 import { codeLimiter } from './platform.ts';
 import { keptAs, reading, visitorOf } from './visitor.ts';
 
@@ -18,7 +17,7 @@ export interface OrderPageData {
   lists: PriceList[];
   /** The currency the page starts in: crowns on the Czech page, euros on the others, unless there is no price in it. */
   currency: Currency;
-  /** Who offers it in either currency, in catalogue order, and whether they prepare the tracks too. */
+  /** Who offers it in either currency, in catalogue order, and whether they prepare the tracks too; nobody for a recording. */
   engineers: { id: string; name: string; prepares: boolean }[];
   /** The discounts open to the visitor that can take from it, in either currency. */
   discounts: Discount[];
@@ -27,17 +26,16 @@ export interface OrderPageData {
 }
 
 export const orderPage =
-  (service: OrderedService) =>
+  (service: PagedService) =>
   async ({ setHeaders, cookies, url }: Pick<RequestEvent, 'setHeaders' | 'cookies' | 'url'>): Promise<OrderPageData> => {
     const data = await reading(async (db): Promise<OrderPageData> => {
       const { catalogue, buyer } = await visitorOf(db, cookies);
-      const offers = CURRENCIES.map((currency) => offerOf(catalogue, service, currency)).filter(({ from }) => from !== undefined);
+      const offers = service === 'recording' ? [] : CURRENCIES.map((currency) => offerOf(catalogue, service, currency));
       const lists = await Promise.all(
-        offers.map(async ({ currency }) => {
-          const prices = priceListOf(catalogue, service, currency, buyer);
+        CURRENCIES.map((currency) => priceListOf(catalogue, service, currency, buyer))
+          .filter(({ rows }) => Object.keys(rows).length > 0)
           // What was before is read only when there is a discount to compare with it.
-          return prices.discounts.some(isPublic) ? withLowest(prices, service, { ...(await new DiscountRepository(db).past(currency)), rules: STUDIO_RULES }, buyer.now) : prices;
-        }),
+          .map(async (prices) => (prices.discounts.some(isPublic) ? withLowest(prices, service, { ...(await new DiscountRepository(db).past(prices.currency)), rules: STUDIO_RULES }, buyer.now) : prices)),
       );
       const usual: Currency = localeOf(url.pathname) === 'cs' ? 'CZK' : 'EUR';
       const sold = soldIn(catalogue);

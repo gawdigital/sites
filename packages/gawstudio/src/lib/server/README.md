@@ -1,7 +1,7 @@
 # G.A.W.Studio server groundwork
 
 The server side of gawstudio.cz (issue #29), as modules of plain TypeScript with their tests beside them. Wired to the
-site so far: the technicians, their prices and the discounts, from D1 to the order pages, `/offer` and the admin. The
+site so far: the technicians, their prices and the discounts, and the recording prices, from D1 to the order and booking pages, `/offer` and the admin. The
 rest has no route, no binding and no mail yet. Every module takes what it needs from outside (`fetch`, the clock, a
 store) as an argument, so each runs under `bun test` as it is.
 
@@ -25,7 +25,7 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | `admin`     | The admin's three pages, load and actions (`adminPage`, `recordingPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
 | `db`        | D1: the schema (`migrations/`), the prices a new database gets once (`prices.sql`), `CatalogueRepository`, `RecordingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
 
-Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the order pages' load and the code's action),
+Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the load of the order pages and of `/recording/book`, and the code's action),
 `offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
 
 ### The catalogue: what is data and what is code
@@ -45,7 +45,7 @@ Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the or
   and how many hours a block and a day are. Changing them is a deploy.
 
 There are two price lists, one in crowns and one in euros, and nothing converts between them: each price is set by
-hand in both, and what has none in a currency cannot be ordered in it. The order pages carry both lists and show one;
+hand in both, and what has none in a currency cannot be ordered in it. The order pages and `/recording/book` carry both lists and show one;
 the visitor chooses it, the address's language decides before that (Czech crowns, otherwise euros), and the browser
 remembers the choice (`localStorage`, `currency`).
 
@@ -62,7 +62,7 @@ the row has moved on. The preparation surcharge an order page shows is the diffe
 A `Discount` is what it takes off (per cent, per cent by the number of tracks of a line, or an amount set for each currency), how it
 comes to apply (`automatic`, `offer`: the visitor takes it, `code`), for whom, when, for which services, under which
 conditions and within which limits. `quote(catalogue, request, buyer)` is the only place that prices them; the order
-pages call it for each number of songs (`priceListOf`), the checkout for the order.
+pages call it for each number of songs, `/recording/book` for a block and a day (`priceListOf`), the checkout for the order.
 
 - **Order.** Tiers first, then per cents from the reduced price, then amounts: 5 % and 20 % give 24 %. The base is the
   services without add-ons, and VAT is counted once, from the sum after discounts. At least `LEAST_TO_PAY` stays.
@@ -94,7 +94,7 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
   and in the pages made for them, and the admin has it. So a new code does not take the discount from those who have
   activated it with the old one; for that it is switched off and another is added. A discount that was open cannot be
   given a code later, since its id has been public.
-- **Lowest price of 30 days.** Worked out from `price_history` and `discount_history`, and shown when a discount open
+- **Lowest price of 30 days.** Worked out from `price_history`, `recording_price_history` and `discount_history`, and shown when a discount open
   to everybody is in the price (not for tiers, codes, chosen customers or a first order).
 
 ### The admin
@@ -185,7 +185,7 @@ discount (`discount_customers`) is not touched: it is taken off in the admin.
 
 ## Not wired yet
 
-- No route takes an order: only the two order pages, `/offer` and `/admin` are rendered on request, and only for the
+- No route takes an order: only the two order pages, `/recording/book`, `/offer` and `/admin` are rendered on request, and only for the
   catalogue and the discounts. The order forms stay disabled, and nothing calls the checkout, booking, payments, files or sign-in.
 - Whatever takes the order passes `startCheckout` what the visitor has taken (`unlockedBy(takenOf(cookies))` as
   `unlocked`) and the total the page showed (`expectedTotal`). A discount that needs mix and mastering together shows on

@@ -2,12 +2,18 @@
 // before one is chosen, without VAT. Pure, and priced by the same `askedPrice` the quote uses. What a number of
 // tracks comes to with VAT and the discounts is `price-list.ts`.
 import { ANYONE, techniciansFor } from './catalogue.ts';
-import type { Catalogue } from './catalogue.ts';
+import type { Catalogue, RecordingKind } from './catalogue.ts';
 import type { Currency } from './money.ts';
 import { trackPrice } from './quote.ts';
 
 /** The services with an order page. */
 export type OrderedService = 'mix' | 'mastering';
+
+/** The services with a page that names a price: those, and the recording, which is booked. */
+export type PagedService = OrderedService | 'recording';
+
+/** What the recording's page sells: a block of hours or a whole day. A free window by the hour is not on it. */
+export const BOOKED_KINDS = ['block', 'day'] as const satisfies readonly RecordingKind[];
 
 export interface EngineerOffer {
   /** The technician's id, which the form sends: a name can change, and two can share one. */
