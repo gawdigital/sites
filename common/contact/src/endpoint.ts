@@ -65,6 +65,9 @@ async function deliver(
   { SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO }: Secrets,
   env: Bindings,
 ): Promise<boolean> {
+  // Names only, never a value: otherwise a deployment without its settings fails with nothing in the log.
+  const missing = Object.entries({ SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO }).filter(([, value]) => !value);
+  if (missing.length) console.error(`contact: missing mail settings: ${missing.map(([name]) => name).join(', ')}`);
   if (!SMTP_USER || !MAIL_TO) return false;
   if (SMTP_HOST && SMTP_PASSWORD) {
     try {
