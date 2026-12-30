@@ -14,7 +14,7 @@ export { handlePaymentNotification } from './notify.ts';
 export { sweep } from './sweep.ts';
 export { checkoutReport } from './settings.ts';
 export type { CheckoutReport } from './settings.ts';
-export { isOpen, isUnfinished, MemoryCheckoutStore } from './store.ts';
+export { DiscountSpent, isOpen, isUnfinished, MemoryCheckoutStore } from './store.ts';
 export type { CheckoutStore } from './store.ts';
 export { DEFAULT_CHECKOUT_SETTINGS, LANGUAGES } from './types.ts';
 export type {

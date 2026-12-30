@@ -44,6 +44,14 @@ export interface CheckoutRequest {
   recording?: SlotChoice;
   tracks?: readonly TrackRequest[];
   company?: CompanyDetails;
+  /** The discounts the visitor has taken, by id: what the discount cookie holds (`../discount-cookie.ts`). */
+  unlocked?: readonly string[];
+  /**
+   * The total with VAT that the customer was shown, minor units. An order that would cost more is refused with its
+   * price (`price-changed`): a discount may have ended or run out since, or not be for this customer. One that costs
+   * less goes through. Every page that shows a total must send it.
+   */
+  expectedTotal?: number;
 }
 
 /** The held slot of a recording order. */
@@ -270,6 +278,8 @@ export type StartResult =
   | { ok: false; error: 'invalid'; problems: Problem[] }
   /** The slot cannot be held (any more). */
   | { ok: false; error: 'unavailable'; reason: Refusal }
+  /** The order costs more than the customer was shown. Nothing is stored: show them `quote` and let them send it again. */
+  | { ok: false; error: 'price-changed'; quote: Quote }
   /** The id belongs to another cart. */
   | { ok: false; error: 'order-exists' }
   /**

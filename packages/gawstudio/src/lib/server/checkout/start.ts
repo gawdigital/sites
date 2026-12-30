@@ -9,20 +9,25 @@
 //   an order whose payment could not be opened is taken up where it stopped (its hold is taken again if it ran
 //   out). The same id with a different cart is refused. While one request opens the order's payment, another
 //   for the same order answers `busy` (`paymentClaim`), so one order never opens two payments that both stay.
+// - The price is made here, once: by the server's clock, for the customer as their address identifies them, and it
+//   stays the order's from then on. A discount's use is counted by the write that stores the order. An order that
+//   would cost more than the page showed is not placed (`price-changed`).
 import { normaliseEmail } from '../auth/index.ts';
 import { availability, busyOf, hold, localDateOf } from '../booking/index.ts';
 import type { Refusal, SlotKind } from '../booking/index.ts';
 import { createOrder, isCurrency, quote, transition } from '../orders/index.ts';
-import type { CompanyDetails, Flow, Quote, QuoteRequest, SessionRequest } from '../orders/index.ts';
+import type { Buyer, CompanyDetails, Flow, Quote, QuoteRequest, SessionRequest } from '../orders/index.ts';
 import { isPaymentError, newPaymentRecord } from '../payments/index.ts';
 import { Busy, commit } from './settle.ts';
 import type { Run } from './settle.ts';
+import { DiscountSpent } from './store.ts';
 import { LANGUAGES } from './types.ts';
 import type { Checkout, CheckoutDeps, CheckoutRequest, Customer, HeldSlot, Problem, SlotChoice, StartResult } from './types.ts';
 
 /** What an order id may look like: it travels in URLs and as the payment's reference. */
 const ORDER_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const MAX_NAME = 200;
+const MAX_UNLOCKED = 10;
 const MINUTE = 60_000;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -69,6 +74,10 @@ function validate(request: CheckoutRequest): { ok: true; value: Valid } | { ok: 
     if (slot.technicianId !== null && typeof slot.technicianId !== 'string') bad('invalid-technician', 'recording.technicianId');
   }
 
+  const { unlocked = [], expectedTotal = 0 } = request;
+  if (!Array.isArray(unlocked) || unlocked.length > MAX_UNLOCKED || !unlocked.every((id: unknown) => typeof id === 'string')) bad('invalid-discounts', 'unlocked');
+  if (!Number.isSafeInteger(expectedTotal) || expectedTotal < 0) bad('invalid-total', 'expectedTotal');
+
   let company: CompanyDetails | undefined;
   if (request.company !== undefined && request.company !== null) {
     if (!isObject(request.company)) bad('invalid-company', 'company');
@@ -100,6 +109,9 @@ function fingerprintOf(request: CheckoutRequest, valid: Valid): string {
     slot ? [slot.start, slot.end, slot.technicianId] : null,
     (request.tracks ?? []).map((line) => [line.service, line.technician, line.tracks, (line.addOns ?? []).map((addOn) => [addOn.id, addOn.tracks ?? null])]),
     valid.company ? [valid.company.name, valid.company.companyId ?? null, valid.company.vatId ?? null] : null,
+    // Only when there are any, so that an order from before the discounts keeps its fingerprint. The total the
+    // customer was shown is not part of the cart: it changes when they are told a new one.
+    ...(request.unlocked?.length ? [[...new Set(request.unlocked)].sort()] : []),
   ]);
 }
 
@@ -200,11 +212,13 @@ export async function startCheckout(deps: CheckoutDeps, request: CheckoutRequest
         cart.tracks = request.tracks ?? [];
       }
 
-      const priced = quote(deps.catalogue, cart);
+      const buyer = async (): Promise<Buyer> => ({ now, unlocked: request.unlocked ?? [], history: await deps.store.history(customer.email) });
+      const priced = quote(deps.catalogue, cart, await buyer());
       if (!priced.ok) return { ok: false, error: 'invalid', problems: priced.errors };
       const flow = flowOf(priced.quote, choice !== undefined);
       if (!flow) return { ok: false, error: 'invalid', problems: [{ code: 'mixed-cart', path: 'tracks' }] };
       if (!(priced.quote.total > 0)) return { ok: false, error: 'invalid', problems: [{ code: 'nothing-to-pay', path: '' }] };
+      if (request.expectedTotal !== undefined && priced.quote.total > request.expectedTotal) return { ok: false, error: 'price-changed', quote: priced.quote };
 
       let slot: HeldSlot | undefined;
       if (choice && kind) {
@@ -219,7 +233,15 @@ export async function startCheckout(deps: CheckoutDeps, request: CheckoutRequest
       const fresh: Checkout = { version: 1, fingerprint, createdAt: now, order: waiting.order, customer, quote: priced.quote, ...(slot ? { slot } : {}), paymentClaim: { at: now }, alerts: [] };
       // Stored before the payment is opened: an event can then never name an order that is not there. Stored
       // with the claim on opening it, so that the same form sent again meanwhile answers `busy`.
-      if (!(await deps.store.insert(fresh))) return { ok: false, error: 'busy' };
+      const used = new Set(priced.quote.lines.filter((line) => line.type === 'discount').map((line) => line.code));
+      try {
+        if (!(await deps.store.insert(fresh, deps.catalogue.discounts.filter((discount) => used.has(discount.id))))) return { ok: false, error: 'busy' };
+      } catch (error) {
+        if (!(error instanceof DiscountSpent)) throw error;
+        // Another order took the last use since the price was made. A slot stays held for the customer's answer.
+        const again = quote(deps.catalogue, cart, await buyer());
+        return again.ok ? { ok: false, error: 'price-changed', quote: again.quote } : { ok: false, error: 'invalid', problems: again.errors };
+      }
       checkout = fresh;
     }
 

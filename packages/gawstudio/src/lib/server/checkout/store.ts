@@ -2,9 +2,22 @@
 // the caller's; the comments say which operations must be atomic there.
 import { EMPTY_STATE } from '../booking/index.ts';
 import type { BookingState } from '../booking/index.ts';
+import type { DiscountClaim } from '../db/discounts.ts';
 import { isFinal } from '../orders/index.ts';
+import type { DiscountHistory } from '../orders/index.ts';
 import { isFinal as isFinalPayment } from '../payments/index.ts';
 import type { Checkout } from './types.ts';
+
+/**
+ * An order was not stored because one of its discounts has none left for it: the last use went to another order, or
+ * the customer has placed another one, since the price was made.
+ */
+export class DiscountSpent extends Error {
+  constructor() {
+    super('checkout: a discount of this order is used up');
+    this.name = 'DiscountSpent';
+  }
+}
 
 export interface CheckoutStore {
   /** The booking state as it is now, for reading what is offered. Never write what was read here: use `updateBooking`. */
@@ -22,8 +35,16 @@ export interface CheckoutStore {
 
   get(orderId: string): Promise<Checkout | undefined>;
 
-  /** Stores a new checkout unless its order id is taken (a unique key): `false` then. */
-  insert(checkout: Checkout): Promise<boolean>;
+  /** What is known of a customer that a discount can depend on, by their normalised address. */
+  history(email: string): Promise<DiscountHistory>;
+
+  /**
+   * Stores a new checkout unless its order id is taken (a unique key): `false` then. The discounts in its price are
+   * used by the same step: each is counted against its limits as they are at that instant, atomically, and when one
+   * has none left nothing is stored and it throws `DiscountSpent`. A use counts while the order is neither cancelled
+   * nor refunded, so the save that cancels an order returns it.
+   */
+  insert(checkout: Checkout, claims?: readonly DiscountClaim[]): Promise<boolean>;
 
   /**
    * Stores a changed checkout if the stored one still has the `version` this copy was read with, atomically
@@ -58,6 +79,10 @@ export function isOpen({ payment, settlement, refund, outbox }: Checkout): boole
 
 export class MemoryCheckoutStore implements CheckoutStore {
   readonly checkouts = new Map<string, Checkout>();
+  /** The discounts in each order's price. */
+  readonly uses = new Map<string, readonly string[]>();
+  /** The addresses each discount for chosen customers is for, by its id. */
+  readonly invited = new Map<string, readonly string[]>();
   state: BookingState = EMPTY_STATE;
 
   async booking() {
@@ -76,8 +101,35 @@ export class MemoryCheckoutStore implements CheckoutStore {
     return found && structuredClone(found);
   }
 
-  async insert(checkout: Checkout) {
+  #history(email: string): DiscountHistory {
+    const live = [...this.checkouts.values()].filter(({ order }) => order.state !== 'cancelled' && order.state !== 'refunded');
+    const uses: Record<string, { customer: number; total: number }> = {};
+    for (const { order, customer } of live)
+      for (const id of this.uses.get(order.id) ?? []) {
+        const use = (uses[id] ??= { customer: 0, total: 0 });
+        use.total += 1;
+        if (customer.email === email) use.customer += 1;
+      }
+    return {
+      uses,
+      ordered: live.some(({ customer }) => customer.email === email),
+      invited: [...this.invited].filter(([, emails]) => emails.includes(email)).map(([id]) => id),
+    };
+  }
+
+  async history(email: string) {
+    return this.#history(email);
+  }
+
+  async insert(checkout: Checkout, claims: readonly DiscountClaim[] = []) {
     if (this.checkouts.has(checkout.order.id)) return false;
+    // Counted and stored in one tick, as the transaction of a database.
+    const { uses, ordered } = this.#history(checkout.customer.email);
+    for (const { id, firstOrder, customerLimit = Infinity, totalLimit = Infinity } of claims) {
+      const { customer = 0, total } = uses[id] ?? { total: 0 };
+      if (total >= totalLimit || customer >= customerLimit || (firstOrder && ordered)) throw new DiscountSpent();
+    }
+    this.uses.set(checkout.order.id, claims.map(({ id }) => id));
     this.checkouts.set(checkout.order.id, structuredClone(checkout));
     return true;
   }

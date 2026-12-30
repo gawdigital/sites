@@ -12,6 +12,8 @@
 // - the booking state: `BookingRepository`, whose revision makes `updateBooking` the serialised point. The
 //   change is run again on the fresh state when another request got in between, so it must be pure, as the
 //   interface asks;
+// - the discounts it uses: rows of `discount_uses`, added by the batch that stores the order and counted by the order's
+//   state, so neither a save nor `anonymise` has to touch them (`discounts.ts`);
 // - everything else (slot, session, payment record and claim, settlement, refund, work claim, effects not yet handed out,
 //   alerts): JSON in `checkouts.data`.
 //
@@ -19,13 +21,16 @@
 // invoice's id inside the checkout, under the order's version; `PaymentRepository` and `InvoiceRepository` stay
 // for a caller that wants those as rows (reports, an admin list). Whether to mirror them is the wiring's choice.
 import type { BookingState } from '../booking/index.ts';
-import { isOpen, isUnfinished } from '../checkout/store.ts';
+import { DiscountSpent, isOpen, isUnfinished } from '../checkout/store.ts';
 import type { CheckoutStore } from '../checkout/store.ts';
 import { LANGUAGES } from '../checkout/types.ts';
 import type { Checkout } from '../checkout/types.ts';
+import type { DiscountHistory } from '../orders/discounts.ts';
 import { BookingRepository } from './booking.ts';
 import { changesOf, oneOf, rowsOf } from './d1.ts';
 import type { D1Like, D1ResultLike } from './d1.ts';
+import { DiscountRepository, useStatements } from './discounts.ts';
+import type { DiscountClaim } from './discounts.ts';
 import { OrderRepository } from './orders.ts';
 import type { Anonymised, StoredOrder } from './orders.ts';
 
@@ -67,6 +72,7 @@ export class D1CheckoutStore implements CheckoutStore {
   readonly #db: D1Like;
   readonly #orders: OrderRepository;
   readonly #bookings: BookingRepository;
+  readonly #discounts: DiscountRepository;
   readonly #sessionsEndingAfter: (() => number) | undefined;
 
   /**
@@ -79,6 +85,7 @@ export class D1CheckoutStore implements CheckoutStore {
     this.#db = db;
     this.#orders = new OrderRepository(db);
     this.#bookings = new BookingRepository(db);
+    this.#discounts = new DiscountRepository(db);
     this.#sessionsEndingAfter = sessionsEndingAfter;
   }
 
@@ -104,7 +111,11 @@ export class D1CheckoutStore implements CheckoutStore {
     return (await this.#select('id = ?', [orderId], 'order_id = ?'))[0];
   }
 
-  async insert(checkout: Checkout): Promise<boolean> {
+  history(email: string): Promise<DiscountHistory> {
+    return this.#discounts.history(email);
+  }
+
+  async insert(checkout: Checkout, claims: readonly DiscountClaim[] = []): Promise<boolean> {
     const { order, quote, customer } = checkout;
     if (checkout.version !== 1) throw new RangeError('db: a new checkout is at version 1');
     const stored: StoredOrder = { order, quote, accountId: null, email: customer.email, createdAt: checkout.createdAt, revision: 0 };
@@ -114,10 +125,12 @@ export class D1CheckoutStore implements CheckoutStore {
         this.#db
           .prepare('INSERT INTO checkouts (order_id, fingerprint, customer_name, language, unfinished, open, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .bind(order.id, checkout.fingerprint, customer.name, customer.language, isUnfinished(checkout) ? 1 : 0, isOpen(checkout) ? 1 : 0, dataOf(checkout)),
+        ...useStatements(this.#db, order.id, customer.email, claims, checkout.createdAt),
       ]);
     } catch (error) {
-      // The id is taken (the batch rolled back whole): that is the answer `false`. Anything else is an error.
+      // The id is taken (the batch rolled back whole): that is the answer `false`. Or a discount has none left. Anything else is an error.
       if (await this.#db.prepare('SELECT 1 AS taken FROM orders WHERE id = ?').bind(order.id).first()) return false;
+      if (claims.length > 0 && (await this.#discounts.isSpent(customer.email, claims))) throw new DiscountSpent();
       throw error;
     }
     return true;
