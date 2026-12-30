@@ -6,13 +6,10 @@ import type { RequestEvent } from '@sveltejs/kit';
 
 import { DiscountRepository } from './db/index.ts';
 import { take } from './discount-cookie.ts';
-import { isOpenTo, isPublic, offerOf, priceListOf, STUDIO_RULES, withLowest } from './orders/index.ts';
+import { asSold, isOpenTo, isPublic, offerOf, priceListOf, SOLD_IN, STUDIO_RULES, withLowest } from './orders/index.ts';
 import type { Discount, Offer, OrderedService, PriceList } from './orders/index.ts';
 import { codeLimiter } from './platform.ts';
 import { keptAs, reading, visitorOf } from './visitor.ts';
-
-/** The pages show euros, as the design does. */
-const CURRENCY = 'EUR';
 
 export interface OrderPageData {
   offer: Offer;
@@ -24,14 +21,15 @@ export interface OrderPageData {
 export const orderPage =
   (service: OrderedService) =>
   async ({ setHeaders, cookies }: Pick<RequestEvent, 'setHeaders' | 'cookies'>): Promise<OrderPageData> => {
+    const currency = SOLD_IN[service];
     const data = await reading(async (db): Promise<OrderPageData> => {
       const { catalogue, buyer } = await visitorOf(db, cookies);
-      const prices = priceListOf(catalogue, service, CURRENCY, buyer);
+      const prices = priceListOf(catalogue, service, currency, buyer);
       return {
-        offer: offerOf(catalogue, service, CURRENCY),
+        offer: offerOf(catalogue, service, currency),
         // What was before is read only when there is a discount to compare with it.
-        prices: prices.discounts.some(isPublic) ? withLowest(prices, service, { ...(await new DiscountRepository(db).past(CURRENCY)), rules: STUDIO_RULES }, buyer.now) : prices,
-        taken: catalogue.discounts.filter((discount) => buyer.unlocked?.includes(discount.id) && isOpenTo(discount, buyer)),
+        prices: prices.discounts.some(isPublic) ? withLowest(prices, service, { ...(await new DiscountRepository(db).past(currency)), rules: STUDIO_RULES }, buyer.now) : prices,
+        taken: catalogue.discounts.flatMap((discount) => (buyer.unlocked?.includes(discount.id) && isOpenTo(discount, buyer) ? (asSold(discount) ?? []) : [])),
       };
     });
     setHeaders(keptAs(cookies));
@@ -60,7 +58,7 @@ export async function codeAction({ request, cookies, url }: Pick<RequestEvent, '
     if (found === undefined) return undefined;
     const { catalogue, buyer } = await visitorOf(db, cookies);
     const discount = catalogue.discounts.find((each) => each.id === found);
-    return discount && isOpenTo(discount, { ...buyer, unlocked: [found] }) ? found : undefined;
+    return discount && asSold(discount) && isOpenTo(discount, { ...buyer, unlocked: [found] }) ? found : undefined;
   });
   if (id === undefined) return no(400, 'unknown');
   take(cookies, { code: id });

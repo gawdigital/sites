@@ -131,6 +131,14 @@ describe('the prices of an order page', () => {
     expect(headers).toEqual({ 'cache-control': 'private, no-store' });
   });
 
+  test('say nothing of a discount in crowns, taken or not: these prices are in euros', async () => {
+    const dead = await add({ value: { kind: 'amount', amount: 20_000 } });
+    cookies.values.set('__Host-discounts', `${dead}.`);
+    const { prices, taken } = await page(mix);
+    expect(prices.discounts.map((d) => d.id)).toEqual(['quantity-5']);
+    expect(taken).toEqual([]);
+  });
+
   test('do not follow a cookie made up by hand', async () => {
     const secret = await add({ application: 'code', code: 'SECRET-1' });
     const plain = JSON.stringify((await page(mix)).prices);
@@ -167,6 +175,12 @@ describe('the code field', () => {
     expect(JSON.stringify(data)).not.toContain('SPRING');
     // The other page says it was taken, though it takes nothing off there.
     expect(await page(mastering)).toMatchObject({ taken: [{ id }], prices: { discounts: [{ id: 'quantity-5' }] } });
+  });
+
+  test('takes none that no order can use', async () => {
+    await add({ application: 'code', code: 'CROWNS-1', value: { kind: 'amount', amount: 20_000 } });
+    expect(await type('CROWNS-1')).toMatchObject({ status: 400, data: { code: 'unknown' } });
+    expect(cookies.values.size).toBe(0);
   });
 
   test('keeps the offer taken before', async () => {

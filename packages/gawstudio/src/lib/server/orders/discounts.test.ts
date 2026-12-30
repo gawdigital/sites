@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { catalogueOf } from './catalogue.ts';
 import type { Catalogue, PricedTechnician } from './catalogue.ts';
-import { currentOffer, isOpenTo, LEAST_TO_PAY, tierRate } from './discounts.ts';
+import { asSold, currentOffer, isOpenTo, LEAST_TO_PAY, SOLD_IN, tierRate } from './discounts.ts';
 import type { Buyer, Discount } from './discounts.ts';
 import { EXAMPLE_CATALOGUE, EXAMPLE_DISCOUNTS } from './example.ts';
 import { documentTotals } from './money.ts';
@@ -218,6 +218,32 @@ describe('the current offer', () => {
     expect(currentOffer([{ ...timed, totalLimit: 1 }], { now: NOW, history: { uses: { spring: { total: 1 } } } })).toBeUndefined();
     expect(currentOffer([QUANTITY], { now: NOW })).toBeUndefined();
     expect(currentOffer([], { now: NOW })).toBeUndefined();
+  });
+});
+
+describe('a discount in a currency its services are not sold in', () => {
+  const crowns: Partial<Discount> = { validTo: NOW + HOUR, value: { kind: 'amount', amount: 20_000 } };
+
+  test('is not on offer, nor on an order page, since nobody would get it', () => {
+    for (const over of [crowns, { validTo: NOW + HOUR, minAmount: { CZK: 100_000 } }]) {
+      const dead = discount({ ...over, services: ['mix', 'mastering'] });
+      expect(currentOffer([...EXAMPLE_DISCOUNTS, dead], { now: NOW })?.id).toBe('first-order');
+      expect(priceListOf({ ...EXAMPLE_CATALOGUE, discounts: [dead] }, 'mix', 'EUR', { now: NOW }).discounts).toEqual([]);
+      expect(priceListOf(withDiscounts(dead), 'mix', 'CZK', { now: NOW }).discounts).toHaveLength(1);
+    }
+  });
+
+  test('is on offer for the recording, which is sold in crowns, and for nothing else', () => {
+    const d = discount({ ...crowns, services: ['mix', 'recording'] });
+    expect(currentOffer([d], { now: NOW })?.id).toBe('d');
+    expect(asSold(d)?.services).toEqual(['recording']);
+    expect(asSold(discount({ ...crowns, services: ['mix'] }))).toBeUndefined();
+    expect(asSold(FIRST)).toEqual(FIRST);
+  });
+
+  test('the recording has no price in another', () => {
+    const { block, day, hour } = STUDIO_RULES.recording!;
+    for (const prices of [block.prices, day.prices, hour]) expect(Object.keys(prices)).toEqual([SOLD_IN.recording]);
   });
 });
 

@@ -4,7 +4,7 @@
   "kicker": "Current offer",
   "conditions": "What applies",
   "activate": "Activate the discount",
-  "active": "The discount is activated. The prices of the services it is for already count with it.",
+  "active": "The discount is activated. It comes off as soon as an order meets its conditions.",
   "automatic": "There is nothing to activate: the discount applies by itself.",
   "changed": "The offer has changed in the meantime. This is the current one.",
   "cookie": "We keep the activation in this browser for 30 days, in a cookie that holds nothing but the discount’s number.",

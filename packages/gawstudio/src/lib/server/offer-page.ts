@@ -4,7 +4,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 
 import { take } from './discount-cookie.ts';
-import { currentOffer } from './orders/index.ts';
+import { asSold, currentOffer } from './orders/index.ts';
 import type { Discount } from './orders/index.ts';
 import { keptAs, reading, visitorOf } from './visitor.ts';
 
@@ -19,7 +19,8 @@ export async function offerPage({ setHeaders, cookies }: Pick<RequestEvent, 'set
   const { catalogue, buyer } = await reading((db) => visitorOf(db, cookies));
   const offer = currentOffer(catalogue.discounts, buyer);
   setHeaders(keptAs(cookies));
-  return { ...(offer ? { offer } : {}), taken: !!offer && (offer.application === 'automatic' || !!buyer.unlocked?.includes(offer.id)) };
+  const shown = offer && asSold(offer);
+  return { ...(shown ? { offer: shown } : {}), taken: !!offer && (offer.application === 'automatic' || !!buyer.unlocked?.includes(offer.id)) };
 }
 
 /** Takes the offer the visitor was shown, and no other: when it has changed meanwhile, the page shows the new one. */

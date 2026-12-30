@@ -62,7 +62,9 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
   discount that is not `stackable`, or all those that are; the lowest total wins.
 - **Conditions.** `minTracks` and `requires` look at the whole order, `minAmount` at the discounted services' price
   with VAT before discounts, in the order's currency (a discount with none in that currency does not apply). An
-  amount in CZK applies to orders in CZK only; the order pages are in EUR and never show one.
+  amount in CZK applies to orders in CZK only. The order pages are in EUR and recording is sold in CZK (`SOLD_IN`), so
+  a discount that can take nothing from any of its services as they are sold is on no page, `/offer` included, and its
+  code is answered as an unknown one; one that can take from some of them names only those (`asSold`).
 - **Price with VAT.** When any price was typed with VAT, or an amount comes off, the whole quote is counted from
   prices with VAT, so round ones stay exact; the net and the VAT are then derived. Otherwise from net prices.
 - **Uses.** A row in `discount_uses` is written in one batch with the order, by a statement that fails the batch when

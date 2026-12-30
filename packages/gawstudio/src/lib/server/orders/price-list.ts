@@ -3,7 +3,7 @@
 // that could round or discount in another way. Pure.
 import { ANYONE, techniciansFor } from './catalogue.ts';
 import type { Catalogue } from './catalogue.ts';
-import { isOpenTo } from './discounts.ts';
+import { canTakeFrom, isOpenTo } from './discounts.ts';
 import type { Buyer, Discount, DiscountedService } from './discounts.ts';
 import { roundDiv, totals } from './money.ts';
 import type { Currency } from './money.ts';
@@ -77,6 +77,6 @@ export function priceListOf(catalogue: Catalogue, name: OrderedService, currency
     vatRateBp: catalogue.vatRateBp,
     rows: rowsOf(name),
     prepared: rowsOf(PREPARED[name]),
-    discounts: catalogue.discounts.filter((discount) => discount.services.includes(kind) && isOpenTo(discount, buyer)),
+    discounts: catalogue.discounts.filter((discount) => canTakeFrom(discount, kind, currency) && isOpenTo(discount, buyer)),
   };
 }

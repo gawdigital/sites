@@ -56,6 +56,15 @@ describe('the offer page', () => {
     expect(await load()).toMatchObject({ id: sooner, taken: true });
   });
 
+  test('is never about an amount in crowns for what is sold in euros, and names only the services that have it', async () => {
+    const value = { kind: 'amount', amount: 20_000 } as const;
+    const dead = await add({ value });
+    expect(await load()).toMatchObject({ id: 'first-order' });
+    expect(await take(dead)).toMatchObject({ status: 409 });
+    const recording = await add({ value, services: ['mix', 'recording'] });
+    expect(await load()).toMatchObject({ id: recording, data: { offer: { services: ['recording'] } } });
+  });
+
   test('takes no other than the current one', async () => {
     const campaign = await add({});
     for (const id of ['first-order', 'quantity-5', '', 'nobody']) expect(await take(id)).toMatchObject({ status: 409, data: { changed: true } });

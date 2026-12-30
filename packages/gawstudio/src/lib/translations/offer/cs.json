@@ -4,7 +4,7 @@
   "kicker": "Aktuální nabídka",
   "conditions": "Co platí",
   "activate": "Aktivovat slevu",
-  "active": "Sleva je aktivovaná. Ceny služeb, na které platí, už s ní počítají.",
+  "active": "Sleva je aktivovaná. Půjde z ceny dolů, jakmile objednávka splní její podmínky.",
   "automatic": "Nemusíš nic aktivovat: sleva platí sama.",
   "changed": "Nabídka se mezitím změnila. Tohle je ta aktuální.",
   "cookie": "Aktivaci si v tomto prohlížeči pamatujeme 30 dní, v cookie, ve které je jen číslo slevy.",
