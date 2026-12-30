@@ -101,5 +101,9 @@
   "error_time": "Geben Sie Datum und Uhrzeit ein oder lassen Sie das Feld leer.",
   "error_order": "Das Ende muss nach dem Beginn liegen.",
   "error_services": "Wählen Sie mindestens eine Leistung.",
-  "error_count": "Geben Sie eine ganze Zahl ab 1 ein oder lassen Sie das Feld leer."
+  "error_count": "Geben Sie eine ganze Zahl ab 1 ein oder lassen Sie das Feld leer.",
+  "error_first_automatic": "Eine erste Bestellung kann keinen Rabatt von selbst bekommen: Bis der Kunde seine Adresse angibt, kann ihn keine Seite in den Preis einrechnen. Lassen Sie ihn auf der Angebotsseite aktivieren oder geben Sie ihm einen Code.",
+  "error_requires_never": "Das kann keine Bestellung erfüllen. Eine Bestellung umfasst entweder Mix und Mastering oder die KI-Leistungen oder eine Aufnahme: Wählen Sie nur Leistungen aus einer dieser Gruppen, und zwar aus der, für die der Rabatt gilt.",
+  "error_songs_never": "Eine Aufnahme hat keine Anzahl von Songs, der Rabatt würde also nie gelten. Lassen Sie die Songs weg oder fügen Sie eine Leistung hinzu, die welche hat.",
+  "error_czk_missing": "Ein fester Betrag gilt nur für Bestellungen in tschechischen Kronen, ein Mindestbetrag nur in Euro würde also jede Bestellung ausschließen. Füllen Sie ihn auch hier aus oder lassen Sie beide leer."
 }

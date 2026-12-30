@@ -28,7 +28,7 @@ const FIELDS = [
 
 /** What is wrong with a field; the page words it (`discounts.error_…`). `at` is the part of it that is wrong. */
 export interface FieldProblem {
-  error: 'name_empty' | 'name_long' | 'rate' | 'amount' | 'tiers_empty' | 'tiers' | 'code_format' | 'code_taken' | 'application_fixed' | 'customers_empty' | 'customers_long' | 'customers_format' | 'time' | 'order' | 'services' | 'count';
+  error: 'name_empty' | 'name_long' | 'rate' | 'amount' | 'tiers_empty' | 'tiers' | 'code_format' | 'code_taken' | 'application_fixed' | 'customers_empty' | 'customers_long' | 'customers_format' | 'time' | 'order' | 'services' | 'count' | 'first_automatic' | 'requires_never' | 'songs_never' | 'czk_missing';
   at?: string;
 }
 export type FieldProblems = Record<string, FieldProblem>;
@@ -153,7 +153,7 @@ export function fieldProblemsOf(problems: readonly DiscountProblem[]): FieldProb
         case 'amount':
           return [field, field];
         case 'tiers':
-          return ['tiers', code === 'empty' ? 'tiers_empty' : 'tiers'];
+          return ['tiers', code === 'empty' ? 'tiers_empty' : code === 'never' ? 'songs_never' : 'tiers'];
         case 'code':
           return ['code', code === 'taken' ? 'code_taken' : 'code_format'];
         case 'application':
@@ -166,10 +166,14 @@ export function fieldProblemsOf(problems: readonly DiscountProblem[]): FieldProb
           return ['to', code === 'order' ? 'order' : 'time'];
         case 'services':
           return ['services', 'services'];
+        case 'requires':
+          return ['requires', 'requires_never'];
+        case 'firstOrder':
+          return ['first_order', 'first_automatic'];
         case 'minTracks':
-          return ['min_tracks', 'count'];
+          return ['min_tracks', code === 'never' ? 'songs_never' : 'count'];
         case 'minAmount':
-          return [`min_${at?.toLowerCase()}`, 'amount'];
+          return [`min_${at?.toLowerCase()}`, code === 'never' ? 'czk_missing' : 'amount'];
         case 'customerLimit':
           return ['customer_limit', 'count'];
         case 'totalLimit':

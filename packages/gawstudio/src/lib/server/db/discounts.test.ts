@@ -139,6 +139,39 @@ describe('writing a discount', () => {
   });
 });
 
+describe('a discount that contradicts itself is refused', () => {
+  const problems = (over: Partial<DiscountDetails>) => discountProblems(details(over)).map(({ field, code, at }) => [field, code, at].filter(Boolean).join(' '));
+  const tiers = { kind: 'tiers', tiers: [{ minTracks: 3, rateBp: 500 }] } as const;
+
+  test('one for a first order that applies by itself: no page knows whose order it is', () => {
+    expect(problems({ firstOrder: true })).toEqual(['firstOrder automatic']);
+    for (const over of [{ application: 'offer' }, { application: 'code', code: 'SPRING-26' }] as const) expect(problems({ firstOrder: true, ...over })).toEqual([]);
+  });
+
+  test('one that needs services no order has together, or none of its own', () => {
+    for (const [services, requires] of [[['mix'], ['recording', 'mix']], [['ai-mix'], ['ai-mix', 'mix']], [['mix'], ['ai-mastering']], [['recording'], ['mix']]] as const)
+      expect(problems({ services, requires })).toEqual(['requires never']);
+    for (const [services, requires] of [[['mix'], ['mastering']], [['mix', 'recording'], ['mix', 'mastering']], [['ai-mix'], ['ai-mix', 'ai-mastering']], [['recording'], ['recording']]] as const)
+      expect(problems({ services, requires })).toEqual([]);
+    // What is wrong is told once.
+    expect(problems({ services: [], requires: ['mix', 'recording'] })).toEqual(['services empty']);
+  });
+
+  test('one that counts the songs of a recording', () => {
+    expect(problems({ services: ['recording'], minTracks: 2 })).toEqual(['minTracks never']);
+    expect(problems({ services: ['recording'], value: tiers })).toEqual(['tiers never']);
+    expect(problems({ services: ['recording', 'mix'], requires: ['recording'], minTracks: 2 })).toEqual(['minTracks never']);
+    expect(problems({ services: ['recording', 'mix'], value: tiers, minTracks: 2 })).toEqual([]);
+  });
+
+  test('an amount in crowns whose least order is in euros only', () => {
+    const value = { kind: 'amount', amount: 50_000 } as const;
+    expect(problems({ value, minAmount: { EUR: 5_000 } })).toEqual(['minAmount never CZK']);
+    for (const minAmount of [{ CZK: 100_000 }, { CZK: 100_000, EUR: 5_000 }]) expect(problems({ value, minAmount })).toEqual([]);
+    expect(problems({ minAmount: { EUR: 5_000 } })).toEqual([]);
+  });
+});
+
 describe('the uses', () => {
   async function used() {
     const base = onD1();

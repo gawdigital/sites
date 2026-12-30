@@ -101,5 +101,9 @@
   "error_time": "Vyplňte datum a čas, nebo pole nechte prázdné.",
   "error_order": "Konec musí být po začátku.",
   "error_services": "Zaškrtněte aspoň jednu službu.",
-  "error_count": "Vyplňte celé číslo od 1, nebo pole nechte prázdné."
+  "error_count": "Vyplňte celé číslo od 1, nebo pole nechte prázdné.",
+  "error_first_automatic": "Sleva na první objednávku nemůže platit sama: dokud zákazník nezadá svou adresu, žádná stránka ji do ceny nezapočítá. Nechte ji aktivovat na stránce nabídky, nebo jí dejte kód.",
+  "error_requires_never": "Tohle žádná objednávka nesplní. Jedna objednávka je buď mix a mastering, nebo služby AI, nebo nahrávání: zaškrtněte jen služby z jedné z těchto skupin, a to z té, na kterou sleva platí.",
+  "error_songs_never": "Nahrávání nemá počet skladeb, takže by sleva nikdy neplatila. Podmínku na skladby vynechte, nebo přidejte službu, která je má.",
+  "error_czk_missing": "Pevná částka platí jen pro objednávky v korunách, takže samotné minimum v eurech by vyřadilo každou objednávku. Vyplňte ho i tady, nebo nechte obě pole prázdná."
 }

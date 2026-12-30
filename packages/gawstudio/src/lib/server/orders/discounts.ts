@@ -19,6 +19,9 @@ import type { Currency } from './money.ts';
 export const DISCOUNTED_SERVICES = [...QUEUE_KINDS, 'recording'] as const;
 export type DiscountedService = (typeof DISCOUNTED_SERVICES)[number];
 
+/** The services one order can have together (`startCheckout` refuses any other cart). */
+export const ORDERED_TOGETHER: readonly (readonly DiscountedService[])[] = [['mix', 'mastering'], ['ai-mix', 'ai-mastering'], ['recording']];
+
 /** How a discount comes to an order: by itself, by the visitor taking the offer, or by a code. */
 export const APPLICATIONS = ['automatic', 'offer', 'code'] as const;
 export type Application = (typeof APPLICATIONS)[number];

@@ -7,7 +7,7 @@
 // is a row beside its order (`usesOf`, written by the checkout's store in the order's own batch) and counts while the
 // order is neither cancelled nor refunded, so nothing has to give one back.
 import { normaliseEmail, randomToken } from '../auth/index.ts';
-import { APPLICATIONS, AUDIENCES, DISCOUNTED_SERVICES } from '../orders/discounts.ts';
+import { APPLICATIONS, AUDIENCES, DISCOUNTED_SERVICES, ORDERED_TOGETHER } from '../orders/discounts.ts';
 import type { Discount, DiscountedService, DiscountHistory, DiscountTier, DiscountValue } from '../orders/discounts.ts';
 import { BASIS_POINTS, CURRENCIES } from '../orders/money.ts';
 import type { DiscountChange, PriceChange } from '../orders/price-history.ts';
@@ -34,10 +34,10 @@ export interface DiscountRecord extends DiscountDetails {
   revision: number;
 }
 
-export type DiscountField = 'names' | 'rate' | 'tiers' | 'amount' | 'application' | 'code' | 'customers' | 'validFrom' | 'validTo' | 'services' | 'minTracks' | 'minAmount' | 'customerLimit' | 'totalLimit';
+export type DiscountField = 'names' | 'rate' | 'tiers' | 'amount' | 'application' | 'code' | 'customers' | 'validFrom' | 'validTo' | 'services' | 'requires' | 'firstOrder' | 'minTracks' | 'minAmount' | 'customerLimit' | 'totalLimit';
 export interface DiscountProblem {
   field: DiscountField;
-  code: 'empty' | 'long' | 'number' | 'format' | 'taken' | 'order' | 'fixed';
+  code: 'empty' | 'long' | 'number' | 'format' | 'taken' | 'order' | 'fixed' | 'automatic' | 'never';
   /** The language of a name, the currency of a least amount, or an address that is none. */
   at?: string;
 }
@@ -93,6 +93,17 @@ export function discountProblems(details: DiscountDetails): DiscountProblem[] {
   for (const [currency, amount] of Object.entries(details.minAmount ?? {})) if (!between(amount, 1, MAX_AMOUNT)) bad('minAmount', 'number', currency);
   if (details.customerLimit !== undefined && !between(details.customerLimit, 1, MAX_COUNT)) bad('customerLimit', 'number');
   if (details.totalLimit !== undefined && !between(details.totalLimit, 1, MAX_COUNT)) bad('totalLimit', 'number');
+  // What would never apply, or would be promised and not given.
+  // A page does not know whose order it is, so one that applies by itself could not be shown in a price; one the visitor takes can.
+  if (details.firstOrder && details.application === 'automatic') bad('firstOrder', 'automatic');
+  const orders = ORDERED_TOGETHER.filter((order) => details.requires.every((service) => order.includes(service)) && order.some((service) => details.services.includes(service)));
+  if (details.services.length > 0 && orders.length === 0) bad('requires', 'never');
+  // A recording has no tracks to count.
+  if (orders.length > 0 && orders.every((order) => order.includes('recording'))) {
+    if (details.minTracks !== undefined) bad('minTracks', 'never');
+    if (value.kind === 'tiers') bad('tiers', 'never');
+  }
+  if (value.kind === 'amount' && details.minAmount && details.minAmount.CZK === undefined) bad('minAmount', 'never', 'CZK');
   return problems;
 }
 

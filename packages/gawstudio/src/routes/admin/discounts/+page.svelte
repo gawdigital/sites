@@ -54,7 +54,7 @@
 {/snippet}
 
 {#snippet toggle(name: string, title: string, text: string)}
-  <label class="fsw"><input type="checkbox" {name} checked={Boolean(values[name])} /><span class="sw" aria-hidden="true"></span><span><b>{title}</b>{text}</span></label>
+  <label class="fsw"><input type="checkbox" {name} checked={Boolean(values[name])} aria-describedby={problems[name] ? `err-${name}` : undefined} /><span class="sw" aria-hidden="true"></span><span><b>{title}</b>{text}</span></label>
 {/snippet}
 
 <Shell name="admin" title={t('discounts.page_title')} claim={t('discounts.claim')}>
@@ -162,7 +162,7 @@
           </div>
           <p class="help">{t('discounts.min_amount_help')}</p>
           {@render ticks('requires', t('discounts.requires'), data.choices.services.map(({ id, required }) => ({ id, field: required })))}
-          {@render toggle('first_order', t('discounts.first_order'), t('discounts.first_order_text'))}
+          <div>{@render toggle('first_order', t('discounts.first_order'), t('discounts.first_order_text'))}{@render wrong('first_order')}</div>
           <div><Field label={t('discounts.customer_limit')} {...field('customer_limit')} required={false} inputmode="numeric" />{@render wrong('customer_limit')}</div>
           <div><Field label={t('discounts.total_limit')} {...field('total_limit')} required={false} inputmode="numeric" />{@render wrong('total_limit')}</div>
           {@render toggle('stackable', t('discounts.stackable'), t('discounts.stackable_text'))}

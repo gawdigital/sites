@@ -167,7 +167,7 @@ describe('the templates', () => {
 
 describe('the actions', () => {
   test('add a discount from its fields, and prices follow', async () => {
-    const stored = await added({ ...SALE, min_tracks: '2', min_czk: '1 000', min_eur: '40,50', 'requires:mastering': 'on', first_order: 'on', customer_limit: '1', total_limit: '50', from: '2026-01-01T00:00', to: wallClockOf(NOW + DAY) });
+    const stored = await added({ ...SALE, min_tracks: '2', min_czk: '1 000', min_eur: '40,50', 'requires:mastering': 'on', application: 'offer', first_order: 'on', customer_limit: '1', total_limit: '50', from: '2026-01-01T00:00', to: wallClockOf(NOW + DAY) });
     expect(stored).toMatchObject({
       names: { cs: 'Akce', en: 'Sale', de: 'Aktion' },
       value: { kind: 'percent', rateBp: 2000 },
@@ -211,6 +211,16 @@ describe('the actions', () => {
       total_limit: { error: 'count' },
     });
     expect(await discounts.all()).toHaveLength(3);
+  });
+
+  test('refuse a discount no order could ever have, each at the field to change', async () => {
+    const problems = async (fields: Record<string, string>) => (await refused(act('add', { ...SALE, ...fields }))).data.problems;
+    expect(await problems({ first_order: 'on' })).toEqual({ first_order: { error: 'first_automatic' } });
+    expect(await problems({ 'requires:recording': 'on', 'requires:mix': 'on' })).toEqual({ requires: { error: 'requires_never' } });
+    expect(await problems({ 'service:mix': '', 'service:recording': 'on', min_tracks: '2' })).toEqual({ min_tracks: { error: 'songs_never' } });
+    expect(await problems({ 'service:mix': '', 'service:recording': 'on', kind: 'tiers', 'tier:3': '5' })).toEqual({ tiers: { error: 'songs_never' } });
+    expect(await problems({ kind: 'amount', amount: '500', min_eur: '50' })).toEqual({ min_czk: { error: 'czk_missing' } });
+    expect(await discounts.all()).toHaveLength(2);
   });
 
   test('refuse a choice the form does not give', async () => {
@@ -272,6 +282,9 @@ test('every problem, choice, state and outcome has its words', () => {
     { field: 'minAmount', code: 'number', at: 'CZK' },
     { field: 'tiers', code: 'empty' },
     { field: 'services', code: 'empty' },
+    { field: 'firstOrder', code: 'automatic' },
+    ...(['requires', 'minTracks', 'tiers'] as const).map((field) => ({ field, code: 'never' }) as const),
+    { field: 'minAmount', code: 'never', at: 'CZK' },
     ...(['format', 'taken'] as const).map((code) => ({ field: 'code', code }) as const),
     { field: 'application', code: 'fixed' },
     ...(['validFrom', 'validTo'] as const).map((field) => ({ field, code: 'format' }) as const),

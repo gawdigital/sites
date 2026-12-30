@@ -101,5 +101,9 @@
   "error_time": "Fill in a date and a time, or leave it empty.",
   "error_order": "The end must come after the start.",
   "error_services": "Tick at least one service.",
-  "error_count": "Fill in a whole number from 1, or leave it empty."
+  "error_count": "Fill in a whole number from 1, or leave it empty.",
+  "error_first_automatic": "A first order cannot get a discount by itself: until the customer gives their address, no page can count it into the price. Let the visitor activate it on the offer page, or give it a code.",
+  "error_requires_never": "No order can meet this. One order is either mix and mastering, or the AI services, or recording: tick services from one of these only, the same one the discount is for.",
+  "error_songs_never": "A recording has no number of songs, so the discount would never apply. Leave the songs out, or add a service that has them.",
+  "error_czk_missing": "A fixed amount applies to orders in Czech crowns only, so the least amount in euros alone would rule out every order. Fill it in here too, or leave both empty."
 }

@@ -65,6 +65,10 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
   amount in CZK applies to orders in CZK only. The order pages are in EUR and recording is sold in CZK (`SOLD_IN`), so
   a discount that can take nothing from any of its services as they are sold is on no page, `/offer` included, and its
   code is answered as an unknown one; one that can take from some of them names only those (`asSold`).
+- **What cannot be stored.** `discountProblems` refuses a discount no order could have: one that needs services never
+  ordered together (`ORDERED_TOGETHER`), counts the songs of a recording, or is an amount in CZK with a least order in
+  EUR only. It also refuses one for a first order that applies by itself: a page does not know whose order it is, so
+  the offer page would promise what no order page shows.
 - **Price with VAT.** When any price was typed with VAT, or an amount comes off, the whole quote is counted from
   prices with VAT, so round ones stay exact; the net and the VAT are then derived. Otherwise from net prices.
 - **Uses.** A row in `discount_uses` is written in one batch with the order, by a statement that fails the batch when
