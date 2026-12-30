@@ -100,7 +100,7 @@
     "total": "Jen pro prvních {{count}} objednávek",
     "from": "Od {{day}}",
     "until": "Do {{day}}",
-    "alone": "Nesčítá se s dalšími slevami",
+    "alone": "Sčítá se jen s množstevní slevou",
     "czk": "Na objednávky v korunách",
     "or": "nebo",
     "ai-mix": "AI mix",

@@ -7,8 +7,9 @@
 // - Tiers by the number of tracks (the quantity discount) come first, each order line on its own number of tracks.
 //   Percentages follow, each from the price the ones before it left (5 % and 20 % make 24 %), and a fixed amount last,
 //   so the customer gets all of it.
-// - Of the discounts that do not stack, one applies alone; those that stack apply together. Whichever of these comes
-//   to the lowest total wins, and at equal totals the one that uses up fewer discounts.
+// - A quantity discount that stacks goes with any other. Beside it applies one of the discounts that do not stack, or
+//   all of those that do. Whichever of these comes to the lowest total wins, and at equal totals the one that uses up
+//   fewer discounts.
 // - Something always stays to pay: `LEAST_TO_PAY`, with VAT.
 import { QUEUE_KINDS } from './catalogue.ts';
 import { percentOf, totals } from './money.ts';
@@ -66,7 +67,7 @@ export interface Discount {
   firstOrder: boolean;
   customerLimit?: number;
   totalLimit?: number;
-  /** Whether it applies together with the others that stack. */
+  /** Whether it applies together with the others that stack; tiers that do, with every other. */
   stackable: boolean;
   active: boolean;
 }
@@ -92,7 +93,7 @@ export interface Buyer {
   history?: DiscountHistory;
 }
 
-/** What always stays to pay, with VAT: 1 Kč, and the least the gateway takes in euros. */
+/** What always stays to pay, with VAT: 1 Kč, and 10 cents in euros. */
 export const LEAST_TO_PAY: Readonly<Record<Currency, number>> = { CZK: 100, EUR: 10 };
 
 export const isRunning = (discount: Pick<Discount, 'active' | 'validFrom' | 'validTo'>, now: number): boolean =>
@@ -203,9 +204,12 @@ export function reductionsOf(discounts: readonly Discount[], lines: readonly Dis
   return reductions;
 }
 
-/** The sets that may apply: the stackable ones together, and each of the others alone. */
+/** The sets that may apply: the stackable ones together, and each of the others with the stackable tiers only. */
 export function combinationsOf(discounts: readonly Discount[]): Discount[][] {
-  return [discounts.filter((discount) => discount.stackable), ...discounts.filter((discount) => !discount.stackable).map((discount) => [discount])];
+  const stacking = discounts.filter((discount) => discount.stackable);
+  const quantity = stacking.filter((discount) => discount.value.kind === 'tiers');
+  const alone = discounts.filter((discount) => !discount.stackable);
+  return [stacking, ...alone.map((discount) => (discount.value.kind === 'tiers' ? [discount] : [...quantity, discount]))];
 }
 
 /**

@@ -51,7 +51,7 @@ describe('a discount in words', () => {
       'Until January 31, 2027',
       'Uses per customer: 2',
       'For the first 50 orders only',
-      'Does not combine with other discounts',
+      'Combines with the quantity discount only',
     ]);
     expect(conditionsText(all, words(cs), 'cs')).toHaveLength(texts.length);
   });

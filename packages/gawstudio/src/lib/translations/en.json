@@ -100,7 +100,7 @@
     "total": "For the first {{count}} orders only",
     "from": "From {{day}}",
     "until": "Until {{day}}",
-    "alone": "Does not combine with other discounts",
+    "alone": "Combines with the quantity discount only",
     "czk": "For orders in Czech crowns",
     "or": "or",
     "ai-mix": "AI Mix",

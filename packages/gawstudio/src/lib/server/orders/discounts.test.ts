@@ -65,15 +65,28 @@ describe('what applies together', () => {
     expect(off(q)).toEqual([['fifteen', -15_000]]);
   });
 
-  test('one alone or all that stack, whichever comes to less', () => {
+  test('the quantity discount also goes with one that does not stack', () => {
+    for (const other of [discount({ id: 'alone' }), discount({ id: 'fixed', value: { kind: 'amount', amount: 20_000 } })]) {
+      expect(off(priced([other, five], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['quantity-5', other.id]);
+    }
+    expect(priced([five, discount({ id: 'alone' })], { tracks: [tracks(5)] }).subtotal).toBe(500_000 * 0.76);
+    // Unless the quantity discount itself is set not to.
+    expect(off(priced([{ ...five, stackable: false }, discount({ id: 'alone' })], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['alone']);
+  });
+
+  test('beside the quantity discount one alone or all that stack, whichever comes to less', () => {
+    const ten = discount({ id: 'ten', stackable: true, value: { kind: 'percent', rateBp: 1000 } });
     const alone = (rateBp: number) => discount({ id: 'alone', value: { kind: 'percent', rateBp } });
-    expect(off(priced([five, twenty, alone(2300)], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['quantity-5', 'twenty']);
-    expect(off(priced([five, twenty, alone(2500)], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['alone']);
+    const ids = (rateBp: number) => off(priced([five, twenty, ten, alone(rateBp)], { tracks: [tracks(5)] })).map(([id]) => id);
+    // 20 % and 10 % make 28 %.
+    expect(ids(2700)).toEqual(['quantity-5', 'twenty', 'ten']);
+    expect(ids(2900)).toEqual(['quantity-5', 'alone']);
   });
 
   test('at the same total the one that uses up less', () => {
-    const same = discount({ id: 'alone', value: { kind: 'percent', rateBp: 2400 } });
-    expect(off(priced([five, twenty, same], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['alone']);
+    const ten = discount({ id: 'ten', stackable: true, value: { kind: 'percent', rateBp: 1000 } });
+    const same = discount({ id: 'alone', value: { kind: 'percent', rateBp: 2800 } });
+    expect(off(priced([twenty, ten, same], { tracks: [tracks(5)] })).map(([id]) => id)).toEqual(['alone']);
   });
 
   test('a fixed amount goes last, so all of it is off', () => {
@@ -276,8 +289,8 @@ describe('the price list of an order page', () => {
   test('shows the price before, each discount and the price after', () => {
     const row = priceListOf(EXAMPLE_CATALOGUE, 'mix', 'EUR', { now: NOW }).rows['libor']![4]!;
     expect(row).toEqual({ total: 114_950, net: 95_000, vat: 19_950, each: 22_990, before: 121_000, discounts: [{ id: 'quantity-5', amount: 6_050 }] });
-    // The first order's 10 % is more than the 5 %, and does not stack.
-    expect(priceListOf(EXAMPLE_CATALOGUE, 'mix', 'EUR', { now: NOW, unlocked: [FIRST.id] }).rows['libor']![4]!.discounts).toEqual([{ id: 'first-order', amount: 12_100 }]);
+    // The first order's 10 % comes off what the 5 % left.
+    expect(priceListOf(EXAMPLE_CATALOGUE, 'mix', 'EUR', { now: NOW, unlocked: [FIRST.id] }).rows['libor']![4]!.discounts).toEqual([{ id: 'quantity-5', amount: 6_050 }, { id: 'first-order', amount: 11_495 }]);
   });
 });
 

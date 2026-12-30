@@ -58,8 +58,8 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
 
 - **Order.** Tiers first, then per cents from the reduced price, then amounts: 5 % and 20 % give 24 %. The base is the
   services without add-ons, and VAT is counted once, from the sum after discounts. At least `LEAST_TO_PAY` stays.
-- **Which.** Either one discount alone, or all those marked `stackable` together; the lowest total wins. So a campaign
-  that is not stackable replaces the quantity discount instead of adding to it.
+- **Which.** The quantity discount (tiers marked `stackable`) goes with every other. Beside it applies either one
+  discount that is not `stackable`, or all those that are; the lowest total wins.
 - **Conditions.** `minTracks` and `requires` look at the whole order, `minAmount` at the discounted services' price
   with VAT before discounts, in the order's currency (a discount with none in that currency does not apply). An
   amount in CZK applies to orders in CZK only; the order pages are in EUR and never show one.

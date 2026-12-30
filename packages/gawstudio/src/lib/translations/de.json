@@ -100,7 +100,7 @@
     "total": "Nur für die ersten {{count}} Bestellungen",
     "from": "Ab {{day}}",
     "until": "Bis {{day}}",
-    "alone": "Nicht mit anderen Rabatten kombinierbar",
+    "alone": "Nur mit dem Mengenrabatt kombinierbar",
     "czk": "Für Bestellungen in tschechischen Kronen",
     "or": "oder",
     "ai-mix": "KI-Mix",
