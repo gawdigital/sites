@@ -11,7 +11,7 @@
   import { FIELDS, SUBMIT, TURNSTILE, script } from '@gaw/ui/scripts.ts';
   import { PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY } from '$app/env/public';
 
-  import thanks from './art/mix-quote.webp';
+  import thanks from './art/thanks.webp';
   import { TOPICS, type Topic } from './topics.ts';
   import { get } from './translations/index.ts';
 

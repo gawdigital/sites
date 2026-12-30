@@ -79,6 +79,8 @@ h2 em{color:var(--green)}
 .in>:is(h2,.tag){margin-bottom:0}
 .card h2{text-wrap:balance;overflow-wrap:break-word}
 .card p{max-width:100%;color:inherit;text-wrap:pretty}
+/* an address (`Address.svelte`): a line each, never broken inside */
+.adr>*{display:block;white-space:nowrap}
 /* the map, as bright as it is drawn, fades into its own ground; it stands higher than the card, so that the pin is clear of the text */
 .card.map{background:#202932}
 .card.map>img{top:calc(-170*var(--px));opacity:1;-webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent 92%);mask-image:linear-gradient(to bottom,#000 60%,transparent 92%)}
