@@ -11,7 +11,7 @@
   "visit_1": "Our host, Cloudflare, processes your IP address and traffic data to deliver the pages securely. The site uses no analytics and no advertising.",
   "visit_2": "We also use your IP address to limit the number of messages from the contact form and of attempts at a discount code.",
   "contact_title": "When you write to us",
-  "contact_1": "The contact form passes us your email address, the topic you choose and your message. We use them only to answer you. No copy stays on the site; the message goes straight to our mailbox. We treat what you email us or tell us by phone the same way.",
+  "contact_1": "The contact form passes us your email address, the topic you choose and your message. We use them only to answer you and deal with your request. No copy stays on the site; the message goes straight to our mailbox. We treat what you email us or tell us by phone the same way.",
   "contact_2": "Cloudflare Turnstile checks that a person is using the form. It processes technical signals from your browser: IP address, user agent and TLS fingerprint.",
   "order_title": "When you order",
   "order_1": "Orders are not open on this site yet. Once they are, we will process:",

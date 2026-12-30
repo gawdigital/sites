@@ -11,7 +11,7 @@
   "visit_1": "Unser Hoster Cloudflare verarbeitet Ihre IP-Adresse und Verbindungsdaten, um die Seiten sicher auszuliefern. Die Website verwendet weder Analyse-Tools noch Werbung.",
   "visit_2": "Ihre IP-Adresse verwenden wir auch, um die Zahl der Nachrichten aus dem Kontaktformular und der Versuche bei Rabattcodes zu begrenzen.",
   "contact_title": "Wenn Sie uns schreiben",
-  "contact_1": "Das Kontaktformular übermittelt uns Ihre <span class=\"nw\">E-Mail</span>-Adresse, das gewählte Thema und Ihre Nachricht. Wir verwenden sie nur, um Ihnen zu antworten. Auf der Website bleibt keine Kopie, die Nachricht geht direkt an unser Postfach. Ebenso gehen wir mit dem um, was Sie uns per <span class=\"nw\">E-Mail</span> schreiben oder am Telefon sagen.",
+  "contact_1": "Das Kontaktformular übermittelt uns Ihre <span class=\"nw\">E-Mail</span>-Adresse, das gewählte Thema und Ihre Nachricht. Wir verwenden sie nur, um Ihnen zu antworten und Ihr Anliegen zu bearbeiten. Auf der Website bleibt keine Kopie, die Nachricht geht direkt an unser Postfach. Ebenso gehen wir mit dem um, was Sie uns per <span class=\"nw\">E-Mail</span> schreiben oder am Telefon sagen.",
   "contact_2": "Cloudflare Turnstile prüft, ob ein Mensch das Formular benutzt. Dabei werden technische Signale Ihres Browsers verarbeitet: IP-Adresse, User-Agent und TLS-Fingerabdruck.",
   "order_title": "Wenn Sie bestellen",
   "order_1": "Bestellungen sind auf dieser Website noch nicht möglich. Sobald sie es sind, verarbeiten wir:",

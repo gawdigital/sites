@@ -17,8 +17,8 @@ so Bun, not Node, executes them; `serve` (`wrangler dev`) needs Node, since it c
 ## Rules
 
 - **No e-mail address of ours, and no SMTP address, anywhere on the site or in the repository.** Placeholders such as
-  `name@example.com` are fine. One exception, the owner's: gawstudio's legal pages show the studio's e-mail address and
-  phone number, which the law asks for before a distance contract (`REACH` in its `src/lib/site.ts`, used there alone).
+  `name@example.com` are fine. One exception, the owner's: gawstudio's legal pages show the studio's e-mail address
+  and its terms the phone number too, which the law asks for before a distance contract (`REACH` in `src/lib/site.ts`).
 - **Secrets live only in Cloudflare**, on each site's Worker (`wrangler secret put`, or `wrangler versions secret put`
   while the latest version is an undeployed preview; `.dev.vars` locally, never committed): `TURNSTILE_SECRET_KEY`,
   `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_TO`; gawstudio also has `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`,

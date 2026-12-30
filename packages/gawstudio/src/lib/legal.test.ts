@@ -88,12 +88,12 @@ test('the terms say what moving and cancelling a recording slot costs', async ()
 test('the e-mail address and the phone number are in the legal pages alone', async () => {
   const [, mail, phone] = site.match(/REACH = \{ mail: '([^']+)', phone: '([^']+)' \}/)!;
   const using: string[] = [];
-  for (const path of new Bun.Glob('**/*.{ts,svelte,json}').scanSync(new URL('.', import.meta.url).pathname)) {
+  for (const path of new Bun.Glob('**/*.{ts,svelte,json}').scanSync(new URL('..', import.meta.url).pathname)) {
     if (path.endsWith('.test.ts')) continue;
-    const text = await read(`./${path}`);
+    const text = await read(`../${path}`);
     if (/\bREACH\b/.test(text) || text.includes(mail!) || text.includes(phone!)) using.push(path);
   }
-  expect(using.sort()).toEqual(['Legal.svelte', 'site.ts']);
+  expect(using.sort()).toEqual(['lib/Legal.svelte', 'lib/site.ts']);
   for (const locale of ['en', 'de', 'cs']) {
     expect((await copyOf('terms', locale)).provider_3).toMatch(/\{\{mail\}\}.*\{\{phone\}\}/);
     expect((await copyOf('privacy', locale)).controller_2).toContain('{{mail}}');
