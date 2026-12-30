@@ -148,6 +148,12 @@ describe('a discount that contradicts itself is refused', () => {
     for (const over of [{ application: 'offer' }, { application: 'code', code: 'SPRING-26' }] as const) expect(problems({ firstOrder: true, ...over })).toEqual([]);
   });
 
+  test('one on the offer page for chosen customers: that page shows only what everyone can have', () => {
+    const chosen = { audience: 'customers', customers: ['name@example.com'] } as const;
+    expect(problems({ ...chosen, application: 'offer' })).toEqual(['application never']);
+    for (const over of [{ application: 'automatic' }, { application: 'code', code: 'SPRING-26' }] as const) expect(problems({ ...chosen, ...over })).toEqual([]);
+  });
+
   test('one that needs services no order has together, or none of its own', () => {
     for (const [services, requires] of [[['mix'], ['recording', 'mix']], [['ai-mix'], ['ai-mix', 'mix']], [['mix'], ['ai-mastering']], [['recording'], ['mix']]] as const)
       expect(problems({ services, requires })).toEqual(['requires never']);

@@ -95,6 +95,8 @@ export function discountProblems(details: DiscountDetails): DiscountProblem[] {
   if (details.totalLimit !== undefined && !between(details.totalLimit, 1, MAX_COUNT)) bad('totalLimit', 'number');
   // What would never apply, or would be promised and not given.
   // A page does not know whose order it is, so one that applies by itself could not be shown in a price; one the visitor takes can.
+  // The offer page does not know who is looking, so it shows only what everyone can have.
+  if (details.audience === 'customers' && details.application === 'offer') bad('application', 'never');
   if (details.firstOrder && details.application === 'automatic') bad('firstOrder', 'automatic');
   const orders = ORDERED_TOGETHER.filter((order) => details.requires.every((service) => order.includes(service)) && order.some((service) => details.services.includes(service)));
   if (details.services.length > 0 && orders.length === 0) bad('requires', 'never');

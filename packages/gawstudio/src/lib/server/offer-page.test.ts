@@ -75,7 +75,7 @@ describe('the offer page', () => {
   test('never shows a discount with a code or for chosen customers', async () => {
     await new DiscountRepository(db).setActive('first-order', 0, false);
     const code = await add({ application: 'code', code: 'SECRET-1' });
-    const chosen = await add({ audience: 'customers', customers: ['name@example.com'] });
+    const chosen = await add({ application: 'automatic', audience: 'customers', customers: ['name@example.com'] });
     await add({ validFrom: NOW + DAY, validTo: NOW + 2 * DAY });
     const { data } = await load();
     expect(data).toEqual({ taken: false });

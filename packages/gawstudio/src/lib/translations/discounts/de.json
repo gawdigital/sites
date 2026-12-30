@@ -102,6 +102,7 @@
   "error_order": "Das Ende muss nach dem Beginn liegen.",
   "error_services": "Wählen Sie mindestens eine Leistung.",
   "error_count": "Geben Sie eine ganze Zahl ab 1 ein oder lassen Sie das Feld leer.",
+  "error_offer_chosen": "Die Angebotsseite weiß nicht, wer sie ansieht, und zeigt deshalb nur Rabatte für alle. Lassen Sie ihn für ausgewählte Kunden von selbst gelten oder geben Sie ihm einen Code.",
   "error_first_automatic": "Eine erste Bestellung kann keinen Rabatt von selbst bekommen: Bis der Kunde seine Adresse angibt, kann ihn keine Seite in den Preis einrechnen. Lassen Sie ihn auf der Angebotsseite aktivieren oder geben Sie ihm einen Code.",
   "error_requires_never": "Das kann keine Bestellung erfüllen. Eine Bestellung umfasst entweder Mix und Mastering oder die KI-Leistungen oder eine Aufnahme: Wählen Sie nur Leistungen aus einer dieser Gruppen, und zwar aus der, für die der Rabatt gilt.",
   "error_songs_never": "Eine Aufnahme hat keine Anzahl von Songs, der Rabatt würde also nie gelten. Lassen Sie die Songs weg oder fügen Sie eine Leistung hinzu, die welche hat.",

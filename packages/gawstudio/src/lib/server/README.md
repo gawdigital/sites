@@ -68,7 +68,8 @@ pages call it for each number of songs (`priceListOf`), the checkout for the ord
 - **What cannot be stored.** `discountProblems` refuses a discount no order could have: one that needs services never
   ordered together (`ORDERED_TOGETHER`), counts the songs of a recording, or is an amount in CZK with a least order in
   EUR only. It also refuses one for a first order that applies by itself: a page does not know whose order it is, so
-  the offer page would promise what no order page shows.
+  the offer page would promise what no order page shows. And one on the offer page for chosen customers: that page shows
+  only what everyone can have.
 - **Price with VAT.** When any price was typed with VAT, or an amount comes off, the whole quote is counted from
   prices with VAT, so round ones stay exact; the net and the VAT are then derived. Otherwise from net prices.
 - **Uses.** A row in `discount_uses` is written in one batch with the order, by a statement that fails the batch when

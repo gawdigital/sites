@@ -213,6 +213,17 @@ describe('the current offer', () => {
     expect(currentOffer([...EXAMPLE_DISCOUNTS, timed, { ...timed, id: 'sooner', application: 'offer', validTo: NOW + HOUR }], { now: NOW })?.id).toBe('sooner');
   });
 
+  test('is the standing one that started last, so that a new one replaces the old', () => {
+    const newer = discount({ id: 'newer', application: 'offer', validFrom: NOW - HOUR });
+    for (const discounts of [[...EXAMPLE_DISCOUNTS, newer], [newer, ...EXAMPLE_DISCOUNTS]]) expect(currentOffer(discounts, { now: NOW })?.id).toBe('newer');
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, { ...newer, validFrom: NOW + HOUR }], { now: NOW })?.id).toBe('first-order');
+  });
+
+  test('is never for the AI services alone, which have no page to go on to', () => {
+    expect(currentOffer([...EXAMPLE_DISCOUNTS, { ...timed, services: ['ai-mix', 'ai-mastering'] }], { now: NOW })?.id).toBe('first-order');
+    expect(currentOffer([{ ...timed, services: ['ai-mix', 'mix'] }], { now: NOW })?.id).toBe('spring');
+  });
+
   test('is never one with a code, for chosen customers or used up, nor an automatic one without an end', () => {
     for (const over of [{ application: 'code' }, { audience: 'customers' }] as const) expect(currentOffer([{ ...timed, ...over }], { now: NOW })).toBeUndefined();
     expect(currentOffer([{ ...timed, totalLimit: 1 }], { now: NOW, history: { uses: { spring: { total: 1 } } } })).toBeUndefined();

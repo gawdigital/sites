@@ -28,7 +28,7 @@ const FIELDS = [
 
 /** What is wrong with a field; the page words it (`discounts.error_…`). `at` is the part of it that is wrong. */
 export interface FieldProblem {
-  error: 'name_empty' | 'name_long' | 'rate' | 'amount' | 'tiers_empty' | 'tiers' | 'code_format' | 'code_taken' | 'application_fixed' | 'customers_empty' | 'customers_long' | 'customers_format' | 'time' | 'order' | 'services' | 'count' | 'first_automatic' | 'requires_never' | 'songs_never' | 'czk_missing';
+  error: 'name_empty' | 'name_long' | 'rate' | 'amount' | 'tiers_empty' | 'tiers' | 'code_format' | 'code_taken' | 'application_fixed' | 'offer_chosen' | 'customers_empty' | 'customers_long' | 'customers_format' | 'time' | 'order' | 'services' | 'count' | 'first_automatic' | 'requires_never' | 'songs_never' | 'czk_missing';
   at?: string;
 }
 export type FieldProblems = Record<string, FieldProblem>;
@@ -157,7 +157,7 @@ export function fieldProblemsOf(problems: readonly DiscountProblem[]): FieldProb
         case 'code':
           return ['code', code === 'taken' ? 'code_taken' : 'code_format'];
         case 'application':
-          return ['application', 'application_fixed'];
+          return ['application', code === 'never' ? 'offer_chosen' : 'application_fixed'];
         case 'customers':
           return ['customers', code === 'empty' ? 'customers_empty' : code === 'long' ? 'customers_long' : 'customers_format'];
         case 'validFrom':

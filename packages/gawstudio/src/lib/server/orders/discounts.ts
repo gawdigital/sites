@@ -125,6 +125,9 @@ export const canTakeFrom = ({ services, value, minAmount }: Pick<Discount, 'serv
 /** What the site sells each service in: the order pages show euros, and recording has a price in crowns only. */
 export const SOLD_IN: Readonly<Record<DiscountedService, Currency>> = { mix: 'EUR', mastering: 'EUR', 'ai-mix': 'EUR', 'ai-mastering': 'EUR', recording: 'CZK' };
 
+/** The services with a page of their own: the AI ones have none yet, so an offer for them alone would lead nowhere. */
+const ON_PAGES: readonly DiscountedService[] = ['mix', 'mastering', 'recording'];
+
 /** The discount for those of its services that it can take from as they are sold; `undefined` when there is none, so that no page promises it. */
 export function asSold<T extends Discount>(discount: T): T | undefined {
   const services = discount.services.filter((service) => canTakeFrom(discount, service, SOLD_IN[service]));
@@ -229,13 +232,14 @@ export function combinationsOf(discounts: readonly Discount[]): Discount[][] {
 
 /**
  * The discount the offer card stands for: a running campaign with an end, taken or automatic, and the one that ends
- * first when there are several; else the standing offer. Only what everyone can have, is not used up, and takes something
- * from a service in the currency it is sold in.
+ * first when there are several; else the standing offer, the one that started last. Only what everyone can have, is not
+ * used up, and takes something from a service with a page, in the currency it is sold in.
  */
 export function currentOffer(discounts: readonly Discount[], { now, history }: Pick<Buyer, 'now' | 'history'>): Discount | undefined {
   const open = discounts.filter(
-    (discount) => discount.application !== 'code' && discount.audience === 'everyone' && asSold(discount) && isOpenTo(discount, { now, unlocked: [discount.id], ...(history ? { history } : {}) }),
+    (discount) => discount.application !== 'code' && discount.audience === 'everyone' && asSold(discount)?.services.some((service) => ON_PAGES.includes(service)) && isOpenTo(discount, { now, unlocked: [discount.id], ...(history ? { history } : {}) }),
   );
   const timed = open.filter((discount) => discount.validTo !== undefined).sort((a, b) => a.validTo! - b.validTo!);
-  return timed[0] ?? open.find((discount) => discount.application === 'offer');
+  const standing = open.filter((discount) => discount.application === 'offer').sort((a, b) => a.validFrom - b.validFrom);
+  return timed[0] ?? standing.at(-1);
 }

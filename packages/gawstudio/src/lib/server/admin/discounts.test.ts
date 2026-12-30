@@ -286,7 +286,7 @@ test('every problem, choice, state and outcome has its words', () => {
     ...(['requires', 'minTracks', 'tiers'] as const).map((field) => ({ field, code: 'never' }) as const),
     { field: 'minAmount', code: 'never', at: 'CZK' },
     ...(['format', 'taken'] as const).map((code) => ({ field: 'code', code }) as const),
-    { field: 'application', code: 'fixed' },
+    ...(['fixed', 'never'] as const).map((code) => ({ field: 'application', code }) as const),
     ...(['validFrom', 'validTo'] as const).map((field) => ({ field, code: 'format' }) as const),
     { field: 'validTo', code: 'order' },
   ];

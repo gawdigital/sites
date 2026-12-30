@@ -42,7 +42,7 @@ export function templateOf(template: Template, now: number): DiscountDetails {
     case 'coupon':
       return { ...plain, ...named('Slevový kód', 'Discount code', 'Rabattcode'), ...percent(1000), application: 'code', code: randomCode(), customerLimit: 1 };
     case 'personal':
-      return { ...plain, ...named('Sleva pro tebe', 'A discount for you', 'Ein Rabatt für Sie'), ...percent(1000), application: 'code', code: randomCode(), audience: 'customers', customerLimit: 1, totalLimit: 1 };
+      return { ...plain, ...named('Sleva pro tebe', 'A discount for you', 'Ein Rabatt für dich'), ...percent(1000), application: 'code', code: randomCode(), audience: 'customers', customerLimit: 1, totalLimit: 1 };
     case 'customer':
       return { ...plain, ...named('Sleva pro stálé zákazníky', 'Regular customer discount', 'Stammkundenrabatt'), ...percent(1000), audience: 'customers' };
     case 'quantity':
