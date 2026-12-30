@@ -135,7 +135,7 @@ h1{font-weight:800;font-size:110px;line-height:0.9455;text-transform:uppercase}
 .card h2{font-weight:800;font-size:60px;line-height:1.1;margin-bottom:20px;text-transform:uppercase}
 .card p{font-weight:500;font-size:22px;line-height:1.3636;color:var(--soft)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:36px;min-height:70px}
-.btn{height:70px;min-width:237px;padding:0 48px;border-radius:100px;display:inline-flex;align-items:center;
+.btn{height:70px;min-width:240px;padding:0 48px;border-radius:100px;display:inline-flex;align-items:center;
   justify-content:center;font-weight:800;font-size:18px;background:var(--blue);color:var(--on-blue);margin-left:auto;white-space:nowrap;text-transform:uppercase;
   transition:box-shadow .2s,filter .2s}
 @media (hover:hover){.btn:hover{filter:brightness(1.1);box-shadow:0 0 28px rgba(var(--br),.4)}} /* --br: the button colour, --blue, as r,g,b */

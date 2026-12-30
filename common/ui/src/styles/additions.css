@@ -7,6 +7,9 @@
    the options Cloudflare documents (theme, size, appearance, language) style it; its iframe cannot be styled. */
 .ts.ts-on{flex:1 1 auto;width:auto;height:auto;min-width:0;padding:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
 .ts.ts-on > i,.ts.ts-on > span{display:none}
+/* the widget Cloudflare shows is 300 px wide and does not shrink: the button moves under it where both do not fit */
+.fend:has(> .ts-ask){flex-wrap:wrap}
+.fend:has(> .ts-ask) .btn{margin-left:auto}
 .cform.is-busy .btn{opacity:.6;pointer-events:none}
 .epage .row{margin-top:56px}
 @media (max-width:768px){
@@ -14,5 +17,7 @@
      the form's own spacing to the message field, the same as to the note's rule below it */
   .fend:has(> .ts.ts-on:not(.ts-ask)){gap:0}
   .ferr{padding-left:12px;font-size:14px;line-height:1.5}
+  .fend:has(> .ts-ask){flex-wrap:nowrap}
+  .fend:has(> .ts-ask) .btn{margin-left:0}
   .epage .row{margin-top:36px}
 }
