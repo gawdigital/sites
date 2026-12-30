@@ -10,7 +10,7 @@
   --fb:var(--line);--fbg:var(--chip);--fok:var(--green);--fbad:var(--pink)}
 /* Day: a light page, the shape a shade under it, and every card near white, its picture fading into that. The orange
    is one in each theme: a warm one here, from the recording picture's ground, so that it reads on the light. */
-:root[data-theme="light"]{--bg:#edf2f7;--panel:#fcfdfe;--orange:#bd491b;--green:#00847b;--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
+:root[data-theme="light"]{--bg:#edf2f7;--panel:#fcfdfe;--orange:#bd491b;--green:#00a583;--chipbg:rgba(13,14,17,.1);--rule:rgba(13,14,17,.12);--faint:rgba(13,14,17,.6);
   --page:var(--bg);--card:var(--panel);--blob:#e2e9f0;--text:var(--ink);--x:var(--orange);--xt:var(--orange);--xg:var(--orange);--xr:189,73,27;--xr2:189,73,27;--xm:189,73,27;--sel:var(--orange);--g1:var(--orange);--g2:var(--orange);
   --chip:var(--chipbg);--line:transparent;--noise-op:.3}
 em{font-style:normal}
@@ -99,7 +99,7 @@ h2 em{color:var(--green)}
 /* a card's button: its label's own width at least the shared one, 36 px under the text */
 .in>.btn{align-self:flex-end;max-width:100%;margin-top:var(--foot)}
 .btn.go{--br:0,255,188;background:var(--green);color:var(--ink)}
-:root[data-theme="light"] .btn.go{--br:0,132,123;color:#fff}
+:root[data-theme="light"] .btn.go{--br:0,165,131;color:#fff}
 .steps{counter-reset:step}
 .steps li{counter-increment:step}
 .steps li::before{content:counter(step);flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;box-shadow:inset 0 0 0 4px currentColor;font-weight:800;font-size:32px;line-height:1}
@@ -109,6 +109,8 @@ h2 em{color:var(--green)}
 .toggle i{background:var(--green);transition:background .15s}
 .toggle i::after{background:var(--panel);transition:translate .15s}
 .audio .toggle.off{color:inherit}
+/* the green is too light by day for a word this small */
+:root[data-theme="light"] .audio .toggle{color:inherit}
 .toggle.off i{background:rgba(255,255,255,.3)}
 :root[data-theme="light"] .toggle.off i{background:rgba(13,14,17,.3)}
 .toggle.off i::after{right:5px;left:auto;translate:-40px;background:#fff}
