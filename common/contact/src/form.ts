@@ -25,6 +25,8 @@ export interface Mail {
   subject: string;
   text: string;
   replyTo: string;
+  /** Who gets it; the site's own address when absent. */
+  to?: string;
 }
 
 /** A form's sources: the pages that hold it, the first being where an unreadable post is sent back to. */
