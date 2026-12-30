@@ -32,7 +32,7 @@
   {#snippet left()}
     <Card image={sale} square eager order={1}>
       {#if offer}
-        <span class="tag">{t('offer.kicker')}</span>
+        <span class="tag go">{t('offer.kicker')}</span>
         <h2>{offer.names[locale as 'en']}{#if value}<br /><em>{value}</em>{/if}</h2>
         {#if offer.validTo !== undefined}<p>{t('discount.until', { day: momentText(offer.validTo, locale, true) })}</p>{/if}
       {:else}

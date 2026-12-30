@@ -57,8 +57,9 @@
 .fdisc{display:flex;flex-direction:column;gap:22px;font-size:16px;line-height:1.5;color:var(--soft)}
 .fdisc>li{padding-top:20px;border-top:2px solid var(--rule)}
 .card .fdisc h3{margin:0 0 6px;font-size:19px;line-height:1.3;font-weight:800;color:var(--text)}
-.fdisc h3 span{white-space:nowrap}
-.fdisc small{display:inline-block;margin-left:8px;padding:3px 12px;border-radius:14px;background:var(--fok);color:#0d0e11;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:.15em}
+/* the space before the label belongs to the value, so a label on a line of its own starts at the edge, with the text */
+.fdisc h3 span{margin-right:8px;white-space:nowrap}
+.fdisc small{display:inline-block;margin:2px 0;padding:3px 12px;border-radius:14px;background:var(--green);color:var(--on-green);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:.15em}
 .fcode{margin-top:36px;padding-top:32px;border-top:2px solid var(--rule)}
 .card .cform.fcode h2:first-child{font-size:24px;line-height:1.25}
 /* the offer's page */

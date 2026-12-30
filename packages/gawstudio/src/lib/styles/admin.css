@@ -21,7 +21,7 @@
 .techs .basis{font-size:14px;color:var(--faint)}
 .cform .other{margin:6px 0 0;padding-left:20px;font-size:15px;line-height:1.4;color:var(--soft);min-height:1.4em}
 .techs .cut{white-space:nowrap;color:var(--orange)}
-.techs .tag.on{background:var(--fok);color:#0d0e11}
+.techs .tag.on{background:var(--green);color:var(--on-green)}
 .techs .code{letter-spacing:.04em;overflow-wrap:anywhere}
 .techs .terms{margin:0;padding:0 0 0 20px;font-size:16px;line-height:1.5}
 .techs .terms li{display:list-item;padding:0;border:0}
