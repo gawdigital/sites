@@ -21,8 +21,10 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Run the Node tooling on Bun
-        # Lifecycle scripts (workerd's postinstall) call `node`; this `node` is Bun, so nothing runs on the runner's Node.
+        # Lifecycle scripts (workerd's postinstall) call `node`; this `node` is Bun. The runner's own is kept for
+        # gawstudio's preview alone.
         run: |
+          echo "RUNNER_NODE=$(command -v node)" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/bun-as-node"
           ln -s "$(command -v bun)" "$RUNNER_TEMP/bun-as-node/node"
           echo "$RUNNER_TEMP/bun-as-node" >> "$GITHUB_PATH"
@@ -35,6 +37,8 @@ jobs:
           # gawdigital's public build-time value (a repository variable, not a secret); unset, the Turnstile test key
           # is used. gawgroup's site key is in its `src/env.ts`.
           PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
+          # Not a secret: Turnstile's documented test key, so that the contact form works in gawstudio's previews.
+          PUBLIC_GAWSTUDIO_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       - name: Upload a preview version of gawdigital
         # Secrets are not available to pull requests from forks.
         if: github.event.pull_request.head.repo.full_name == github.repository
@@ -65,6 +69,23 @@ jobs:
           bun --bun wrangler versions upload
           --preview-alias pr-${{ github.event.pull_request.number }}
           --message "PR #${{ github.event.pull_request.number }}"
+      - name: Upload a preview version of gawstudio
+        # As for gawgroup, a failure does not fail the checks. Unlike the other two it is an isolated preview
+        # (`wrangler preview`, open beta): it runs with the `previews` bindings of wrangler.jsonc and the Worker's
+        # "Previews Base" secrets, never with the production ones. The one command that runs on the runner's Node:
+        # under Bun the API refuses the upload (`_headers` gets a content type with a charset).
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        id: preview-gawstudio
+        continue-on-error: true
+        working-directory: packages/gawstudio
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-gawstudio.ndjson
+        run: >-
+          "$RUNNER_NODE" node_modules/wrangler/bin/wrangler.js preview
+          --name pr-${{ github.event.pull_request.number }}
+          --message "PR #${{ github.event.pull_request.number }}"
       - name: Comment the preview links on the pull request
         if: steps.preview.outcome == 'success'
         uses: actions/github-script@v8
@@ -73,15 +94,19 @@ jobs:
         with:
           script: |
             const fs = require('node:fs');
-            // One row pair per site whose upload wrote its line; gawgroup's may be missing (its step may fail).
+            // One row pair per site whose upload wrote its line; all but gawdigital's may be missing (their steps may fail).
             const uploadOf = (site) => {
               const file = `${process.env.OUTPUT_DIR}/wrangler-${site}.ndjson`;
               if (!fs.existsSync(file)) return undefined;
-              return fs.readFileSync(file, 'utf8')
+              const entry = fs.readFileSync(file, 'utf8')
                 .split('\n').filter(Boolean).map((line) => JSON.parse(line))
-                .findLast((entry) => entry.type === 'version-upload');
+                .findLast(({ type }) => type === 'version-upload' || type === 'preview');
+              // `wrangler preview` names the same things differently.
+              return entry?.type !== 'preview' ? entry : {
+                preview_alias_url: entry.preview_urls?.[0], preview_url: entry.deployment_urls?.[0], version_id: entry.deployment_id,
+              };
             };
-            const uploads = ['gawdigital', 'gawgroup'].map((site) => [site, uploadOf(site)]);
+            const uploads = ['gawdigital', 'gawgroup', 'gawstudio'].map((site) => [site, uploadOf(site)]);
             if (!uploads[0][1]) throw new Error('Wrangler reported no version upload.');
 
             const sha = context.payload.pull_request.head.sha;

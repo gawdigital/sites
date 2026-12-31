@@ -1,0 +1,86 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gawstudio",
+  // Wraps what the build writes to .svelte-kit/cloudflare (wrangler.adapter.jsonc says why the adapter has its own file).
+  "main": "worker.js",
+  // Once an hour, for the mail after a tour of the studio and for deleting old requests. Previews have no schedule.
+  "triggers": { "crons": ["7 * * * *"] },
+  "compatibility_date": "2026-11-01",
+  // nodejs_als for SvelteKit's request context, nodejs_compat for worker-mailer.
+  "compatibility_flags": ["nodejs_als", "nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".svelte-kit/cloudflare"
+  },
+  // The orders' database. Every version of the Worker, a preview too, uses this one: there is no other until the
+  // launch. Locally (`vite dev`, `wrangler dev`) it is a file under `.wrangler`. Its schema is applied by hand
+  // (`wrangler d1 migrations apply`), before the version that needs it.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gawstudio-preview",
+      "database_id": "3032ae43-05f1-489e-a523-1e60c0fb2c4a",
+      "migrations_dir": "src/lib/server/db/migrations"
+    }
+  ],
+  "observability": { "enabled": true },
+  // Contact form: five messages a minute per visitor address. The namespace is this Worker's own, so the sites' forms
+  // do not count against each other.
+  // Discount codes: ten tries a minute per visitor address, so that a code cannot be guessed. Without this binding
+  // no code is accepted.
+  "ratelimits": [
+    {
+      "name": "CONTACT_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "CODE_LIMITER",
+      "namespace_id": "1005",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ],
+  // The fallback when SMTP fails. Sending needs Email Routing on the sender's domain and a verified destination
+  // (owner step); the addresses come from the SMTP_USER and MAIL_TO secrets, never from this file. The previews
+  // have no such binding: they send over SMTP or not at all.
+  "send_email": [{ "name": "SEND_EMAIL" }],
+  // What a pull request's preview runs with (`wrangler preview`, in CI). It inherits no binding above but the assets,
+  // and none of the production secrets: its own are the "Previews Base" ones in the dashboard, so a preview never
+  // holds a key to the production storage. The database is the same one until the launch gives production its own.
+  "previews": {
+    // Not a secret: Turnstile's documented test key (developers.cloudflare.com/turnstile/troubleshooting/testing), the
+    // pair of the test site key CI builds the previews with. It lets everybody through, so that the contact form can be tried in a
+    // preview; only Cloudflare Access in front of the previews keeps strangers out. Never in production's `vars`.
+    // STUDIO_CALENDAR names the test calendar: a preview never touches the studio's own.
+    "vars": { "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA", "STUDIO_CALENDAR": "G.A.W.Studio - Test" },
+    "ratelimits": [
+      {
+        "name": "CONTACT_LIMITER",
+        "namespace_id": "1004",
+        "simple": { "limit": 5, "period": 60 }
+      },
+      {
+        "name": "CODE_LIMITER",
+        "namespace_id": "1006",
+        "simple": { "limit": 10, "period": 60 }
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "gawstudio-preview",
+        "database_id": "3032ae43-05f1-489e-a523-1e60c0fb2c4a",
+        "migrations_dir": "src/lib/server/db/migrations"
+      }
+    ]
+  },
+  // No routes yet: gawstudio.cz still serves the old site, and this Worker takes the domain over at launch (issue
+  // #29). Until then it is reachable on workers.dev only, and every page asks not to be indexed.
+  "workers_dev": true,
+  "preview_urls": true,
+  // Public build-time configuration only; secrets are set with `wrangler secret put`:
+  // ACCESS_TEAM_DOMAIN, ACCESS_AUD, TURNSTILE_SECRET_KEY, SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO,
+  // ICLOUD_USER, ICLOUD_APP_PASSWORD. STUDIO_CALENDAR, the name of the calendar /recording/book and /recording/tour use, is set at launch;
+  // without it they offer no times.
+  "vars": {}
+}

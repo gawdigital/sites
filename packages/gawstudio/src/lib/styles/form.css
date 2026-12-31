@@ -1,0 +1,134 @@
+/* The forms: the shared spec's (`@gaw/ui/styles/form.css` and `form-fields.css`, emitted before this), in this
+   site's colours, with what only this site's forms have: headings, fields side by side, a switch, a price. */
+.fg{--line:#3a4754;--chip:rgba(13,14,17,.35);--card:#14181d;--text:#fff;--soft:rgba(255,255,255,.78);--dim:rgba(255,255,255,.5);--sh1:rgba(5,8,12,.55)}
+:root[data-theme="light"] .fg{--line:#c5d0dc;--chip:#f1f5f9;--card:var(--panel);--text:#0d0e11;--soft:rgba(13,14,17,.78);--dim:rgba(13,14,17,.62);--sh1:rgba(40,55,75,.25)}
+.in>.fg{align-self:stretch}
+/* the contact form's own card (`FormCard`) */
+.card.formc{min-height:0;max-width:none}
+.formc .scene{display:none}
+/* the thanks: a square card with a picture, as the others are, the same distance from every edge */
+.card.formc.is-sent{--text:#fff;--soft:#fff;min-height:var(--tall);--tall:calc(750*var(--px));padding:60px;justify-content:flex-end;background:var(--ink);color:#fff;isolation:isolate}
+:root[data-theme="light"] .card.formc.is-sent{--text:var(--ink);--soft:rgba(13,14,17,.78);background:var(--panel);color:var(--ink)}
+.formc .sent{position:static;padding:0;border-radius:inherit}
+.sent>img{position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:.75;-webkit-mask-image:linear-gradient(to bottom,#000 35%,transparent 95%);mask-image:linear-gradient(to bottom,#000 35%,transparent 95%)}
+:root[data-theme="light"] .sent>img{opacity:1;-webkit-mask-image:linear-gradient(to bottom,#000 35%,transparent 80%);mask-image:linear-gradient(to bottom,#000 35%,transparent 80%)}
+.formc .sent h2{font-size:60px;line-height:1.1}
+.formc .sent>svg{margin-bottom:20px}
+.card .cform h2{margin:0;font-size:24px;line-height:1.25;text-wrap:initial}
+.card .cform h2:is(.big,:first-child){font-size:40px;line-height:1.1}
+.cform>p:not([class]){font-size:19px;line-height:1.4737;color:var(--soft)}
+.cform h2.big+p{margin-top:-8px}
+.fsw{position:relative;display:flex;align-items:center;gap:16px;cursor:pointer;font-size:16px;line-height:1.5;color:var(--soft)}
+.fsw b{display:block;font-weight:800;text-transform:uppercase;color:var(--text)}
+.cform .fsw input{position:absolute;left:0;top:50%;width:60px;height:34px;margin:-17px 0 0;opacity:0;cursor:pointer}
+.fsw .sw{flex:none;position:relative;width:60px;height:34px;border-radius:17px;background:var(--line);transition:background .15s}
+.fsw .sw::before{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.fsw input:checked+.sw{background:var(--blue)}
+.fsw input:checked+.sw::before{transform:translateX(26px)}
+.fsw:has(input:disabled),.cform .fsw input:disabled{cursor:not-allowed}
+.fsw input:disabled~*{opacity:.45}
+.fsw input:focus-visible+.sw{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--blue)}
+.card .fprice{font-weight:800;font-size:32px;line-height:1.2;text-transform:uppercase}
+.quote{margin:0;display:flex;flex-direction:column;gap:20px;font-style:italic}
+.card .quote p{font-weight:800;font-size:60px;line-height:1.1;letter-spacing:-.01em;color:var(--orange);text-wrap:balance}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+/* The spec styles the e-mail input; here every kind of input is a field. */
+.cform .fbox input,.cform .fbox select{display:block;width:100%;margin:0;font:inherit;font-weight:500;color:var(--text);outline:none;-webkit-appearance:none;appearance:none}
+.fg .cform .fbox input{height:100%;background:transparent;border:0;border-radius:18px;padding:34px 18px 13px;font-size:17px;line-height:1.3529;box-shadow:none}
+.cform select option{background:var(--panel);color:var(--text)}
+/* what a server's answer says: about the whole form, about a field */
+.note{align-self:stretch;margin:0;padding:14px 18px;border-radius:18px;background:var(--chipbg);font-size:16px;line-height:1.4}
+.note.ok{box-shadow:inset 0 0 0 2px var(--green)}
+.note.bad{box-shadow:inset 0 0 0 2px var(--pink)}
+/* what the chosen day comes to: always in the page, so that a screen reader hears it fill, and out of the way while empty */
+.fday:empty{position:absolute}
+.cform .help{margin:-8px 0 0;font-size:15px;line-height:1.4;color:var(--soft)}
+.cform .ferr{margin:8px 0 0;padding:0;border:0;font-size:15px;line-height:1.4;font-weight:700;color:var(--text)}
+.cform .ferr::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--fbad);vertical-align:.1em}
+.fg .fbox.err:not(:focus-within){--edge:var(--fbad)}
+.fg .fbox.req.err .dot{background:var(--fbad)}
+/* the currency: two words to pick from, the picked one filled */
+.fcur{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.fcur[hidden]{display:none}
+.fcur legend{float:left;margin-right:16px;padding:0;font-size:16px;font-weight:800;text-transform:uppercase}
+.fcur label{position:relative;cursor:pointer}
+.cform .fcur input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.fcur span{display:flex;align-items:center;height:44px;padding:0 22px;border-radius:22px;background:var(--chipbg);font-size:16px;font-weight:800}
+.fcur input:checked+span{background:var(--blue);color:#fff}
+/* with our technician or without: the question on a line of its own */
+.fway{flex-wrap:wrap}
+.cform:has(.fway [value=""]:checked) .fdep{display:none}
+.fway legend{float:none;margin:0 0 12px}
+.fcur input:focus-visible+span{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--blue)}
+/* the times of a day, one under another: the chosen one filled, a taken one faded, one not confirmed yet hatched */
+.ftimes{display:grid;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.ftimes legend{margin-bottom:12px;padding:0;font-size:16px;font-weight:800;text-transform:uppercase}
+.ftimes label{position:relative;cursor:pointer}
+.cform .ftimes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ftimes span{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 16px;min-height:56px;padding:10px 18px;border-radius:18px;box-shadow:inset 0 0 0 2px var(--line);font-size:17px;line-height:1.3}
+.ftimes b{font-weight:700}
+.ftimes small{font-size:15px;font-weight:700}
+.ftimes small:empty{display:none}
+.ftimes input:checked+span{background:var(--blue);box-shadow:none;color:#fff}
+.ftimes input:focus-visible+span{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--blue)}
+.cform .ftimes input:disabled{cursor:not-allowed}
+.ftimes input:disabled+span{color:var(--dim)}
+.ftimes input[data-why="taken"]+span{background:var(--chipbg);box-shadow:none}
+.ftimes input[data-why="taken"]+span b{text-decoration:line-through}
+.ftimes input[data-why="pending"]+span{color:var(--soft);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--orange) 26%,transparent) 0 2px,transparent 2px 9px)}
+/* the half hours of a tour: as many side by side as fit; what a colour or a hatch says is said to a screen reader */
+.fslots{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.fslots legend{grid-column:1/-1}
+.fslots span{justify-content:center;min-height:48px;padding:6px 8px}
+/* the page the studio decides on a tour at */
+.facts{margin:0;display:grid;gap:4px;font-size:19px;line-height:1.4737;color:var(--soft)}
+.facts dt{font-size:16px;font-weight:800;text-transform:uppercase;color:var(--text)}
+.facts dd{margin:0 0 14px;overflow-wrap:anywhere}
+.facts .said{white-space:pre-line}
+/* the second way, under the buttons: a tour before a booking */
+.cform .tour{align-self:center}
+.fdecide{display:flex;flex-wrap:wrap;gap:14px}
+form.cform .fdecide .no{--br:0,0,0;background:var(--chipbg);color:var(--text)}
+/* a price: with VAT and large, what it was and what came off it above, what it is made of below */
+.fsum{display:flex;flex-direction:column;gap:6px;padding-top:22px;border-top:2px solid var(--rule)}
+.fsum[hidden],.fsum [hidden]{display:none}
+.card .fsum p:not(.fprice),.fcuts{font-size:16px;line-height:1.45;color:var(--soft)}
+.fsum .fwas{font-size:19px}
+.fcuts,.fdisc,.fdisc ul{list-style:none;margin:0;padding:0}
+.fcuts li{display:flex;justify-content:space-between;gap:16px;font-weight:700;color:var(--text)}
+.fcuts li span:last-child{white-space:nowrap}
+.fdisc{display:flex;flex-direction:column;gap:22px;font-size:16px;line-height:1.5;color:var(--soft)}
+.fdisc>li{padding-top:20px;border-top:2px solid var(--rule)}
+.card .fdisc h3{margin:0 0 6px;font-size:19px;line-height:1.3;font-weight:800;color:var(--text)}
+/* the space before the label belongs to the value, so a label on a line of its own starts at the edge, with the text */
+.fdisc h3 span{margin-right:8px;white-space:nowrap}
+.fdisc small{display:inline-block;margin:2px 0;padding:3px 12px;border-radius:14px;background:var(--green);color:var(--on-green);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:.15em}
+.fcode{margin-top:36px;padding-top:32px;border-top:2px solid var(--rule)}
+.card .cform.fcode h2:first-child{font-size:24px;line-height:1.25}
+/* the offer's page */
+.olist{margin:0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:10px;font-size:19px;line-height:1.4737;color:var(--soft)}
+/* taken: a tick in the button's green beside the heading and what happens next, on the card itself */
+.otaken{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px 20px}
+.otaken svg{width:64px;height:64px;border-radius:50%;background:var(--green);fill:none;stroke:var(--on-green);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.otaken p{grid-column:1/-1}
+.oterms{display:flex;flex-direction:column;gap:16px;padding-top:28px;border-top:2px solid var(--rule)}
+.card .cform .oterms h2:first-child{font-size:24px;line-height:1.25}
+.oterms .olist{font-size:16px;line-height:1.5}
+.olinks{display:flex;flex-wrap:wrap;gap:14px}
+.cform .olinks .btn{min-width:0;background:var(--blue);color:var(--on-blue)}
+@media (max-width:768px){
+  .card.formc.is-sent{padding:24px}
+  .formc .sent h2{font-size:32px}
+  .card .cform.fcode h2:first-child{font-size:20px}
+  .olist{font-size:16px;line-height:1.4375}
+  .otaken{gap:16px 14px}
+  .otaken svg{width:48px;height:48px}
+  .card .cform .oterms h2:first-child{font-size:20px}
+  .card .cform h2{font-size:20px}
+  .card .cform h2:is(.big,:first-child){font-size:26px;line-height:1.1538}
+  .cform>p:not([class]){font-size:16px;line-height:1.4375}
+  .card .fprice{font-size:26px}
+  .card .quote p{font-size:36px;line-height:1.1111}
+  .frow{grid-template-columns:1fr;gap:22px}
+  .fg .cform .fbox input{padding:30px 15px 10px;font-size:16px;line-height:1.375}
+}

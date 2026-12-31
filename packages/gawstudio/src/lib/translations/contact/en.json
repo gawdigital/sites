@@ -1,0 +1,21 @@
+{
+  "page_title": "Contact · G.A.W.Studio",
+  "claim": "Get in<br>touch...",
+  "billing": "Billing info",
+  "vat": "VAT: {{dic}}",
+  "write": "Write to us",
+  "write_text": "Tell us what you are working on. Your message goes straight to the studio.",
+  "topic": "Topic",
+  "other": "Something else",
+  "message": "Message",
+  "check": "Verification",
+  "send": "Send",
+  "privacy_note": "We use your email and message only to answer you. Nothing is stored on this site.",
+  "thank_you": "Thank you.",
+  "reply": "We’ll reply to your email.",
+  "invalid": "Please check the fields: a valid email and a message are needed.",
+  "verification": "The verification did not go through. Please try again.",
+  "rate": "Too many messages in a short time. Please wait a minute and try again.",
+  "failed": "Your message could not be sent. Please try again later.",
+  "meta_description": "Got a question, or want to record with us? Drop us a line. You’ll find the studio’s address here too."
+}

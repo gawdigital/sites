@@ -30,12 +30,12 @@ export interface ContactSite<S extends Sender> {
 }
 
 /** The Worker bindings this endpoint uses, both optional so a deployment without them still answers. */
-interface Bindings {
+export interface Bindings {
   CONTACT_LIMITER?: RateLimit;
   SEND_EMAIL?: SendEmail;
 }
 
-async function bindings(): Promise<Bindings> {
+export async function bindings(): Promise<Bindings> {
   try {
     const { env } = await import('cloudflare:workers');
     return env as Bindings;
@@ -44,7 +44,8 @@ async function bindings(): Promise<Bindings> {
   }
 }
 
-async function verified(secret: string | undefined, token: string, ip: string | null): Promise<boolean> {
+/** Whether Turnstile says that a person sent the form. */
+export async function verified(secret: string | undefined, token: string, ip: string | null): Promise<boolean> {
   // Fail closed: without a secret nothing can be verified, so nothing is sent.
   if (!secret || !token) return false;
   const body = new FormData();
@@ -60,11 +61,15 @@ async function verified(secret: string | undefined, token: string, ip: string | 
   }
 }
 
-async function deliver(
+/** Sends a message, to the site's own address unless it names another; whether it went out. */
+export async function deliver(
   mail: Mail,
   { SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO }: Secrets,
   env: Bindings,
 ): Promise<boolean> {
+  // Names only, never a value: otherwise a deployment without its settings fails with nothing in the log.
+  const missing = Object.entries({ SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_TO }).filter(([, value]) => !value);
+  if (missing.length) console.error(`contact: missing mail settings: ${missing.map(([name]) => name).join(', ')}`);
   if (!SMTP_USER || !MAIL_TO) return false;
   if (SMTP_HOST && SMTP_PASSWORD) {
     try {
@@ -78,7 +83,15 @@ async function deliver(
           credentials: { username: SMTP_USER, password: SMTP_PASSWORD },
           authType: ['plain', 'login'],
         },
-        { from: SMTP_USER, to: MAIL_TO, reply: mail.replyTo, subject: mail.subject, text: mail.text },
+        {
+          from: SMTP_USER,
+          to: mail.to ?? MAIL_TO,
+          reply: mail.replyTo,
+          subject: mail.subject,
+          text: mail.text,
+          // An address a visitor typed may not exist: let the server say so, which by default it is told not to.
+          ...(mail.to !== undefined && { dsnOverride: { NOTIFY: { FAILURE: true } } }),
+        },
       );
       return true;
     } catch (error) {
@@ -89,7 +102,7 @@ async function deliver(
     try {
       await env.SEND_EMAIL.send({
         from: SMTP_USER,
-        to: MAIL_TO,
+        to: mail.to ?? MAIL_TO,
         replyTo: mail.replyTo,
         subject: mail.subject,
         text: mail.text,

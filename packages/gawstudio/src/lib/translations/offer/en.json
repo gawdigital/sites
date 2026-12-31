@@ -1,0 +1,16 @@
+{
+  "page_title": "Offer · G.A.W.Studio",
+  "claim": "Pay a little<br>less...",
+  "kicker": "Current offer",
+  "conditions": "What applies",
+  "activate": "Activate the discount",
+  "active_title": "The discount is activated",
+  "active": "It comes off as soon as an order meets its conditions.",
+  "automatic_title": "The discount applies by itself",
+  "automatic": "There is nothing to activate.",
+  "changed": "The offer has changed in the meantime. This is the current one.",
+  "cookie": "We keep the activation in this browser for 30 days, in a cookie that holds nothing but the discount’s number.",
+  "none_title": "No offer right now",
+  "none": "There is nothing on offer at the moment. Have a look at what we do.",
+  "choose": "Choose a service"
+}

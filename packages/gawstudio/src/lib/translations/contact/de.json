@@ -1,0 +1,21 @@
+{
+  "page_title": "Kontakt · G.A.W.Studio",
+  "claim": "Schreib<br>uns...",
+  "billing": "Rechnungs­daten",
+  "vat": "USt-IdNr.: {{dic}}",
+  "write": "Was gibt’s?",
+  "write_text": "Erzähl uns, woran du arbeitest. Deine Nachricht geht direkt an das Studio.",
+  "topic": "Thema",
+  "other": "Anderes",
+  "message": "Nachricht",
+  "check": "Sicherheitsprüfung",
+  "send": "Senden",
+  "privacy_note": "Wir verwenden deine E-Mail-Adresse und deine Nachricht nur, um dir zu antworten. Auf dieser Website wird nichts gespeichert.",
+  "thank_you": "Danke.",
+  "reply": "Wir antworten dir per E-Mail.",
+  "invalid": "Bitte prüf deine Angaben: Wir brauchen eine gültige E-Mail-Adresse und eine Nachricht.",
+  "verification": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuch es noch einmal.",
+  "rate": "Zu viele Nachrichten in kurzer Zeit. Bitte warte eine Minute und versuch es dann noch einmal.",
+  "failed": "Deine Nachricht konnte nicht gesendet werden. Bitte versuch es später noch einmal.",
+  "meta_description": "Du hast eine Frage oder willst aufnehmen? Schreib uns. Die Adresse des Studios findest du hier auch."
+}
