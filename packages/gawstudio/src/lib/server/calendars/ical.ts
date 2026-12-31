@@ -577,19 +577,55 @@ export function formatUtc(instant: number): string {
   return new Date(instant).toISOString().replace(/[-:]|\.\d{3}/g, '');
 }
 
-/** A calendar text holding one opaque event in UTC, confirmed unless it says otherwise: what we PUT into the studio's calendar. */
+/**
+ * Prague's definition, which RFC 5545 §3.6.5 asks for beside every `TZID`: the EU's rule since 1996, the last Sundays
+ * of March and October. The events written here are all later than that.
+ */
+const STUDIO_TIMEZONE = [
+  'BEGIN:VTIMEZONE',
+  `TZID:${STUDIO_ZONE}`,
+  'BEGIN:DAYLIGHT',
+  'DTSTART:19960331T020000',
+  'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+  'TZOFFSETFROM:+0100',
+  'TZOFFSETTO:+0200',
+  'TZNAME:CEST',
+  'END:DAYLIGHT',
+  'BEGIN:STANDARD',
+  'DTSTART:19961027T030000',
+  'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+  'TZOFFSETFROM:+0200',
+  'TZOFFSETTO:+0100',
+  'TZNAME:CET',
+  'END:STANDARD',
+  'END:VTIMEZONE',
+];
+
+/**
+ * An event's start and end in the studio's wall clock: a calendar app shows an event given in UTC with a second, "GMT"
+ * time below. The hour that October repeats names its first pass only, so an event that starts or ends in the second
+ * one stays in UTC.
+ */
+function studioTimes(start: number, end: number): string[] {
+  const walls = [start, end].map((instant) => instantToWall(instant, STUDIO_ZONE));
+  if (wallToInstant(walls[0]!, STUDIO_ZONE) !== start || wallToInstant(walls[1]!, STUDIO_ZONE) !== end) return [`DTSTART:${formatUtc(start)}`, `DTEND:${formatUtc(end)}`];
+  const [from, to] = walls.map((wall) => formatUtc(wall).slice(0, -1));
+  return [`DTSTART;TZID=${STUDIO_ZONE}:${from}`, `DTEND;TZID=${STUDIO_ZONE}:${to}`];
+}
+
+/** A calendar text holding one opaque event in the studio's time, confirmed unless it says otherwise: what we PUT into the studio's calendar. */
 export function writeCalendar(event: CalendarEventText): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//G.A.W.Studio//Booking//EN',
     'CALSCALE:GREGORIAN',
+    ...STUDIO_TIMEZONE,
     'BEGIN:VEVENT',
     `UID:${escapeText(event.uid)}`,
     `DTSTAMP:${formatUtc(event.stamp)}`,
     `LAST-MODIFIED:${formatUtc(event.stamp)}`,
-    `DTSTART:${formatUtc(event.start)}`,
-    `DTEND:${formatUtc(event.end)}`,
+    ...studioTimes(event.start, event.end),
     `SUMMARY:${escapeText(event.summary)}`,
     ...(event.description ? [`DESCRIPTION:${escapeText(event.description)}`] : []),
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),

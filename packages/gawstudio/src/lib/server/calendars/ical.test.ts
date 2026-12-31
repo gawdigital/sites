@@ -458,7 +458,7 @@ describe('writing', () => {
     stamp: utc(2026, 11, 20, 8, 30),
   };
 
-  test('an event is written in UTC, opaque and confirmed, with CRLF line ends', () => {
+  test('an event is written in Prague time beside its VTIMEZONE, opaque and confirmed, with CRLF line ends', () => {
     const text = writeCalendar(event);
     expect(text.endsWith('END:VEVENT\r\nEND:VCALENDAR\r\n')).toBe(true);
     expect(text.split('\r\n')).toEqual([
@@ -466,12 +466,29 @@ describe('writing', () => {
       'VERSION:2.0',
       'PRODID:-//G.A.W.Studio//Booking//EN',
       'CALSCALE:GREGORIAN',
+      'BEGIN:VTIMEZONE',
+      'TZID:Europe/Prague',
+      'BEGIN:DAYLIGHT',
+      'DTSTART:19960331T020000',
+      'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+      'TZOFFSETFROM:+0100',
+      'TZOFFSETTO:+0200',
+      'TZNAME:CEST',
+      'END:DAYLIGHT',
+      'BEGIN:STANDARD',
+      'DTSTART:19961027T030000',
+      'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+      'TZOFFSETFROM:+0200',
+      'TZOFFSETTO:+0100',
+      'TZNAME:CET',
+      'END:STANDARD',
+      'END:VTIMEZONE',
       'BEGIN:VEVENT',
       'UID:gawstudio-booking-b1',
       'DTSTAMP:20261120T083000Z',
       'LAST-MODIFIED:20261120T083000Z',
-      'DTSTART:20261124T090000Z',
-      'DTEND:20261124T130000Z',
+      'DTSTART;TZID=Europe/Prague:20261124T100000',
+      'DTEND;TZID=Europe/Prague:20261124T140000',
       'SUMMARY:Recording: Novák\\, Jan\\; "quartet"',
       'DESCRIPTION:Line one\\nLine two\\, with a comma',
       'LOCATION:Studio A',
@@ -481,6 +498,22 @@ describe('writing', () => {
       'END:VCALENDAR',
       '',
     ]);
+  });
+
+  test('summer time, and both nights the clocks change, read back as the same instants', () => {
+    const times: [number, string][] = [
+      [utc(2027, 7, 14, 9), 'DTSTART;TZID=Europe/Prague:20270714T110000'],
+      [utc(2027, 3, 28, 1), 'DTSTART;TZID=Europe/Prague:20270328T030000'],
+      [utc(2027, 10, 31, 0), 'DTSTART;TZID=Europe/Prague:20271031T020000'],
+      // Ends or starts in the hour that comes twice that night, the second time: only UTC can say so.
+      [utc(2027, 10, 31, 0, 30), 'DTSTART:20271031T003000Z'],
+      [utc(2027, 10, 31, 1, 30), 'DTSTART:20271031T013000Z'],
+    ];
+    for (const [start, line] of times) {
+      const text = writeCalendar({ ...event, start, end: start + 1_800_000 });
+      expect(text.split('\r\n')).toContain(line);
+      expect(busyFromICalendar(text, start - 86_400_000, start + 86_400_000).intervals.map((i) => [i.start, i.end])).toEqual([[start, start + 1_800_000]]);
+    }
   });
 
   test('what is written reads back the same', () => {

@@ -435,7 +435,7 @@ describe('the provider', () => {
     expect(put?.headers.authorization).toBe(AUTH);
     expect(put?.body).toContain(`UID:${UID}\r\n`);
     expect(put?.body).toContain('DTSTAMP:20261120T080000Z\r\n');
-    expect(put?.body).toContain('DTSTART:20261124T090000Z\r\nDTEND:20261124T130000Z\r\n');
+    expect(put?.body).toContain('DTSTART;TZID=Europe/Prague:20261124T100000\r\nDTEND;TZID=Europe/Prague:20261124T140000\r\n');
     expect(put?.body).toContain('SUMMARY:Recording\\, 4 h\r\n');
   });
 

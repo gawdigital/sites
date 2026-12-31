@@ -188,7 +188,7 @@ describe('a tour', () => {
 
   /** Somebody at the studio changes an event in the calendar app. */
   const moveTo = (start: string, end: string) => {
-    for (const [url, ics] of account.written) account.written.set(url, ics.replace(/DTSTART[^\r]*/, `DTSTART:${start}`).replace(/DTEND[^\r]*/, `DTEND:${end}`));
+    for (const [url, ics] of account.written) account.written.set(url, ics.replace(/(BEGIN:VEVENT.*?)DTSTART[^\r]*/s, `$1DTSTART:${start}`).replace(/DTEND[^\r]*/, `DTEND:${end}`));
   };
   const LATER = 10 * 60_000;
 
