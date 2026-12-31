@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import { at, span } from './booking/testing.ts';
 import { icloud, strict } from './calendars/testing.ts';
 import { uidForBooking } from './calendars/index.ts';
-import { forgetCalendar, studioBusy, studioCalendar } from './studio-calendar.ts';
+import { calendarReader, forgetCalendar, studioBusy, studioCalendar } from './studio-calendar.ts';
 
 const binding = { username: 'name@example.com', password: 'abcd-efgh-ijkl-mnop', name: 'Studio - Test' };
 const NOW = at('2027-01-04', '10:00');
@@ -190,4 +190,10 @@ describe('an event of ours', () => {
     await studioCalendar(binding, NOW, fetch).write(tour);
     expect(asked.at(-1)).toContain('PUT https://p01-caldav.icloud.com/1/calendars/1/');
   });
+});
+
+test('an entry of a calendar that blocks services is taken for good, a tentative one too: nobody confirms it', async () => {
+  const { fetch } = icloud([['Test', []], ['Holidays', [['UID:b', 'STATUS:TENTATIVE', 'DTSTART;TZID=Europe/Prague:20270106T100000', 'DTEND;TZID=Europe/Prague:20270106T110000']]]]);
+  const read = await calendarReader(binding, NOW, fetch).blocking('1', NOW, TO);
+  expect(read).toEqual([{ kind: 'blocked', start: Date.parse('2027-01-06T09:00Z'), end: Date.parse('2027-01-06T10:00Z') }]);
 });

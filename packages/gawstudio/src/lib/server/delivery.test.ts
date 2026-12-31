@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, mock, setSystemTime, spyOn, test } from 'bun:test';
 
+import { DEFAULT_SETTINGS } from './booking/index.ts';
 import { at, busy } from './booking/testing.ts';
 import { icloud } from './calendars/testing.ts';
 import { BlockingRepository } from './db/index.ts';
@@ -11,7 +12,8 @@ import { forgetCalendar } from './studio-calendar.ts';
 
 const env: Record<string, unknown> = {};
 mock.module('cloudflare:workers', () => ({ env, waitUntil: () => {} }));
-const { deliveryDate } = await import('./delivery.ts');
+const { deliveryDate, laterDelivery } = await import('./delivery.ts');
+const { everythingTaken } = await import('./taken.ts');
 const mix = await import('../../routes/[[lang=locale]]/mix/order/+page.server.ts');
 
 // A Monday.
@@ -66,4 +68,20 @@ test('the order page names the date only when a calendar moves it, and goes with
   expect(await load()).not.toHaveProperty('delivery');
   expect((await load()).lists.length).toBeGreaterThan(0);
   expect(failures).toHaveBeenCalled();
+});
+
+test('an entry without an end in sight counts to the last day that can be booked', async () => {
+  network.mockImplementation(icloud([['Test', []], ['Holidays', [['UID:b', 'DTSTART;VALUE=DATE:20270101', 'DTEND;VALUE=DATE:21000101']]]]).fetch);
+  await new BlockingRepository(db).update(0, [{ id: '1', name: 'Holidays', services: ['mix'] }]);
+  expect((await laterDelivery(db, 'mix', NOW))! < '2027-04-20').toBe(true);
+});
+
+test('the page does not wait long for the note, and the booking asks for itself afterwards', async () => {
+  await new BlockingRepository(db).update(0, [{ id: '1', name: 'Holidays', services: ['mix', 'rental'] }]);
+  network.mockImplementation(((_: unknown, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))) as never);
+  const start = performance.now();
+  expect(await laterDelivery(db, 'mix', NOW)).toBeUndefined();
+  expect(performance.now() - start).toBeLessThan(3_500);
+  network.mockImplementation(icloud([['Test', []], ['Holidays', []]]).fetch);
+  expect((await everythingTaken(db, DEFAULT_SETTINGS, NOW, ['rental'])).busy.rental).toEqual([]);
 });

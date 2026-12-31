@@ -256,7 +256,7 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
    the recording prices there leaves the deposit as it is.
    On a new database, the production one before the launch included, run the prices once after the migrations:
    `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql` (`gawstudio-preview` has
-   them, the rental without a technician since 30 December 2026; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording
+   them, the rental without a technician too, at 2 200 and 4 400 Kč with VAT since 31 December 2026; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording
    has none in euros and Libor's mix is still 200 EUR instead of 250. It keeps every price changed in the admin. Never
    run it after the launch: it enters its prices as if they had always been so, and the lowest price of 30 days goes by
    that.

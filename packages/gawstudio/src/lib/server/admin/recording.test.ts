@@ -113,6 +113,11 @@ test('saves the deposit of the rental with the prices, without VAT; empty takes 
   expect(await recording.read()).toMatchObject({ deposit: { CZK: 1_250_050 }, revision: 1 });
 });
 
+test('a form from before the deposit leaves it as it is', async () => {
+  expect(await save({ ...STORED, revision: '0' })).toMatchObject({ status: 303 });
+  expect(await recording.read()).toMatchObject({ deposit: { CZK: 1_000_000, EUR: 40_000 }, revision: 1 });
+});
+
 test('every kind has its words', () => {
   for (const kind of RECORDING_KINDS) expect(Object.keys(en)).toContain(`kind_${kind}`);
 });

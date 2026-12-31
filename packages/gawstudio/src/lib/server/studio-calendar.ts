@@ -9,7 +9,7 @@
 // iCloud is several requests away (whose account, where its calendars are, which of them, what is in it), so the
 // Worker's instance remembers the calendar's address, and what was in it for a minute. That is good enough to show a
 // page; whoever takes a slot for a customer reads the calendar again (`fresh`). A failure is remembered too, so that a page
-// many people open does not knock on a door that is shut.
+// many people open does not knock on a door that is shut; one after a shorter wait does not count for who waits longer.
 import type { Busy, Interval } from './booking/index.ts';
 import { bookingOfUid, CalDavProvider, CalendarError, ICLOUD_CALDAV } from './calendars/index.ts';
 import type { CalDavCalendar, StudioEvent } from './calendars/index.ts';
@@ -26,7 +26,7 @@ const failureStands = (cause: unknown): number => (cause instanceof CalendarErro
 
 interface Remembered {
   url?: string;
-  failure?: { until: number; cause: unknown };
+  failure?: { until: number; cause: unknown; patience: number };
   reading?: { at: number; from: number; to: number; busy: Busy[] };
 }
 // By account and calendar. Values only, never a promise: workerd does not let one request wait for what another one started.
@@ -69,7 +69,8 @@ const blockingSource = (binding: CalendarBinding, id: string): Source => ({
     if (!found) throw new CalendarError('not-found', 'A calendar that blocks services is not in the account any more.');
     return found.url;
   },
-  entry: ({ start, end, unconfirmed }) => ({ start, end, kind: 'blocked', ...(unconfirmed && { unconfirmed }) }),
+  // A tentative one too is simply taken: nobody is asked to confirm it.
+  entry: ({ start, end }) => ({ start, end, kind: 'blocked' }),
 });
 
 /** What the booking id of a tour starts with: how its event is told from a session's. */
@@ -111,7 +112,7 @@ export function calendarReader(binding: CalendarBinding, now: number, fetch: typ
   const read = async (source: Source, from: number, to: number): Promise<Busy[]> => {
     const known = remembered.get(source.key);
     const last = known?.reading;
-    if (!fresh && known?.failure && now < known.failure.until) throw known.failure.cause;
+    if (!fresh && known?.failure && now < known.failure.until && known.failure.patience >= patience) throw known.failure.cause;
     if (!fresh && last && now >= last.at && now - last.at < KEPT && last.from <= from && last.to >= to) return last.busy;
 
     let url = known?.url;
@@ -131,7 +132,7 @@ export function calendarReader(binding: CalendarBinding, now: number, fetch: typ
     } catch (cause) {
       // A calendar that is not there may have moved: the next reading looks for it again.
       const gone = cause instanceof CalendarError && cause.kind === 'not-found';
-      remembered.set(source.key, { ...(!gone && url !== undefined && { url }), failure: { until: now + failureStands(cause), cause } });
+      remembered.set(source.key, { ...(!gone && url !== undefined && { url }), failure: { until: now + failureStands(cause), cause, patience } });
       throw cause;
     }
   };
@@ -145,11 +146,14 @@ export function calendarReader(binding: CalendarBinding, now: number, fetch: typ
 export const studioBusy = (binding: CalendarBinding, from: number, to: number, now: number, fetch: typeof globalThis.fetch = globalThis.fetch, options: ReadingOptions = {}): Promise<Busy[]> =>
   calendarReader(binding, now, fetch, options).studio(from, to);
 
+/** The studio's calendars, the live one and the previews'. The account and the database hold both, and neither is offered as one that blocks single services. */
+export const STUDIO_CALENDARS = ['G.A.W.Studio', 'G.A.W.Studio - Test'];
+
 /** The account's other calendars, which can block single services: as the admin offers them. Asked of iCloud every time. */
 export async function otherCalendars(binding: CalendarBinding, now: number, fetch: typeof globalThis.fetch = globalThis.fetch): Promise<{ id: string; name: string }[]> {
   const { calendars } = await providerOf(binding, now, fetch, PATIENCE).client.discover();
   const studios = isStudios(binding);
-  return calendars.filter((calendar) => !studios(calendar)).map((calendar) => ({ id: idOf(calendar), name: calendar.name }));
+  return calendars.filter((calendar) => !studios(calendar) && !STUDIO_CALENDARS.includes(calendar.name)).map((calendar) => ({ id: idOf(calendar), name: calendar.name }));
 }
 
 /** The studio's calendar to write to, and to read as it is now. */

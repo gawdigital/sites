@@ -267,6 +267,24 @@ describe('the days of the booking form', () => {
     expect(f.times()).toEqual(['morning', 'afternoon', 'day']);
   });
 
+  test('a time blocked for one of the two ways is off only for it, also after the way changes', () => {
+    const sold = Object.fromEntries(Object.entries(LISTS.EUR.rows).flatMap(([key, rows]) => [[key, rows], [`rental-${key}`, rows]]));
+    const f = form({ lists: { CZK: { rows: sold, prepared: {} }, EUR: { rows: sold, prepared: {} } }, booking: true, rental: '', days: { from: '2027-01-04', to: '2027-01-08', taken: { '2027-01-05': { 'rental-morning': 'taken', 'rental-day': 'taken' }, '2027-01-06': { 'rental-morning': 'taken', 'rental-afternoon': 'taken', 'rental-day': 'taken' } } } });
+    f.pick('2027-01-05');
+    f.set('time', 'morning');
+    expect([f.whys(), f.time()]).toEqual([['', '', ''], 'morning']);
+    f.set('rental', 'rental-');
+    expect([f.whys(), f.time()]).toEqual([['taken', '', 'taken'], undefined]);
+    f.set('rental', '');
+    expect([f.whys(), f.time()]).toEqual([['', '', ''], 'morning']);
+    f.pick('2027-01-06');
+    expect(f.date.problem).toBe('');
+    f.set('rental', 'rental-');
+    expect(f.date.problem).toContain('full');
+    f.set('rental', '');
+    expect(f.date.problem).toBe('');
+  });
+
   test('a day with only something not confirmed left says so', () => {
     const f = form({ lists: LISTS, booking: true, days: { ...days, taken: { ...days.taken, '2027-01-07': { ...ALL, afternoon: 'pending' } } } });
     f.pick('2027-01-07');

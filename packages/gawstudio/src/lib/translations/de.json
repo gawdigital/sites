@@ -105,8 +105,8 @@
     "way_text": "Ohne Tontechniker hast du das Studio samt Technik für dich und nimmst auf deine Weise auf. Vor Ort übergeben wir es dir.",
     "way_prices": "Mit Tontechniker ab {{with}}, ohne ab {{without}}.",
     "deposit": "Zur Miete ohne Tontechniker gehört eine rückzahlbare Kaution von {{amount}}. Wir blockieren sie nur auf deiner Karte und geben sie frei, sobald das Studio in Ordnung zurückgegeben ist.",
-    "later_mix": "Kämen deine Dateien heute an, hättest du den fertigen Mix bis {{day}}. An einigen der nächsten Tage arbeiten wir nicht.",
-    "later_mastering": "Kämen deine Dateien heute an, hättest du den fertigen Master bis {{day}}. An einigen der nächsten Tage arbeiten wir nicht.",
+    "later_mix": "Kämen deine Dateien heute an, hättest du den fertigen Mix bis zum {{day}}. An einigen der nächsten Tage arbeiten wir nicht.",
+    "later_mastering": "Kämen deine Dateien heute an, hättest du den fertigen Master bis zum {{day}}. An einigen der nächsten Tage arbeiten wir nicht.",
     "unsold": "nicht im Angebot"
   },
   "discount": {

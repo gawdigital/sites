@@ -77,7 +77,8 @@ export function recordingPage(deps: AdminDeps) {
         const result = await repository.update(
           revision,
           pricesIn(values, INPUTS).map(({ item, ...price }) => ({ kind: item, ...price })),
-          depositIn(values),
+          // A form opened before there was a deposit has no field for it, which is not the same as an empty one.
+          DEPOSIT_FIELDS.some(({ field }) => form.has(field)) ? depositIn(values) : undefined,
         );
         if (result.ok) redirect(303, `${RECORDING}?done`);
         const typed = await typedOf(values);

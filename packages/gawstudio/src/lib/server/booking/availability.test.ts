@@ -29,6 +29,16 @@ const starts = (studioBusy: readonly Busy[], settings: BookingSettings = DEFAULT
   return day.slots.map((slot) => span(slot).slice(0, 5));
 };
 
+describe('an entry that only blocks', () => {
+  const blocked = (from: string, to: string): Busy => busy('blocked', DAY, from, to);
+  test('takes no time around it', () => expect(spans(offered([blocked('07:00', '09:00'), blocked('18:00', '20:00')]).slots)).toEqual(BLOCKS));
+  test('does not break the day into windows', () => {
+    const day = offered([blocked('10:00', '11:00')]);
+    expect(day.mode).toBe('blocks');
+    expect(spans(day.slots)).toEqual(['block 14:00-18:00']);
+  });
+});
+
 describe('a day untouched by rehearsals', () => {
   test('offers both blocks and the whole day', () => {
     const day = offered([]);

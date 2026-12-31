@@ -58,6 +58,9 @@ export async function everythingTaken<Service extends Blockable = never>(
 }
 
 /** What blocks a service that takes no studio time, from `now` as far ahead. No calendar is asked when none blocks it. */
-export async function blockedFor(db: D1Like, settings: BookingSettings, now: number, service: Blockable): Promise<Busy[]> {
-  return (await blockedBy(db, async () => calendarReader(await binding(), now), [service], now, endOf(settings, now)))[service];
+export async function blockedFor(db: D1Like, settings: BookingSettings, now: number, service: Blockable, options?: ReadingOptions): Promise<Busy[]> {
+  const end = endOf(settings, now);
+  const busy = (await blockedBy(db, async () => calendarReader(await binding(), now, undefined, options), [service], now, end))[service];
+  // An entry comes whole, however long it is.
+  return busy.map((entry) => ({ ...entry, end: Math.min(entry.end, end) }));
 }

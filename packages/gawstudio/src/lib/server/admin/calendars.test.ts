@@ -9,7 +9,7 @@ import { icloud } from '../calendars/testing.ts';
 import { BLOCKABLE, BlockingRepository, MAX_BLOCKING } from '../db/index.ts';
 import { memoryD1 } from '../db/testing.ts';
 import type { MemoryD1 } from '../db/testing.ts';
-import { forgetCalendar } from '../studio-calendar.ts';
+import { forgetCalendar, STUDIO_CALENDARS } from '../studio-calendar.ts';
 import type { CalendarsData, CalendarsFailure } from './calendars.ts';
 
 // The route itself, as in `recording.test.ts`.
@@ -74,6 +74,12 @@ test('offers the account\'s other calendars, and saves what each blocks', async 
   // Nothing ticked: nothing blocks.
   expect(await save({ revision: '1' })).toMatchObject({ status: 303 });
   expect(await blocking.calendars()).toEqual([]);
+});
+
+test('offers neither of the studio\'s own calendars, whichever this environment uses', async () => {
+  account = icloud([['Test', []], ...STUDIO_CALENDARS.map((name) => [name, []] as [string, string[][]]), ['Holidays', []]]);
+  expect((await load()).calendars.map(({ name }) => name)).toEqual(['Holidays']);
+  expect(await save({ revision: '0', 'block:1:mix': 'on' })).toMatchObject({ status: 400, data: { reason: 'unknown' } });
 });
 
 test('takes the name a calendar has now', async () => {

@@ -47,8 +47,7 @@
 .cform:not(:has([name=kind] [value=amount]:checked)) .only-amount,
 .cform:not(:has([name=application] [value=code]:checked)) .only-code,
 .cform:not(:has([name=audience] [value=customers]:checked)) .only-customers{display:none}
-/* on a phone the three pages stay on one line, and when they cannot, the card starts under the second one */
-/* Four of them on one line of the column. */
+/* on a phone the pages' tabs take two lines, and the card starts under the second one */
 nav.tabs{gap:4px}nav.tabs .tag{padding:0 22px}
 @media (max-width:420px){nav.tabs{gap:0;height:auto;min-height:36px}nav.tabs .tag{padding:0 12px}}
 /* the narrowest phones: a price goes under its name */

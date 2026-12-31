@@ -12,6 +12,9 @@ import { blockedFor } from './taken.ts';
 /** The promise of the site's texts (`how`, `terms.online_2`). */
 export const DELIVERY_DAYS = 5;
 
+/** How long an order page waits for the note, in milliseconds: it can be ordered from without it. */
+const NOTE_PATIENCE = 2_500;
+
 /** Whether the entries together leave nothing of the day's working hours. */
 function isBlocked(date: CalendarDate, blocked: readonly Interval[]): boolean {
   // From the first block to the end of the last: when somebody is there to work.
@@ -39,7 +42,7 @@ export function deliveryDate(now: number, blocked: readonly Interval[] = []): Ca
 /** The delivery's date when blocked days move it, for sources that arrive now; `undefined` when they do not, or that cannot be read. */
 export async function laterDelivery(db: D1Like, service: Exclude<PagedService, 'recording'>, now: number): Promise<CalendarDate | undefined> {
   try {
-    const date = deliveryDate(now, await blockedFor(db, DEFAULT_SETTINGS, now, service));
+    const date = deliveryDate(now, await blockedFor(db, DEFAULT_SETTINGS, now, service, { patience: NOTE_PATIENCE }));
     return date === deliveryDate(now) ? undefined : date;
   } catch (cause) {
     // The order is worth more than the note: the page goes without it.
