@@ -74,14 +74,15 @@ export function recordingPage(deps: AdminDeps) {
         const form = await event.request.formData();
         const values = valuesOf(form, [VAT, ...[...INPUTS, ...DEPOSIT_FIELDS].map(({ field }) => field)]);
         const revision = revisionOf(form);
+        // A form opened before there was a deposit has no field for it, which is not the same as an empty one.
+        const withDeposit = DEPOSIT_FIELDS.some(({ field }) => form.has(field));
         const result = await repository.update(
           revision,
           pricesIn(values, INPUTS).map(({ item, ...price }) => ({ kind: item, ...price })),
-          // A form opened before there was a deposit has no field for it, which is not the same as an empty one.
-          DEPOSIT_FIELDS.some(({ field }) => form.has(field)) ? depositIn(values) : undefined,
+          withDeposit ? depositIn(values) : undefined,
         );
         if (result.ok) redirect(303, `${RECORDING}?done`);
-        const typed = await typedOf(values);
+        const typed = await typedOf(withDeposit ? values : { ...values, ...depositValues(await repository.deposit()) });
         // The page comes back with the revision that is stored now: saved again, what was typed knowingly replaces it.
         if (result.reason === 'conflict') return failure(409, { reason: 'conflict', typed });
         return failure(400, { reason: 'invalid', typed, errors: Object.fromEntries(result.problems.map(({ kind, currency }) => [kind === 'deposit' ? depositField(currency) : priceField(kind, currency), 'price'])), revision });

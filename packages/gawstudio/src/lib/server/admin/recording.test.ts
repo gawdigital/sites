@@ -116,6 +116,10 @@ test('saves the deposit of the rental with the prices, without VAT; empty takes 
 test('a form from before the deposit leaves it as it is', async () => {
   expect(await save({ ...STORED, revision: '0' })).toMatchObject({ status: 303 });
   expect(await recording.read()).toMatchObject({ deposit: { CZK: 1_000_000, EUR: 40_000 }, revision: 1 });
+  // Refused, it comes back with the one that is stored, so that saving it again does not take it away either.
+  const kept = { typed: { values: { 'deposit:CZK': '10000', 'deposit:EUR': '400' } } };
+  expect(await save({ ...STORED, revision: '0' })).toMatchObject({ status: 409, data: kept });
+  expect(await save({ ...STORED, 'price:block:CZK': 'x', revision: '1' })).toMatchObject({ status: 400, data: kept });
 });
 
 test('every kind has its words', () => {
