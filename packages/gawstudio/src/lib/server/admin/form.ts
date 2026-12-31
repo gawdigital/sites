@@ -4,7 +4,7 @@
 import { atRate } from './cnb.ts';
 import type { CnbRate } from './cnb.ts';
 import type { PriceEntry, TechnicianDetails, TechnicianProblem, TechnicianRecord } from '../db/index.ts';
-import { STUDIO_RULES } from '../orders/index.ts';
+import { CURRENCIES, STUDIO_RULES } from '../orders/index.ts';
 import type { Currency, Prices } from '../orders/index.ts';
 import { grossOfNet, netOfGross } from '../shared/money.ts';
 
@@ -153,6 +153,17 @@ export function listedPrices({ prices, withVat = {} }: StoredPrices, inputs: rea
 /** A form's price fields in its order: an item with its inputs. */
 export const fieldsets = (inputs: readonly PriceInput[]): { item: string; fields: { field: string; currency: string }[] }[] =>
   [...new Set(inputs.map(({ item }) => item))].map((item) => ({ item, fields: inputs.filter((input) => input.item === item).map(({ field, currency }) => ({ field, currency })) }));
+
+/** The input of the rental's deposit in a currency. A deposit is no price: there is no VAT in it. */
+export const depositField = (currency: Currency): string => `deposit:${currency}`;
+export const DEPOSIT_FIELDS = CURRENCIES.toReversed().map((currency) => ({ currency, field: depositField(currency) }));
+
+/** The typed deposits, one for each field that is not empty; `NaN` for one that cannot be read. */
+export const depositIn = (values: Values): { currency: Currency; amount: number }[] =>
+  DEPOSIT_FIELDS.flatMap(({ currency, field }) => (values[field]?.trim() ? [{ currency, amount: unitsOf(values[field], 7, 2) }] : []));
+
+export const depositValues = (deposit: Prices): Values =>
+  Object.fromEntries(DEPOSIT_FIELDS.map(({ currency, field }) => [field, deposit[currency] === undefined ? '' : textOf(deposit[currency], 2)]));
 
 /** A stored technician as the form shows them. */
 export function valuesFrom(technician: TechnicianRecord): Values {

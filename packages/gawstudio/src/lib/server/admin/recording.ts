@@ -6,12 +6,12 @@ import { fail, redirect } from '@sveltejs/kit';
 import { RECORDING } from '../../admin.ts';
 import { RecordingRepository } from '../db/index.ts';
 import { RECORDING_KINDS, STUDIO_RULES } from '../orders/index.ts';
-import type { RecordingKind } from '../orders/index.ts';
+import type { Prices, RecordingKind } from '../orders/index.ts';
 import { admitted as checked, revisionOf } from './access.ts';
 import type { AdminDeps, AdminEvent as Event } from './access.ts';
 import { cnbRate } from './cnb.ts';
 import type { CnbRate } from './cnb.ts';
-import { fieldsets, hintsOf, inputsOf, listedPrices, othersOf, priceField, pricesIn, priceValues, VAT, valuesOf } from './form.ts';
+import { DEPOSIT_FIELDS, depositField, depositIn, depositValues, fieldsets, hintsOf, inputsOf, listedPrices, othersOf, priceField, pricesIn, priceValues, VAT, valuesOf } from './form.ts';
 import type { Errors, ListedPrice, Values } from './form.ts';
 import type { Typed } from './page.ts';
 
@@ -20,6 +20,9 @@ const INPUTS = inputsOf<RecordingKind>(RECORDING_KINDS);
 export interface RecordingData {
   /** What is stored now: by kind, those with a price only. */
   prices: ListedPrice[];
+  /** What is held while the studio is rented without our technician; none in a currency without one. */
+  deposit: Prices;
+  depositFields: typeof DEPOSIT_FIELDS;
   revision: number;
   typed: Typed;
   rate?: CnbRate;
@@ -49,12 +52,14 @@ export function recordingPage(deps: AdminDeps) {
   return {
     async load(event: Event): Promise<RecordingData> {
       const repository = await admitted(event);
-      const [{ revision, ...stored }, rate] = await Promise.all([repository.read(), rateNow()]);
+      const [{ revision, deposit, ...stored }, rate] = await Promise.all([repository.read(), rateNow()]);
       const { block, day } = STUDIO_RULES.recording!;
       return {
         prices: listedPrices(stored, INPUTS),
+        deposit,
+        depositFields: DEPOSIT_FIELDS,
         revision,
-        typed: await typedOf(priceValues(stored, INPUTS)),
+        typed: await typedOf({ ...priceValues(stored, INPUTS), ...depositValues(deposit) }),
         ...(rate ? { rate } : {}),
         vatRateBp: STUDIO_RULES.vatRateBp,
         kinds: fieldsets(INPUTS),
@@ -67,17 +72,18 @@ export function recordingPage(deps: AdminDeps) {
       async save(event: Event) {
         const repository = await admitted(event);
         const form = await event.request.formData();
-        const values = valuesOf(form, [VAT, ...INPUTS.map(({ field }) => field)]);
+        const values = valuesOf(form, [VAT, ...[...INPUTS, ...DEPOSIT_FIELDS].map(({ field }) => field)]);
         const revision = revisionOf(form);
         const result = await repository.update(
           revision,
           pricesIn(values, INPUTS).map(({ item, ...price }) => ({ kind: item, ...price })),
+          depositIn(values),
         );
         if (result.ok) redirect(303, `${RECORDING}?done`);
         const typed = await typedOf(values);
         // The page comes back with the revision that is stored now: saved again, what was typed knowingly replaces it.
         if (result.reason === 'conflict') return failure(409, { reason: 'conflict', typed });
-        return failure(400, { reason: 'invalid', typed, errors: Object.fromEntries(result.problems.map(({ kind, currency }) => [priceField(kind, currency), 'price'])), revision });
+        return failure(400, { reason: 'invalid', typed, errors: Object.fromEntries(result.problems.map(({ kind, currency }) => [kind === 'deposit' ? depositField(currency) : priceField(kind, currency), 'price'])), revision });
       },
     },
   };

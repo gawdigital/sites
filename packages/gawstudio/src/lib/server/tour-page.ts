@@ -30,7 +30,7 @@ export async function tourPage({ url }: Pick<RequestEvent, 'url'>): Promise<Tour
   if (url.searchParams.has('sent')) return { sent: true };
   const now = Date.now();
   try {
-    return { sent: false, days: tourDays((await everythingTaken(await database(), DEFAULT_SETTINGS, now)).busy, now) };
+    return { sent: false, days: tourDays((await everythingTaken(await database(), DEFAULT_SETTINGS, now, ['tour'])).busy.tour, now) };
   } catch (cause) {
     console.error('recording/tour: what is free could not be read', cause);
     return { sent: false };

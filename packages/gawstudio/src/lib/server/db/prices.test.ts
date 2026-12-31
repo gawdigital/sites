@@ -6,7 +6,7 @@ import { CatalogueRepository, RecordingRepository } from './index.ts';
 import { memoryD1 } from './testing.ts';
 
 /** What the studio costs without our technician. */
-const RENTAL = { 'rental-block': { CZK: 180_000, EUR: 7_500 }, 'rental-day': { CZK: 360_000, EUR: 15_000 } };
+const RENTAL = { 'rental-block': { CZK: 220_000, EUR: 7_500 }, 'rental-day': { CZK: 440_000, EUR: 15_000 } };
 const PRICES = readFileSync(join(import.meta.dir, 'prices.sql'), 'utf8');
 
 const onD1 = () => {
@@ -39,6 +39,7 @@ describe('the prices a new database gets after the migrations', () => {
       { id: 'nero', prices: { mix: { EUR: 30_000, CZK: 720_000 }, 'mix-preprocess': { EUR: 50_000, CZK: 1_200_000 } } },
       { id: 'risto', prices: { mastering: { EUR: 18_000, CZK: 430_000 } } },
     ]);
+    expect((await recording.read()).withVat).toEqual({ 'rental-block': ['CZK'], 'rental-day': ['CZK'] });
     expect((await recording.read()).prices).toEqual({ block: { CZK: 320_000, EUR: 13_500 }, day: { CZK: 640_000, EUR: 27_000 }, hour: { CZK: 80_000, EUR: 3_500 }, ...RENTAL });
     expect(history()).toEqual([{ service: 'mix', amount: 600_000, at: 0 }, { service: 'mix', amount: 25_000, at: 0 }]);
     const [prices, past, sessions, pastSessions] = all();

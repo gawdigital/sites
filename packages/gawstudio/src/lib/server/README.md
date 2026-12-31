@@ -22,12 +22,13 @@ vendor documentation did not settle is marked `UNVERIFIED` where it matters.
 | `auth`      | Accounts without passwords: magic links, Google and Apple sign-in, sessions in an HttpOnly cookie, behind `AuthStore`; for the admin, Cloudflare Access's token (`accessFailure`).                                                                                       |
 | `files`     | Order files on R2: presigned multipart uploads and downloads, the upload plan, pasted links, retention and the deletion plan.                                                                                |
 | `checkout`  | The use cases that put the above together: `startCheckout`, `handlePaymentNotification`, `sweep`, and `checkoutReport`. Side effects leave as data (`Effect`).                                               |
-| `admin`     | The admin's three pages, load and actions (`adminPage`, `recordingPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
-| `db`        | D1: the schema (`migrations/`), the prices a new database gets once (`prices.sql`), `CatalogueRepository`, `RecordingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
+| `admin`     | The admin's four pages, load and actions (`adminPage`, `recordingPage`, `calendarsPage`, `discountsPage`), their forms in human units, the discounts' templates, and the headers of every answer under `/admin`. |
+| `db`        | D1: the schema (`migrations/`), the prices a new database gets once (`prices.sql`), `CatalogueRepository`, `RecordingRepository`, `BlockingRepository`, `DiscountRepository`, `D1AuthStore`, `D1CheckoutStore`, and repositories for orders, payments, invoices, bookings and uploads. `testing.ts` puts `bun:sqlite` with the real migrations behind D1's shape. |
 
 Beside them stand `platform.ts` (the Worker's bindings), `order-page.ts` (the load of the order pages, and the code's action),
 `booking-page.ts` (the load of `/recording/book`: the same, and the days and times that are free), `studio-calendar.ts` (what the
-studio's calendar says is taken, and writing into it), `taken.ts` (that and the booking tables together), `tours.ts` (asking for a tour, deciding
+studio's calendar and the blocking ones say is taken, and writing into the first), `taken.ts` (that and the booking tables together, for each
+service), `delivery.ts` (when a mix ordered now is done, if later than usual), `tours.ts` (asking for a tour, deciding
 on it and what follows it), `tour-page.ts` (its two pages), `tour-mails.ts`, `scheduled.ts` (the hourly run, which `worker.js` in the package's root wraps around the built site),
 `offer-page.ts` (`/offer`), `visitor.ts` (what those pages read before anybody orders) and `discount-cookie.ts`.
 
@@ -42,7 +43,9 @@ on it and what follows it), `tour-page.ts` (its two pages), `tour-mails.ts`, `sc
   is their only editor.
 - **Data, in D1** (`recording_prices`; migration 0005): what a block, a day and an hour of a free window cost, in each
   currency. One list with one `revision` (`price_lists`), its changes in `recording_price_history`;
-  `RecordingRepository` reads and writes it for the admin.
+  `RecordingRepository` reads and writes it for the admin, with the rental's deposit (`rental_deposit`, migration 0008),
+  which is no price: no VAT, no discount, no history.
+- **Data, in D1** (`blocking_calendars`; migration 0008): which calendars block which services.
 - **Data, in D1** (`discounts` and the tables named after it; migrations 0004 and 0005): see below.
 - **Code, in `orders/rules.ts`** (`STUDIO_RULES`): the services and their weights in the queue, the VAT rate, add-ons
   and how many hours a block and a day are. Changing them is a deploy.
@@ -103,7 +106,7 @@ pages call it for each number of songs, `/recording/book` for a block and a day 
 ### The admin
 
 `/admin` lists the technicians, adds, edits and switches them off and on, with plain forms; `/admin/recording` sets the
-recording prices; `/admin/discounts` does the same for the discounts, starts a new one from a template (`admin/templates.ts`), and deletes one that no order has. Cloudflare Access is in
+recording prices and the rental's deposit; `/admin/calendars` says which calendars block which services; `/admin/discounts` does the same for the discounts, starts a new one from a template (`admin/templates.ts`), and deletes one that no order has. Cloudflare Access is in
 front of it, and `accessFailure` checks its `Cf-Access-Jwt-Assertion` again on every load and every action: the
 signature against the team's certs, audience, issuer, expiry and start. Anything short of that is a 403 with no data:
 a missing setting, certs that cannot be fetched, a cookie without the header. The certs are fetched for each request,
@@ -293,12 +296,12 @@ credentials never go into the repository.
 
 1. **D1.** Bound as `DB` to `gawstudio-preview` in `packages/gawstudio/wrangler.jsonc`. Apply the migrations with
    `bunx --bun wrangler d1 migrations apply gawstudio-preview --local`, then `--remote`, before the version that
-   needs them is uploaded: without migrations 0003 to 0005 the order pages and `/recording/book` answer 503, and without 0006 and 0007 `/recording/tour` sends nothing. Save no
+   needs them is uploaded: without migrations 0003 to 0005 the order pages and `/recording/book` answer 503, and without 0006 and 0007 `/recording/tour` sends nothing; without 0008 `/recording/book` answers 503 and `/recording/tour` offers no times. Save no
    price until the version that came with 0004 is live everywhere: the one before it writes no `price_history`, so the
    lowest price of 30 days would be wrong. Likewise save no fixed discount until the version that came with 0005 is
    live everywhere: the one before it cannot read an amount in euros alone, and where there are both it changes only
    the crowns. Migrations are append-only: add
-   the next number, `0008_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
+   the next number, `0009_….sql`, never edit an applied file. Before launch, choose the production database: the binding is the same
    for deployments and previews.
 2. **R2.** Two buckets, one for production and one for the previews, each with an R2 API token of its own (in the `eu`
    jurisdiction if wanted; it cannot be changed later). The keys have the same secret names in the Worker's

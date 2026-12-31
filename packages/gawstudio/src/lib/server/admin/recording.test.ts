@@ -105,6 +105,14 @@ test('tells the second of two editors, and one without a readable revision', asy
   expect((await recording.read()).prices.day).toEqual({ CZK: 700_000 });
 });
 
+test('saves the deposit of the rental with the prices, without VAT; empty takes none', async () => {
+  expect(await load()).toMatchObject({ deposit: { CZK: 1_000_000, EUR: 40_000 }, typed: { values: { 'deposit:CZK': '10000', 'deposit:EUR': '400' } } });
+  expect(await save({ ...STORED, vat: 'on', 'deposit:CZK': '12 500,50', 'deposit:EUR': '', revision: '0' })).toMatchObject({ status: 303 });
+  expect((await recording.read()).deposit).toEqual({ CZK: 1_250_050 });
+  expect(await save({ ...STORED, 'deposit:CZK': '0', 'deposit:EUR': 'x', revision: '1' })).toMatchObject({ status: 400, data: { errors: { 'deposit:CZK': 'price', 'deposit:EUR': 'price' }, typed: { values: { 'deposit:EUR': 'x' } } } });
+  expect(await recording.read()).toMatchObject({ deposit: { CZK: 1_250_050 }, revision: 1 });
+});
+
 test('every kind has its words', () => {
   for (const kind of RECORDING_KINDS) expect(Object.keys(en)).toContain(`kind_${kind}`);
 });

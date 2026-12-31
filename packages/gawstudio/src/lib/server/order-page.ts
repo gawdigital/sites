@@ -6,6 +6,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 
 import { DiscountRepository } from './db/index.ts';
+import { laterDelivery } from './delivery.ts';
 import { take } from './discount-cookie.ts';
 import { asSold, CURRENCIES, isOpenTo, isPublic, offerOf, priceListOf, soldIn, STUDIO_RULES, withLowest } from './orders/index.ts';
 import type { Currency, Discount, PagedService, PriceList } from './orders/index.ts';
@@ -23,12 +24,15 @@ export interface OrderPageData {
   discounts: Discount[];
   /** The discounts the visitor has taken that still run, for another service too. */
   taken: Discount[];
+  /** When a mix or a mastering is done if its sources arrive today, only when blocked days make that later than usual. `YYYY-MM-DD`. */
+  delivery?: string;
 }
 
 export const orderPage =
   (service: PagedService) =>
   async ({ setHeaders, cookies, url }: Pick<RequestEvent, 'setHeaders' | 'cookies' | 'url'>): Promise<OrderPageData> => {
     const data = await reading(async (db): Promise<OrderPageData> => {
+      const later = service === 'recording' ? undefined : laterDelivery(db, service, Date.now());
       const { catalogue, buyer } = await visitorOf(db, cookies);
       const offers = service === 'recording' ? [] : CURRENCIES.map((currency) => offerOf(catalogue, service, currency));
       const lists = await Promise.all(
@@ -39,6 +43,7 @@ export const orderPage =
       );
       const usual: Currency = localeOf(url.pathname) === 'cs' ? 'CZK' : 'EUR';
       const sold = soldIn(catalogue);
+      const delivery = await later;
       return {
         lists,
         currency: lists.some(({ currency }) => currency === usual) ? usual : (lists[0]?.currency ?? usual),
@@ -48,6 +53,7 @@ export const orderPage =
         }),
         discounts: catalogue.discounts.filter(({ id }) => lists.some(({ discounts }) => discounts.some((discount) => discount.id === id))),
         taken: catalogue.discounts.flatMap((discount) => (buyer.unlocked?.includes(discount.id) && isOpenTo(discount, buyer) ? (asSold(discount, sold) ?? []) : [])),
+        ...(delivery === undefined ? {} : { delivery }),
       };
     });
     setHeaders(keptAs(cookies));

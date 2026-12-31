@@ -1,7 +1,7 @@
 -- The rest of both price lists: with the migrations alone the technicians are sold in euros only and recording in
 -- crowns only, and the studio is not rented. Prices are data the admin edits, so this is no migration; it is run once on a new database, after all
--- of them (README, owner step 1). Without VAT, as the prices in 0003 and 0005. The two AI-assisted services stay without
--- a price in crowns.
+-- of them (README, owner step 1). Without VAT, as the prices in 0003 and 0005, but for the rental
+-- in crowns. The two AI-assisted services stay without a price in crowns.
 --
 -- Only a price with no history is added, so nothing the admin added, changed or removed is touched, and running it
 -- again changes no price. The history of these starts at 0, as that of the first ones does in 0004 and 0005.
@@ -42,18 +42,18 @@ INSERT INTO price_history (technician_id, service, currency, amount, includes_va
     WHERE past.technician_id = price.technician_id AND past.service = price.service AND past.currency = price.currency
   );
 
-WITH added (kind, currency, amount) AS (VALUES
-  ('block', 'EUR', 13500),
-  ('day', 'EUR', 27000),
-  ('hour', 'EUR', 3500),
-  -- the studio without our technician
-  ('rental-block', 'CZK', 180000),
-  ('rental-block', 'EUR', 7500),
-  ('rental-day', 'CZK', 360000),
-  ('rental-day', 'EUR', 15000)
+WITH added (kind, currency, amount, includes_vat) AS (VALUES
+  ('block', 'EUR', 13500, 0),
+  ('day', 'EUR', 27000, 0),
+  ('hour', 'EUR', 3500, 0),
+  -- the studio without our technician; in crowns with VAT, so that the customer pays exactly that
+  ('rental-block', 'CZK', 220000, 1),
+  ('rental-block', 'EUR', 7500, 0),
+  ('rental-day', 'CZK', 440000, 1),
+  ('rental-day', 'EUR', 15000, 0)
 )
-INSERT INTO recording_prices (kind, currency, amount)
-  SELECT kind, currency, amount FROM added
+INSERT INTO recording_prices (kind, currency, amount, includes_vat)
+  SELECT kind, currency, amount, includes_vat FROM added
   WHERE NOT EXISTS (SELECT 1 FROM recording_price_history AS past WHERE past.kind = added.kind AND past.currency = added.currency)
   ON CONFLICT DO NOTHING;
 INSERT INTO recording_price_history (kind, currency, amount, includes_vat, at)

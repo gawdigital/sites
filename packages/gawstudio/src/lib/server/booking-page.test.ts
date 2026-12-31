@@ -2,8 +2,10 @@ import { afterAll, beforeEach, describe, expect, mock, setSystemTime, spyOn, tes
 
 import { DEFAULT_SETTINGS } from './booking/index.ts';
 import type { Busy } from './booking/index.ts';
+import type { BookableDays, Way } from '../booking-times.ts';
 import { at, between, busy } from './booking/testing.ts';
 import { icloud } from './calendars/testing.ts';
+import { BlockingRepository } from './db/index.ts';
 import { memoryD1 } from './db/testing.ts';
 import type { MemoryD1 } from './db/testing.ts';
 import { forgetCalendar } from './studio-calendar.ts';
@@ -15,7 +17,22 @@ const route = await import('../../routes/[[lang=locale]]/recording/book/+page.se
 
 const NOW = at('2027-01-04', '08:00');
 const DAY = '2027-01-06';
-const days = (...taken: Busy[]) => bookableDays(taken, DEFAULT_SETTINGS, NOW);
+/** One way's days out of both, their times by their plain names. */
+const only = ({ taken, ...range }: BookableDays, way: Way) => ({
+  ...range,
+  taken: Object.fromEntries(
+    Object.entries(taken).flatMap(([date, times]) => {
+      const own = Object.entries(times).flatMap(([time, why]) => (time.startsWith('rental-') === (way !== '') ? [[time.slice(way.length), why]] : []));
+      return own.length > 0 ? [[date, Object.fromEntries(own)]] : [];
+    }),
+  ),
+});
+/** The days while the same is taken for both ways. */
+const days = (...taken: Busy[]) => {
+  const both = bookableDays({ '': taken, 'rental-': taken }, DEFAULT_SETTINGS, NOW);
+  expect(only(both, 'rental-')).toEqual(only(both, ''));
+  return only(both, '');
+};
 
 describe('the days to choose from', () => {
   test('with an empty calendar: from a day ahead to the horizon, nothing taken', () => {
@@ -23,7 +40,7 @@ describe('the days to choose from', () => {
   });
 
   test('less than a day ahead is not offered', () => {
-    expect(bookableDays([], DEFAULT_SETTINGS, at('2027-01-04', '10:00'))).toMatchObject({ from: '2027-01-05', taken: { '2027-01-05': { morning: 'taken', day: 'taken' } } });
+    expect(only(bookableDays({ '': [], 'rental-': [] }, DEFAULT_SETTINGS, at('2027-01-04', '10:00')), '')).toMatchObject({ from: '2027-01-05', taken: { '2027-01-05': { morning: 'taken', day: 'taken' } } });
   });
 
   test('an entry takes the block it touches, the distance around it included, and the whole day', () => {
@@ -54,6 +71,13 @@ describe('the days to choose from', () => {
   });
 });
 
+test('what blocks one way leaves the other free, and the range covers both', () => {
+  const blocked: Busy = { kind: 'blocked', start: NOW, end: at('2027-01-08', '00:00') };
+  const both = bookableDays({ '': [], 'rental-': [blocked] }, DEFAULT_SETTINGS, NOW);
+  expect(both).toMatchObject({ from: '2027-01-05', taken: { '2027-01-05': { 'rental-morning': 'taken', 'rental-afternoon': 'taken', 'rental-day': 'taken' } } });
+  expect(only(both, '').taken).toEqual({});
+});
+
 describe('the page', () => {
   let db: MemoryD1;
   const failures = spyOn(console, 'error').mockImplementation(() => {});
@@ -82,8 +106,30 @@ describe('the page', () => {
     row('booking_holds', '2027-01-08', NOW);
     row('booking_sessions', '2027-01-09', NOW);
     const page = await load();
-    expect(page.days?.taken).toEqual({ '2027-01-06': { morning: 'pending', day: 'pending' }, '2027-01-07': { afternoon: 'pending', day: 'pending' }, '2027-01-09': { afternoon: 'taken', day: 'taken' } });
+    expect(only(page.days!, '').taken).toEqual({ '2027-01-06': { morning: 'pending', day: 'pending' }, '2027-01-07': { afternoon: 'pending', day: 'pending' }, '2027-01-09': { afternoon: 'taken', day: 'taken' } });
     expect(JSON.stringify(page)).not.toContain('Secret');
+  });
+
+  test('a calendar blocks what it is set to alone; one that is gone closes the page', async () => {
+    const events = [['UID:b', 'DTSTART;VALUE=DATE:20270108', 'DTEND;VALUE=DATE:20270109', 'TRANSP:TRANSPARENT', 'SUMMARY:Secret']];
+    const { fetch, asked } = icloud([['Test', []], ['Holidays', events]]);
+    network.mockImplementation(fetch);
+    const repository = new BlockingRepository(db);
+    await repository.update(0, [{ id: '1', name: 'Holidays', services: ['rental', 'tour'] }]);
+    const page = await load();
+    expect(page.days!.taken).toEqual({ '2027-01-08': { 'rental-morning': 'taken', 'rental-afternoon': 'taken', 'rental-day': 'taken' } });
+    expect(JSON.stringify(page)).not.toContain('Secret');
+    // Where the calendars are is asked once for both of them.
+    expect([asked.filter((each) => each.startsWith('REPORT')).length, asked.filter((each) => each.startsWith('PROPFIND')).length]).toEqual([2, 3]);
+
+    await repository.update(1, [{ id: '7', name: 'Gone', services: ['mix'] }]);
+    expect((await load()).days!.taken).toEqual({});
+    await repository.update(2, [{ id: '7', name: 'Gone', services: ['recording'] }]);
+    expect((await load()).days).toBeUndefined();
+  });
+
+  test('names the deposit of the rental', async () => {
+    expect((await load()).deposit).toEqual({ CZK: 1_000_000, EUR: 40_000 });
   });
 
   test('without the calendar or the bookings offers no day at all, and still names the prices', async () => {

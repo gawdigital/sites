@@ -38,13 +38,15 @@ export interface Interval {
  * - `calendar`: an entry in the shared calendar that is not a recording session (a rehearsal, anything else);
  * - `session`: a confirmed recording session;
  * - `hold`: a slot held while its customer pays, treated as a session;
- * - `tour`: half an hour of showing the studio to somebody. It needs no time around it and breaks no day.
+ * - `tour`: half an hour of showing the studio to somebody. It needs no time around it and breaks no day;
+ * - `blocked`: time the studio does not want to offer, from a calendar that only blocks. Nobody is there, so it is just
+ *   that: no time around it, and the rest of the day keeps its blocks.
  *
  * Confirmed sessions are written into the shared calendar too: when the calendar is read back, those entries must
  * come in as `session` (or be left out when the session is already listed), never as `calendar`, or they would
  * count as rehearsals.
  */
-export type BusyKind = 'calendar' | 'session' | 'hold' | 'tour';
+export type BusyKind = 'calendar' | 'session' | 'hold' | 'tour' | 'blocked';
 
 export interface Busy extends Interval {
   kind: BusyKind;
@@ -97,7 +99,7 @@ const collides = (a: Interval, b: Interval, bufferMinutes: number): boolean =>
 
 /** Whether the studio is free for a session over `interval`, the buffers around everything else kept. */
 export function isStudioFree(interval: Interval, studioBusy: readonly Busy[], settings: BookingSettings): boolean {
-  const around: Record<BusyKind, number> = { calendar: settings.rehearsalBufferMinutes, session: settings.sessionBufferMinutes, hold: settings.sessionBufferMinutes, tour: 0 };
+  const around: Record<BusyKind, number> = { calendar: settings.rehearsalBufferMinutes, session: settings.sessionBufferMinutes, hold: settings.sessionBufferMinutes, tour: 0, blocked: 0 };
   return !studioBusy.some((busy) => collides(interval, busy, around[busy.kind]));
 }
 

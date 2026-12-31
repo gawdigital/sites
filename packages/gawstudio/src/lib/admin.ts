@@ -18,3 +18,6 @@ export const DISCOUNTS = `${ADMIN}/discounts`;
 
 /** The admin's page of the recording prices. */
 export const RECORDING = `${ADMIN}/recording`;
+
+/** The admin's page of the calendars that block bookings. */
+export const CALENDARS = `${ADMIN}/calendars`;

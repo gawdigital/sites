@@ -33,6 +33,8 @@ const ROUNDS = 3;
 /** How many tours to come one address can have, and how many can wait for the studio: a form must not fill the calendar. */
 const OWN = 2;
 const WAITING = 20;
+/** How many tours the studio does on one day, those not confirmed yet among them. */
+const DAILY = 2;
 /** How far behind a tour is looked for in the calendar: further than the hourly run writes to its visitors. */
 const BEHIND = 3 * 86_400_000;
 
@@ -53,17 +55,28 @@ function takenBy(slot: Interval, busy: readonly Busy[], range: Interval): Taken 
   return over.some(isAgreed) ? 'taken' : over.length > 0 ? 'pending' : undefined;
 }
 
+const dayOf = (instant: number): string => localDateOf(instant, timeZone);
+const isTour = ({ kind }: Busy): boolean => kind === 'tour';
+
+/** Why a day takes no more tours, if it does not: it has its number, or would without those not confirmed yet. */
+function fullWith(tours: readonly Busy[]): Taken | undefined {
+  return tours.filter(isAgreed).length >= DAILY ? 'taken' : tours.length >= DAILY ? 'pending' : undefined;
+}
+
 /** The days a tour can be on, and which of their half hours are taken or wait for a confirmation. */
 export function tourDays(busy: readonly Busy[], now: number): BookableDays<string> {
   const today = localDateOf(now, timeZone);
   const range = rangeAt(now);
+  const tours = Map.groupBy(busy.filter(isTour), ({ start }) => dayOf(start));
   const days = datesBetween(today, addDays(today, horizonDays)).map((date) => {
     // One conversion for a day: the clocks change at night, so its half hours follow one another.
     const { start: first } = tourAt(date, TOUR_TIMES[0]!)!;
+    const full = fullWith(tours.get(date) ?? []);
     const taken = TOUR_TIMES.flatMap((time, i): [string, Taken][] => {
       const start = first + i * TOUR_MINUTES * 60_000;
       const why = takenBy({ start, end: start + TOUR_MINUTES * 60_000 }, busy, range);
-      return why ? [[time, why]] : [];
+      const worse = why === 'taken' ? why : (full ?? why);
+      return worse ? [[time, worse]] : [];
     });
     return { date, taken: Object.fromEntries(taken) };
   });
@@ -125,6 +138,15 @@ async function tidy(tours: TourRepository, { calendar, now }: TourContext): Prom
   await Promise.all((await tours.unannounced(now)).map((id) => quietly(calendar.remove(id).then(() => tours.remove(id)))));
 }
 
+/** How many tours the day of a time has: those in the calendar, and those so new that they may not be in it yet. */
+async function toursOn({ start }: Interval, busy: readonly Busy[], tours: TourRepository, now: number): Promise<number> {
+  const date = dayOf(start);
+  const day = { start: instantOf(date, 0, timeZone), end: instantOf(addDays(date, 1), 0, timeZone) };
+  const inCalendar = busy.filter((entry) => isTour(entry) && entry.start >= day.start && entry.start < day.end);
+  const recent = (await tours.recentIn(day, now)).filter((id) => !busy.some(({ booking }) => booking === id));
+  return new Set([...inCalendar.map(({ booking }) => booking), ...recent]).size;
+}
+
 /** Takes a half hour for a visitor and tells the studio. */
 export async function requestTour(wish: TourWish, context: TourContext): Promise<'sent' | 'taken' | 'many' | 'failed'> {
   const { db, calendar, origin, send, now } = context;
@@ -134,11 +156,14 @@ export async function requestTour(wish: TourWish, context: TourContext): Promise
   try {
     await tidy(tours, context);
     for (let round = 1; ; round++) {
-      const { busy, revision } = await everythingTaken(db, DEFAULT_SETTINGS, now, { fresh: true });
+      const {
+        busy: { tour: busy },
+        revision,
+      } = await everythingTaken(db, DEFAULT_SETTINGS, now, ['tour'], { fresh: true });
       // Counted at that revision too, so that two requests at once cannot both be the last one allowed.
       const { own, waiting } = await tours.open(wish.email, now);
       if (own >= OWN || waiting >= WAITING) return 'many';
-      if (takenBy(tour, busy, rangeAt(now))) return 'taken';
+      if (takenBy(tour, busy, rangeAt(now)) || (await toursOn(tour, busy, tours, now)) >= DAILY) return 'taken';
       if (await tours.request(tour, await hashToken(token), revision, now)) break;
       if (round === ROUNDS) return (await tours.justTaken(tour, now)) ? 'taken' : 'failed';
     }
@@ -193,7 +218,8 @@ async function claim(tour: Tour, status: Decision, { db, calendar, now }: TourCo
   if (status === 'declined') return (await tours.decide(tour.id, status, now)) ? 'claimed' : 'settled';
   for (let round = 0; round < ROUNDS; round++) {
     if (!(await tours.decidable(tour.id, status, now))) return 'settled';
-    const { busy, revision } = await everythingTaken(db, DEFAULT_SETTINGS, now, { fresh: true, since: now - BEHIND });
+    // The studio decides itself here, so what only blocks new requests is not asked.
+    const { studio: busy, revision } = await everythingTaken(db, DEFAULT_SETTINGS, now, [], { fresh: true, since: now - BEHIND });
     const own = busy.find(({ booking }) => booking === tour.id);
     if (own && (own.start !== tour.start || own.end !== tour.end)) {
       await tours.move(tour.id, own);

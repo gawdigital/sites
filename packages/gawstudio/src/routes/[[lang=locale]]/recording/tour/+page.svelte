@@ -61,7 +61,7 @@
           <legend>{t('form.time')}</legend>
           {#each TOUR_TIMES as value (value)}<label><input type="radio" name="time" {value} checked={value === form?.values.time} required /><span><b>{value.replace(/^0/, '')}</b> <small class="sr"></small></span></label>{/each}
         </fieldset>
-        <p class="help">{t('tour.hatched')}</p>
+        <p class="help">{t('tour.hatched')} {t('tour.daily')}</p>
         <Field label={t('form.name')} name="name" autocomplete="name" maxlength={100} value={form?.values.name} status={empty} />
         <Field label={t('form.email')} name="email" type="email" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="name@example.com" value={form?.values.email} status={empty} />
         <TextArea label={t('tour.message')} name="message" rows={4} maxlength={2000} required={false} value={form?.values.message} status={empty} />

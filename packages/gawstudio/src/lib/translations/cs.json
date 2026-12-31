@@ -104,6 +104,9 @@
     "without_engineer": "Bez zvukaře",
     "way_text": "Bez zvukaře máš studio i s technikou jen pro sebe a nahráváš po svém. Na místě ti ho předáme.",
     "way_prices": "Se zvukařem od {{with}}, bez zvukaře od {{without}}.",
+    "deposit": "K pronájmu bez zvukaře patří vratná kauce {{amount}}. Na kartě ji jen zablokujeme a po předání v pořádku uvolníme.",
+    "later_mix": "Kdyby soubory dorazily dnes, hotový mix dostaneš do {{day}}. Některé dny teď nepracujeme.",
+    "later_mastering": "Kdyby soubory dorazily dnes, hotový master dostaneš do {{day}}. Některé dny teď nepracujeme.",
     "unsold": "není v nabídce"
   },
   "discount": {

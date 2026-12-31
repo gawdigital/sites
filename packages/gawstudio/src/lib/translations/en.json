@@ -104,6 +104,9 @@
     "without_engineer": "Without an engineer",
     "way_text": "Without an engineer you have the studio and its equipment to yourself and record your own way. We hand it over to you on site.",
     "way_prices": "With an engineer from {{with}}, without from {{without}}.",
+    "deposit": "Renting without an engineer takes a refundable deposit of {{amount}}. We only block it on your card and release it once the studio is handed back in order.",
+    "later_mix": "If your files arrived today, you would have your mix by {{day}}. We are off on some of the days ahead.",
+    "later_mastering": "If your files arrived today, you would have your master by {{day}}. We are off on some of the days ahead.",
     "unsold": "not on offer"
   },
   "discount": {

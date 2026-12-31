@@ -14,11 +14,14 @@ export type Way = (typeof WAYS)[number];
 
 const TIMES = Object.keys(SOLD_AS) as BookingTime[];
 
+/** A time in one of the two ways: what the days say is taken goes by it. */
+export type WayTime = `${Way}${BookingTime}`;
+
 /** Why a time cannot be booked: it is not free, or somebody has it and it is not confirmed yet. */
 export type Taken = 'taken' | 'pending';
 
 /** The days the studio can be booked on, as the page gets them. Dates are the studio's, `YYYY-MM-DD`. */
-export interface BookableDays<Time extends string = BookingTime> {
+export interface BookableDays<Time extends string = WayTime> {
   /** The first and the last day with a time that is free, or would be but for what is not confirmed yet; absent when there is none. */
   from?: string;
   to?: string;

@@ -168,7 +168,7 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
   VAT stays round. Every price is
   set twice, in crowns and in euros, and nothing converts one to the other; the recording prices are at
   `/admin/recording`, and `/recording/book` shows those of a block and of a whole day (an hour's price is only kept), and of the
-  same two without our technician, the rental for producers; one without a price is not offered. What the services are, the VAT rate and add-ons are still code
+  same two without our technician, the rental for producers, with the deposit it takes; one without a price is not offered. What the services are, the VAT rate and add-ons are still code
   (`src/lib/server/README.md`).
 - **Free times** at `/recording/book` are what the studio's iCloud calendar, the confirmed sessions and the slots being
   paid for leave of a day's two blocks and of the whole day, from a day ahead to 90 days. Every entry in the calendar
@@ -177,6 +177,12 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
   whole within six seconds, it says so and offers no time, and does not ask again for half a minute (ten minutes when
   the sign-in is refused). The previews read the test calendar, only because its name is what their variables give: the
   account has both.
+- **Calendars that block bookings** are ticked at `/admin/calendars`: any other calendar of the same iCloud account,
+  each for the services it is to block (recording with our technician, the rental without, tours, mixing, mastering);
+  at most five. The studio's own calendar blocks everything and is not in the form. The web only reads them. Public
+  holidays are not left out by themselves: a calendar with those days does it. Mixing and mastering can be ordered all
+  the time; a working day that a calendar takes from 9 to 18 does not count into the five of the delivery, and the
+  order page then says the later date. When the calendars cannot be read, the order page says nothing of a date.
 - **Free tours** at `/recording/tour`: the visitor picks a free half hour between 9:00 and 18:00 and leaves a name and an
   e-mail address. The time is at once an unconfirmed event in the studio's calendar, without anything about the visitor,
   and `MAIL_TO` gets a mail with a link. The link opens a page that shows the request; only its buttons confirm or
@@ -185,7 +191,7 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
   is taken back and the form says so; what an outage left behind is removed with the next request or by the schedule. A
   request is only confirmed while its time is still its own: one whose event was deleted and the time taken is not, and
   one moved in the calendar shows its new time first. A decision whose mail did not go out can be sent again from the
-  same page. One address can have two tours to come, and twenty requests can wait at once. After a confirmed tour the visitor gets one mail with a link to the booking, unless its
+  same page. A day has two tours at most, those waiting included (`DAILY`); after that it offers none. One address can have two tours to come, and twenty requests can wait at once. After a confirmed tour the visitor gets one mail with a link to the booking, unless its
   event was deleted from the calendar (by its time there, if it was moved); an hourly schedule of the Worker sends it and deletes requests 30 days after
   their time. The schedule does nothing until `LAUNCHED` (`src/lib/studio.ts`), and previews have none. The requests are in D1 (`tours`). Hours, lead time and
   horizon are constants (`tour-times.ts`, `DEFAULT_SETTINGS`), to be confirmed by the owner.
@@ -245,6 +251,9 @@ pages, the booking (`/recording/book`), the tour (`/recording/tour`), the offer 
    **Migration 0006 (tours) goes before the first version that has `/recording/tour`**: without it that page sends no
    request. The version before it does not know the table. **Migration 0007 (how far a tour got) goes before the first
    version after it** in the same way.
+   **Migration 0008 (blocking calendars, the rental's deposit) goes before the first version that has them**: without it
+   `/recording/book` answers 503 and `/recording/tour` offers no times. The version before it knows neither table; saving
+   the recording prices there leaves the deposit as it is.
    On a new database, the production one before the launch included, run the prices once after the migrations:
    `bunx --bun wrangler d1 execute <database> --remote --file src/lib/server/db/prices.sql` (`gawstudio-preview` has
    them, the rental without a technician since 30 December 2026; a local one takes them with `--local`). Without them mixing and mastering have no price in crowns, recording

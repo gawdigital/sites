@@ -7,7 +7,7 @@ export type Section = readonly [id: string, paragraphs: number];
 
 export const LEGAL: Record<LegalPage, readonly [left: readonly Section[], right: readonly Section[]]> = {
   terms: [
-    [['provider', 3], ['scope', 2], ['order', 2], ['price', 3], ['discount', 2], ['recording', 4], ['online', 3], ['files', 1]],
+    [['provider', 3], ['scope', 2], ['order', 2], ['price', 3], ['discount', 2], ['recording', 5], ['online', 3], ['files', 1]],
     [['withdrawal', 6], ['form', 4], ['complaint', 3], ['dispute', 1], ['privacy', 1]],
   ],
   privacy: [

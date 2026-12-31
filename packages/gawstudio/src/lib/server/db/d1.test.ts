@@ -12,6 +12,8 @@ export type RealBindingFits = Fits<D1Database>;
 
 const TABLES = [
   'accounts',
+  'blocking_calendars',
+  'blocking_revision',
   'booking_holds',
   'booking_orders',
   'booking_revision',
@@ -36,6 +38,7 @@ const TABLES = [
   'price_lists',
   'recording_price_history',
   'recording_prices',
+  'rental_deposit',
   'sessions',
   'technician_prices',
   'technicians',

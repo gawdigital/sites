@@ -27,6 +27,10 @@
 .techs .code{letter-spacing:.04em;overflow-wrap:anywhere}
 .techs .terms{margin:0;padding:0 0 0 20px;font-size:16px;line-height:1.5}
 .techs .terms li{display:list-item;padding:0;border:0}
+/* what each calendar blocks */
+.cals{align-self:stretch;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px;font-size:17px;line-height:1.4}
+.cals li{padding-top:16px;border-top:2px solid var(--rule);overflow-wrap:anywhere}
+.cals b{display:block}
 /* the discount's form: the templates, the services to tick, and only the fields its choices have */
 .temps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
 .temps .tag{margin:0;height:40px;padding:0 18px;font-size:14px}
@@ -44,6 +48,8 @@
 .cform:not(:has([name=application] [value=code]:checked)) .only-code,
 .cform:not(:has([name=audience] [value=customers]:checked)) .only-customers{display:none}
 /* on a phone the three pages stay on one line, and when they cannot, the card starts under the second one */
+/* Four of them on one line of the column. */
+nav.tabs{gap:4px}nav.tabs .tag{padding:0 22px}
 @media (max-width:420px){nav.tabs{gap:0;height:auto;min-height:36px}nav.tabs .tag{padding:0 12px}}
 /* the narrowest phones: a price goes under its name */
 @media (max-width:359px){.techs dl{grid-template-columns:minmax(0,1fr)}.techs dd{text-align:left;margin-bottom:8px}}

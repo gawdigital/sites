@@ -15,7 +15,7 @@
   import { FIELDS, script } from '@gaw/ui/scripts.ts';
   import { page } from '$app/state';
 
-  import { rowsByTime, timesSold, waysSold, type BookableDays, type Taken } from './booking-times.ts';
+  import { rowsByTime, timesSold, waysSold, type BookableDays, type Taken, type Way } from './booking-times.ts';
   import Card from './Card.svelte';
   import { DAY_TIMES } from './day-times.ts';
   import { moneyText, rateText } from './discount-text.ts';
@@ -25,12 +25,13 @@
   import { ORDER_PRICE } from './order-price.ts';
   import Shell from './Shell.svelte';
   import type { ANYONE } from './server/orders/catalogue.ts';
+  import type { Prices } from './server/orders/money.ts';
   import type { PriceRow } from './server/orders/price-list.ts';
   import type { CodeFailure, OrderPageData } from './server/order-page.ts';
   import { FORM_STYLES, PAGES, type Service } from './site.ts';
   import { get } from './translations/index.ts';
 
-  let { name, how, image, order, days, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much. */ order: OrderPageData; /** When a recording can be booked; absent when that could not be read. */ days?: BookableDays; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
+  let { name, how, image, order, days, deposit = {}, refused }: { name: Service; /** The picture behind the steps. */ how: string; /** The picture behind the listener's words. */ image?: string; /** What the service offers and for how much. */ order: OrderPageData; /** When a recording can be booked; absent when that could not be read. */ days?: BookableDays; /** What is held on the card for the rental, by currency. */ deposit?: Prices; /** Why the last discount code was not taken. */ refused?: CodeFailure['code'] } = $props();
 
   const { t } = get();
   /** Nobody chosen: whose row has the lowest price. */
@@ -50,14 +51,23 @@
   const open = $derived(days?.from && days.to ? { from: days.from, to: days.to, taken: days.taken } : undefined);
   const dayText = (date: string, style: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(locale, { ...style, timeZone: 'UTC' }).format(new Date(`${date}T00:00Z`));
   /** What cannot be booked, for that reason, in words: all that says so where no script runs. */
-  const listed = (reason: Taken) =>
+  const listed = (reason: Taken, way: Way) =>
     Object.entries(open?.taken ?? {})
       .flatMap(([date, taken]) => {
-        const own = times.filter(({ value }) => taken[value] === reason);
+        const own = times.filter(({ value }) => taken[`${way}${value}`] === reason);
         const short = dayText(date, { day: 'numeric', month: 'numeric' });
         return own.length === 0 ? [] : own.length === times.length ? [short] : [`${short} (${own.map(({ label }) => label).join(', ')})`];
       })
-      .join('; ');
+      .join('; ')
+      // The sentence around it ends with a full stop of its own.
+      .replace(/\.$/, '');
+  /** The same for each way that is sold; once and without its name when it does not matter which. */
+  const lists = (reason: Taken) => {
+    const each = (ways.length > 0 ? ways : ([''] as const)).map((way) => ({ list: listed(reason, way), label: t(way ? 'form.without_engineer' : 'form.with_engineer') }));
+    return each.every(({ list }) => list === each[0]!.list) ? [each[0]!.list] : each.filter(({ list }) => list).map(({ list, label }) => `${label}: ${list}`);
+  };
+  /** The deposit in every currency that has one; none while the rental is not sold. */
+  const deposits = $derived(ways.includes('rental-') ? order.lists.flatMap(({ currency }) => (deposit[currency] === undefined ? [] : [moneyText(deposit[currency], currency, locale)])) : []);
   /** The price list the page starts with; none when nobody offers the service. */
   const list = $derived(order.lists.find(({ currency }) => currency === order.currency));
   /** The lowest price, of one song or of a session, which the page starts with. */
@@ -145,6 +155,7 @@
               <Select label={t('form.tracks')} name="tracks" options={songs} placeholder="–" value="1" status={empty} />
               <!-- The files themselves come after the payment (issue #46), on the order's own page. -->
               <p class="help">{t('form.upload')}</p>
+              {#if order.delivery}<p class="help">{t(`form.later_${ordered}`, { day: dayText(order.delivery) })}</p>{/if}
               <TextArea label={t('form.notes')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
               {@render price(first)}
             {/if}
@@ -172,8 +183,8 @@
                 {#each times as { value, label } (value)}<label><input type="radio" name="time" {value} required /><span><b>{label}</b> <small></small></span></label>{/each}
               </fieldset>
               <noscript>
-                {#if listed('taken')}<p class="help">{t('form.taken_list', { list: listed('taken') })}</p>{/if}
-                {#if listed('pending')}<p class="help">{t('form.pending_list', { list: listed('pending') })}</p>{/if}
+                {#each lists('taken').filter(Boolean) as list (list)}<p class="help">{t('form.taken_list', { list })}</p>{/each}
+                {#each lists('pending').filter(Boolean) as list (list)}<p class="help">{t('form.pending_list', { list })}</p>{/each}
               </noscript>
             {:else}
               <!-- Nothing to choose from. Once the form is wired, its button stays disabled here. -->
@@ -188,6 +199,8 @@
             <TextArea label={t('form.note')} name="note" rows={4} maxlength={2000} required={false} status={empty} />
             {@render currencies()}
             {@render price(first)}
+            <!-- Out of sight only while our technician is chosen. -->
+            {#if deposits.length > 0}<p class="help fdep">{t('form.deposit', { amount: new Intl.ListFormat(locale, { type: 'disjunction' }).format(deposits) })}</p>{/if}
           {/if}
           {#if !first}
             <!-- The service is not sold at the moment: there is no price to name and nothing to fill in. -->

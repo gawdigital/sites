@@ -94,6 +94,12 @@ export class TourRepository {
     return (await this.#db.prepare(`SELECT 1 AS found FROM tours WHERE status <> 'declined' AND ${RECENT} ? AND start_at < ? AND end_at > ?`).bind(now - WRITING, end, start).first()) !== null;
   }
 
+  /** The tours in `[start, end)` that were just asked for or decided, which the calendar may not show yet. */
+  async recentIn({ start, end }: Pick<Tour, 'start' | 'end'>, now: number): Promise<string[]> {
+    const result = await this.#db.prepare(`SELECT id FROM tours WHERE status <> 'declined' AND ${RECENT} ? AND start_at >= ? AND start_at < ?`).bind(now - WRITING, start, end).all<{ id: string }>();
+    return rowsOf<{ id: string }>(result).map(({ id }) => id);
+  }
+
   /** How far the same visitor's request for the same time got, if there was one just now: the form sent twice is one request. */
   async justAsked(email: string, start: number, now: number): Promise<'announced' | 'writing' | undefined> {
     const row = await this.#db

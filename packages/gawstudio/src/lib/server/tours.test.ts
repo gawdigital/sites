@@ -5,9 +5,11 @@ import type { Mail } from '@gaw/contact/form.ts';
 import { at, busy } from './booking/testing.ts';
 import type { Busy } from './booking/index.ts';
 import { icloud } from './calendars/testing.ts';
+import { BlockingRepository } from './db/index.ts';
 import type { Tour } from './db/index.ts';
 import { memoryD1 } from './db/testing.ts';
 import type { MemoryD1 } from './db/testing.ts';
+import { TOUR_TIMES } from '../tour-times.ts';
 import { forgetCalendar } from './studio-calendar.ts';
 
 const env: Record<string, unknown> = {};
@@ -51,6 +53,17 @@ describe('the half hours to choose from', () => {
   test('wait for a confirmation while only what is not confirmed takes them', () => {
     expect(taken({ ...busy('calendar', DAY, '10:00', '11:00'), unconfirmed: true }, busy('session', DAY, '10:30', '11:00'))).toEqual({ '10:00': 'pending', '10:30': 'taken' });
     expect(taken(busy('hold', DAY, '09:00', '09:30'))).toEqual({ '09:00': 'pending' });
+  });
+
+  test('end with the second tour of a day, by the studio\'s clock', () => {
+    const all = (why: 'taken' | 'pending') => Object.fromEntries(TOUR_TIMES.map((time) => [time, why]));
+    const [first, second] = [busy('tour', DAY, '09:00', '09:30'), busy('tour', DAY, '12:00', '12:30')];
+    expect(taken(first)).toEqual({ '09:00': 'taken' });
+    expect(taken(first, busy('session', DAY, '12:00', '12:30'))).toEqual({ '09:00': 'taken', '12:00': 'taken' });
+    expect(taken(first, second)).toEqual(all('taken'));
+    expect(taken(first, { ...second, unconfirmed: true })).toEqual({ ...all('pending'), '09:00': 'taken' });
+    // Just after midnight here it is still the day before by UTC.
+    expect(taken(first, busy('tour', '2027-01-07', '00:15', '00:45'))).toEqual({ '09:00': 'taken' });
   });
 
   test('keep to the clock on the days it changes', () => {
@@ -371,6 +384,35 @@ describe('a tour', () => {
     expect(both.sort()).toEqual(['many', 'sent']);
   });
 
+  test('is the last one of its day when it is the second, also while the first ones are being written', async () => {
+    const other = async (time: string, email: string, day = DAY) => requestTour({ ...WISH, ...tourAt(day, time)!, email }, await context());
+    expect(await other('10:00', 'a@example.com')).toBe('sent');
+    const both = await Promise.all([other('12:00', 'b@example.com'), other('13:00', 'c@example.com')]);
+    expect(both.sort()).toEqual(['sent', 'taken']);
+    expect(await other('15:00', 'd@example.com')).toBe('taken');
+    account.written.clear();
+    expect(await other('15:00', 'd@example.com')).toBe('taken');
+    expect(await other('15:00', 'd@example.com', '2027-01-07')).toBe('sent');
+  });
+
+  test('leaves its day to another once it is declined', async () => {
+    const tour = await ask();
+    expect(await requestTour({ ...WISH, ...tourAt(DAY, '12:00')!, email: 'b@example.com' }, await context())).toBe('sent');
+    expect(await decideTour(tour, 'declined', await context())).toBe('done');
+    expect(await requestTour({ ...WISH, ...tourAt(DAY, '13:00')!, email: 'c@example.com' }, await context())).toBe('sent');
+  });
+
+  test('is not offered where a calendar blocks tours, and one asked for before can still be confirmed', async () => {
+    const tour = await ask();
+    const day = [['UID:x', 'DTSTART;VALUE=DATE:20270106', 'DTEND;VALUE=DATE:20270107', 'SUMMARY:x']];
+    const { written } = account;
+    account = icloud([['Test', []], ['Holidays', day]]);
+    for (const [url, ics] of written) account.written.set(url, ics);
+    await new BlockingRepository(db).update(0, [{ id: '1', name: 'Holidays', services: ['tour'] }]);
+    expect(await requestTour({ ...WISH, ...tourAt(DAY, '15:00')!, email: 'b@example.com' }, await context())).toBe('taken');
+    expect(await decideTour(tour, 'confirmed', await context())).toBe('done');
+  });
+
   test('is called taken while the event of whoever has the time is still being written', async () => {
     expect(await requestTour(WISH, await context())).toBe('sent');
     account.written.clear();
@@ -411,7 +453,7 @@ describe('a tour', () => {
   });
 
   test('cannot be asked for without end: two to come for an address, twenty that wait', async () => {
-    const at = (i: number) => tourAt(`2027-01-${String(6 + Math.floor(i / 18)).padStart(2, '0')}`, `${String(9 + Math.floor((i % 18) / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)!;
+    const at = (i: number) => tourAt(`2027-01-${String(6 + Math.floor(i / 2)).padStart(2, '0')}`, i % 2 ? '10:30' : '10:00')!;
     expect(await requestTour({ ...WISH, ...at(0) }, await context())).toBe('sent');
     expect(await requestTour({ ...WISH, ...at(1) }, await context())).toBe('sent');
     expect(await requestTour({ ...WISH, ...at(2), email: WISH.email.toUpperCase() }, await context())).toBe('many');

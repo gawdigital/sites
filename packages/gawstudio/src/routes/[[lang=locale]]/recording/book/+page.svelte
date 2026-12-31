@@ -7,4 +7,4 @@
   let { data, form }: PageProps = $props();
 </script>
 
-<Action name="recording" {how} order={data} days={data.days} refused={form?.code} />
+<Action name="recording" {how} order={data} days={data.days} deposit={data.deposit} refused={form?.code} />
