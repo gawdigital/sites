@@ -234,7 +234,7 @@ describe('a tour', () => {
     expect(moved.start).toBe(Date.parse('2027-01-07T14:00Z'));
     expect(await decideTour(moved, 'confirmed', await context())).toBe('done');
     expect(mails[1]!.text).toContain('čtvrtek 7. ledna 2027, 15:00–15:30');
-    expect(event()).toMatch(/DTSTART[^\r]*20270107T1[45]0000/);
+    expect(event()).toContain('DTSTART;TZID=Europe/Prague:20270107T150000\r\n');
   });
 
   test('moved after it was confirmed is followed by its mail when it is really over', async () => {
